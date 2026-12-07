@@ -23,13 +23,17 @@ public struct CPUTicks: Sendable, Equatable {
 
 /// Host-wide CPU statistics.
 public enum HostCPU {
+    /// The host port, looked up once: every `mach_host_self()` call adds a send right
+    /// that would have to be deallocated, so calling it per tick would leak.
+    private static let host = mach_host_self()
+
     /// Returns cumulative ticks for every logical core, via `host_processor_info`.
     public static func perCoreTicks() throws -> [CPUTicks] {
         var cpuCount: natural_t = 0
         var info: processor_info_array_t?
         var infoCount: mach_msg_type_number_t = 0
         let result = host_processor_info(
-            mach_host_self(), PROCESSOR_CPU_LOAD_INFO, &cpuCount, &info, &infoCount)
+            host, PROCESSOR_CPU_LOAD_INFO, &cpuCount, &info, &infoCount)
         guard result == KERN_SUCCESS, let info else {
             throw SystemKitError.kernel(operation: "host_processor_info", code: result)
         }

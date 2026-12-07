@@ -1,10 +1,16 @@
+import Foundation
 import Testing
 
 @testable import GaugeCore
 
 @Suite struct LogTests {
-    @Test func subsystemIsTheAppBundleIdentifier() {
-        #expect(Log.subsystem == "io.github.OWNER.gauge")
+    @Test func subsystemIsTheMainBundleIdentifierWhenThereIsOne() {
+        #expect(Log.subsystem(bundleIdentifier: "com.example.fork") == "com.example.fork")
+        #expect(Log.subsystem == Log.subsystem(bundleIdentifier: Bundle.main.bundleIdentifier))
+    }
+
+    @Test func subsystemFallsBackToTheDefaultIdentifier() {
+        #expect(Log.subsystem(bundleIdentifier: nil) == "io.github.OWNER.gauge")
     }
 
     @Test func loggerCanBeCreatedForAnyCategory() {
