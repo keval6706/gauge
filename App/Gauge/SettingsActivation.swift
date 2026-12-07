@@ -66,33 +66,21 @@ struct SettingsWindowTracker: NSViewRepresentable {
 final class SettingsWindowTrackerView: NSView {
     private var closeObserver: (any NSObjectProtocol)?
 
-    /// Gives the window an (empty) unified toolbar, as System Settings has. Without a
-    /// toolbar the Settings scene gets a plain title bar: small corners, a small grey
-    /// title and none of the macOS 26+ glass chrome.
-    ///
-    /// Both layouts draw the page title in the content, so the system title is hidden;
-    /// `NSWindow.title` still follows the page for the Window menu and VoiceOver. On
-    /// macOS 26 and later `GlassSettingsLayout` draws the whole window, so the content
-    /// also extends under the title bar.
-    private static func adoptSystemSettingsChrome(_ window: NSWindow) {
-        if window.toolbar == nil {
-            window.toolbar = NSToolbar(identifier: "io.github.gauge.settings")
-            window.toolbarStyle = .unified
-        }
-        // Both layouts draw the page title in the content.
-        window.titleVisibility = .hidden
-        if #available(macOS 26, *) {
-            window.styleMask.insert(.fullSizeContentView)
-            window.titlebarAppearsTransparent = true
-            window.titlebarSeparatorStyle = .none
-        }
+    /// Gives the window an empty unified toolbar, as System Settings has: the toolbar
+    /// strip with the page name, the window buttons inside the sidebar and the larger
+    /// window corners. A `Settings` scene's window has no toolbar of its own, so without
+    /// one it gets a plain title bar. macOS draws the toolbar; it holds no items.
+    private static func adoptUnifiedToolbar(_ window: NSWindow) {
+        guard window.toolbar == nil else { return }
+        window.toolbar = NSToolbar(identifier: "io.github.gauge.settings")
+        window.toolbarStyle = .unified
     }
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         stopObserving()
         guard let window else { return }
-        Self.adoptSystemSettingsChrome(window)
+        Self.adoptUnifiedToolbar(window)
         NSApp.setActivationPolicy(.regular)
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
@@ -102,6 +90,9 @@ final class SettingsWindowTrackerView: NSView {
             MainActor.assumeIsolated { _ = NSApp.setActivationPolicy(.accessory) }
         }
     }
+
+    /// Invisible and never the target of a click.
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
     isolated deinit {
         stopObserving()

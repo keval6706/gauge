@@ -13,6 +13,9 @@
     "Celsius (°C)" : {
 
     },
+    "Charge level, health and time remaining." : {
+
+    },
     "Check Now" : {
 
     },
@@ -23,6 +26,9 @@
 
     },
     "Fahrenheit (°F)" : {
+
+    },
+    "Fan speed and when it turns red." : {
 
     },
     "Gauge" : {
@@ -55,6 +61,9 @@
     "MIT License" : {
 
     },
+    "Memory use, pressure and the busiest processes." : {
+
+    },
     "Menu Bar Items" : {
 
     },
@@ -70,13 +79,13 @@
     "Open Login Items…" : {
 
     },
+    "Processor load, cores and the busiest processes." : {
+
+    },
     "Quit Gauge" : {
 
     },
     "Quitting removes Gauge from the menu bar." : {
-
-    },
-    "Show %@ in Menu Bar" : {
 
     },
     "Show in Menu Bar" : {
@@ -94,7 +103,16 @@
     "Source code on GitHub" : {
 
     },
+    "Startup disk space and mounted volumes." : {
+
+    },
+    "Startup, refresh rate, units and updates." : {
+
+    },
     "Temperature unit" : {
+
+    },
+    "The hottest sensor and when it turns red." : {
 
     },
     "Update interval" : {
@@ -106,7 +124,13 @@
     "Updates aren't set up in this build." : {
 
     },
+    "Upload and download speeds." : {
+
+    },
     "Version %@ (%@)" : {
+
+    },
+    "Version, licence, source code and updates." : {
 
     },
     "today at %@" : {

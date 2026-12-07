@@ -8,8 +8,6 @@ import SwiftUI
 struct StylePicker: View {
     /// Space between the preview strip and the tiles.
     static let topSpacing: CGFloat = 16
-    /// Space below the tile row, before the group's next row.
-    static let bottomMargin: CGFloat = 14
     private static let tileSpacing: CGFloat = 10
     private static let tileHeight: CGFloat = 40
     private static let ringWidth: CGFloat = 2.5

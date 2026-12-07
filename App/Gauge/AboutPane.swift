@@ -15,8 +15,11 @@ struct AboutPane: View {
     private static let blockVerticalPadding: CGFloat = 12
 
     var body: some View {
-        SettingsPage {
-            SettingsGroup {
+        Form {
+            Section {
+                SettingsPageHeader(appearance: .about)
+            }
+            Section {
                 VStack(spacing: Self.lineSpacing) {
                     Image(nsImage: NSApp.applicationIconImage)
                         .resizable()
@@ -34,11 +37,9 @@ struct AboutPane: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, Self.blockVerticalPadding)
             }
-            SettingsGroup {
+            Section {
                 if let sourceURL = Self.sourceURL {
                     Link("Source code on GitHub", destination: sourceURL)
-                        // Keeps the link colour under the group's primary text colour.
-                        .foregroundStyle(.tint)
                 }
                 Button("Check for Updates…") {
                     updates.checkNow()
@@ -53,6 +54,7 @@ struct AboutPane: View {
                 }
             }
         }
+        .formStyle(.grouped)
     }
 
     /// The marketing version, or "—" when the bundle has none.

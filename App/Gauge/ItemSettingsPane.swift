@@ -2,17 +2,15 @@ import GaugeCore
 import GaugeUI
 import SwiftUI
 
-/// One menu bar item's page: whether it is shown, how it looks, when it turns red, and
-/// its feature's dropdown options.
+/// One menu bar item's page: its header, whether it is shown, how it looks, when it
+/// turns red, and its feature's dropdown options.
 struct ItemSettingsPane: View {
-    /// Space between the header icon and its text.
-    private static let headerSpacing: CGFloat = 12
-    /// Space between "Show in Menu Bar" and the item's summary.
-    private static let headerLineSpacing: CGFloat = 2
     /// Space between the warning switch, its label, the slider and the value.
     private static let warningSpacing: CGFloat = 10
     /// Width reserved for the threshold value, so the slider doesn't move as it changes.
     private static let thresholdValueWidth: CGFloat = 44
+    /// Space above and below the preview strip and the style tiles inside their row.
+    private static let styleRowVerticalPadding: CGFloat = 6
 
     let model: SettingsModel
     let entry: SettingsModel.Entry
@@ -24,11 +22,14 @@ struct ItemSettingsPane: View {
     private var options: MenuBarOptions { model.options(item) }
 
     var body: some View {
-        SettingsPage {
-            SettingsGroup {
-                header
+        Form {
+            Section {
+                SettingsPageHeader(appearance: .item(item))
             }
-            SettingsGroup("Menu Bar Style") {
+            Section {
+                Toggle("Show in Menu Bar", isOn: enabledBinding)
+            }
+            Section("Menu Bar Style") {
                 styleRow
                 if options.style.showsOptionalValue {
                     Toggle(showValueTitle(options.style), isOn: showValueBinding)
@@ -42,43 +43,21 @@ struct ItemSettingsPane: View {
                 }
             }
             if let settingsView = entry.feature.settingsView {
-                SettingsGroup("Dropdown") {
+                Section("Dropdown") {
                     settingsView
                 }
             }
         }
+        .formStyle(.grouped)
     }
 
-    private var header: some View {
-        Toggle(isOn: enabledBinding) {
-            HStack(spacing: Self.headerSpacing) {
-                SidebarIcon(symbolName: item.symbolName, tint: item.tint, size: .header)
-                VStack(alignment: .leading, spacing: Self.headerLineSpacing) {
-                    Text("Show in Menu Bar")
-                        .fontWeight(.semibold)
-                    if !String(localized: item.summary).isEmpty {
-                        Text(item.summary)
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            }
-        }
-        .accessibilityLabel(Text("Show \(Text(item.title)) in Menu Bar"))
-        .accessibilityHint(Text(item.summary))
-    }
-
-    /// The preview strip and the style tiles in one row, with their own margins inside
-    /// the group (14 pt around, 16 pt between strip and tiles).
+    /// The preview strip above the style tiles, in one row.
     private var styleRow: some View {
         VStack(spacing: StylePicker.topSpacing) {
             MenuBarPreview(item: item, options: options)
             StylePicker(item: item, options: options) { model.setStyle($0, item) }
         }
-        .settingsRowInsets(
-            EdgeInsets(
-                top: MenuBarPreview.topMargin, leading: MenuBarPreview.horizontalMargin,
-                bottom: StylePicker.bottomMargin, trailing: MenuBarPreview.horizontalMargin))
+        .padding(.vertical, Self.styleRowVerticalPadding)
     }
 
     /// "Highlight in red above" with its switch first, then the threshold slider and
@@ -103,7 +82,10 @@ struct ItemSettingsPane: View {
             .disabled(!options.warningEnabled)
         } label: {
             HStack(spacing: Self.warningSpacing) {
+                // The same small switch the form gives its own toggle rows.
                 Toggle(isOn: warningEnabledBinding) { title }
+                    .toggleStyle(.switch)
+                    .controlSize(.mini)
                     .labelsHidden()
                     .fixedSize()
                 title

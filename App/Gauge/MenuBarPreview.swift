@@ -4,10 +4,6 @@ import SwiftUI
 /// A miniature menu bar showing one item, live, in the options the user has chosen,
 /// followed by dimmed stand-ins for the system's own items.
 struct MenuBarPreview: View {
-    /// Space above the strip, from the top of the Menu Bar Style group.
-    static let topMargin: CGFloat = 14
-    /// Space left and right of the strip, from the sides of the Menu Bar Style group.
-    static let horizontalMargin: CGFloat = 14
     /// Height of the strip, the height of a menu bar without a notch.
     static let height: CGFloat = 24
     /// Corner radius of the strip and of the style tiles.
@@ -46,7 +42,7 @@ struct MenuBarPreview: View {
 
 extension View {
     /// A rounded stand-in for the menu bar behind a label: a semantic fill that stays
-    /// visible on a Settings group in light and dark mode.
+    /// visible in a grouped form in light and dark mode.
     func menuBarSurface() -> some View {
         background(
             .fill.tertiary,

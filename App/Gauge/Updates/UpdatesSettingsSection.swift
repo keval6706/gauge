@@ -7,7 +7,7 @@ struct UpdatesSettingsSection: View {
 
     var body: some View {
         @Bindable var model = model
-        SettingsGroup("Updates") {
+        Section("Updates") {
             Toggle("Automatically check for updates", isOn: $model.automaticallyChecks)
                 .disabled(!model.isConfigured)
             LabeledContent {

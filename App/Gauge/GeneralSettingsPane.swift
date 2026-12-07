@@ -14,12 +14,15 @@ struct GeneralSettingsPane: View {
     private static let logger = Log.logger(category: "app")
 
     var body: some View {
-        SettingsPage {
-            SettingsGroup {
+        Form {
+            Section {
+                SettingsPageHeader(appearance: .general)
+            }
+            Section {
                 Toggle("Launch at login", isOn: launchAtLoginBinding)
                 launchAtLoginNote
             }
-            SettingsGroup {
+            Section {
                 SettingsPicker("Update interval", selection: $model.intervalSeconds) {
                     ForEach(SettingsModel.intervalChoices, id: \.self) { seconds in
                         Text(Duration.seconds(seconds), format: .units(width: .wide))
@@ -33,6 +36,7 @@ struct GeneralSettingsPane: View {
             }
             UpdatesSettingsSection()
         }
+        .formStyle(.grouped)
         // The user may have changed Login Items in System Settings while we were away.
         .onAppear { loginItemStatus = SMAppService.mainApp.status }
     }

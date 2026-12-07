@@ -1,33 +1,33 @@
 import SwiftUI
 
-/// A white SF Symbol on a rounded square filled with a colour, like the icons in the
-/// System Settings sidebar.
+/// A white SF Symbol on a rounded square filled with a system colour, like the icons in
+/// the System Settings sidebar and at the top of its pages.
 struct SidebarIcon: View {
     /// The two sizes System Settings uses.
     enum Size {
         /// A sidebar row.
         case row
-        /// The header of a settings page.
+        /// The header card at the top of a settings page.
         case header
 
         var side: CGFloat {
             switch self {
             case .row: 20
-            case .header: 32
+            case .header: 46
             }
         }
 
         var cornerRadius: CGFloat {
             switch self {
-            case .row: 5
-            case .header: 8
+            case .row: 6
+            case .header: 12
             }
         }
 
         var symbolSize: CGFloat {
             switch self {
             case .row: 12
-            case .header: 19
+            case .header: 27
             }
         }
     }

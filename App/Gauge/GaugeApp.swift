@@ -11,6 +11,7 @@ struct GaugeApp: App {
             SettingsView(model: appDelegate.settingsModel)
                 .environment(appDelegate.updatesModel)
         }
-        .windowResizability(.contentMinSize)
+        // The window is the size SettingsView gives it, like System Settings.
+        .windowResizability(.contentSize)
     }
 }
