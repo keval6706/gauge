@@ -21,4 +21,10 @@ struct InfoPlistUpdateKeysTests {
         let info = Bundle.main.infoDictionary ?? [:]
         #expect(info["SUVerifyUpdateBeforeExtraction"] as? Bool == true)
     }
+
+    /// generate_appcast 2.10.1 signs the feed when the update requires it.
+    @Test func feedMustBeSigned() {
+        let info = Bundle.main.infoDictionary ?? [:]
+        #expect(info["SURequireSignedFeed"] as? Bool == true)
+    }
 }
