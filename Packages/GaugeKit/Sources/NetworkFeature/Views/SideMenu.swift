@@ -9,36 +9,37 @@ struct SideMenuItem: Identifiable {
     let action: @MainActor () -> Void
 }
 
-/// Where the side menu goes: beside the dropdown, level with the hovered row, on screen.
+/// Where the side menu goes: a popover beside the dropdown, its arrow at the dropdown's
+/// edge level with the hovered row, on whichever side has room.
 enum SideMenuPlacement {
-    /// The space between the dropdown's content and the menu: one point, so the menu
-    /// sits right after the bubble's outline without covering it.
-    static let gap: CGFloat = 1
-    /// The menu's padding around its items, so the first item lines up with the row.
-    static let inset: CGFloat = 5
+    /// The menu's padding around its items, the same on every side. A popover's bubble is
+    /// at least about 60 points tall (room for its arrow and corners), so two 22-point items
+    /// with this inset fill it exactly, with no space left over below them.
+    static let inset: CGFloat = 8
+    /// An item's height, as in a native menu.
+    static let itemHeight: CGFloat = 22
+    /// Space either side of an item's title, inside its highlight.
+    static let itemPadding: CGFloat = 10
+    /// The corner radius of an item's highlight.
+    static let highlightRadius: CGFloat = 5
+    /// Room the popover needs beyond its content: its arrow and margins.
+    static let popoverAllowance: CGFloat = 24
 
-    /// The dropdown's visible bubble in screen coordinates: its window's content view. A
-    /// popover's window is larger than the bubble (it includes the shadow and the arrow),
-    /// so the window's frame can't be used.
-    @MainActor static func visibleFrame(of window: NSWindow) -> CGRect {
-        guard let content = window.contentView else { return window.frame }
-        return screenRect(of: content)
+    /// The side of the dropdown to open on: the right, unless the menu wouldn't fit there.
+    static func edge(menuWidth: CGFloat, dropdown: CGRect, screen: CGRect) -> NSRectEdge {
+        dropdown.maxX + menuWidth + popoverAllowance <= screen.maxX ? .maxX : .minX
+    }
+
+    /// What the popover points at, in the dropdown content's coordinates: the row's height
+    /// across the whole content, so the arrow lands on the dropdown's edge, not inside it.
+    static func positioningRect(row: CGRect, content: CGRect) -> CGRect {
+        CGRect(x: content.minX, y: row.minY, width: content.width, height: row.height)
     }
 
     /// `view`'s bounds in screen coordinates.
     @MainActor static func screenRect(of view: NSView) -> CGRect {
         guard let window = view.window else { return .zero }
         return window.convertToScreen(view.convert(view.bounds, to: nil))
-    }
-
-    /// The menu's frame in screen coordinates (origin bottom-left, as AppKit uses), beside
-    /// `dropdown`, the bubble's visible frame.
-    static func frame(menu: CGSize, row: CGRect, dropdown: CGRect, screen: CGRect) -> CGRect {
-        let right = dropdown.maxX + gap
-        let left = right + menu.width <= screen.maxX ? right : dropdown.minX - gap - menu.width
-        let top = min(row.maxY + inset, screen.maxY)
-        let bottom = max(top - menu.height, screen.minY)
-        return CGRect(origin: CGPoint(x: left, y: bottom), size: menu)
     }
 }
 
@@ -53,11 +54,12 @@ struct SideMenuReopenGate {
 
 /// A small menu shown beside the dropdown after the pointer rests on a row, like a
 /// submenu: it opens after ``showDelay``, and closes when the pointer has left both the
-/// row and the menu for ``graceDelay``, after an item is chosen, or when the dropdown
-/// closes (it is a child window of the dropdown's window).
+/// row and the menu for ``graceDelay``, after an item is chosen, on Esc, or when the
+/// dropdown closes.
 ///
-/// It is a borderless, non-activating panel that never becomes key, so the dropdown keeps
-/// its key status and stays open.
+/// It is a popover of its own, so it has exactly the dropdown's background. It closes only
+/// when told to, so the dropdown stays open, and the dropdown gets the keyboard back when
+/// it closes.
 @MainActor
 final class SideMenuController {
     static let showDelay: Duration = .milliseconds(300)
@@ -66,16 +68,23 @@ final class SideMenuController {
     /// Called when the menu appears or disappears, so the row can keep its highlight.
     var onVisibilityChange: ((Bool) -> Void)?
 
-    private var panel: NSPanel?
+    private var popover: NSPopover?
+    private let popoverDelegate = SideMenuPopoverDelegate()
     private weak var anchor: NSView?
+    private weak var dropdownWindow: NSWindow?
     private var items: [SideMenuItem] = []
     private var isRowHovered = false
     private var isMenuHovered = false
     private var pending: Task<Void, Never>?
     private var keyMonitor: Any?
+    private var dropdownObserver: (any NSObjectProtocol)?
     private var reopenGate = SideMenuReopenGate()
 
-    var isVisible: Bool { panel != nil }
+    var isVisible: Bool { popover != nil }
+
+    init() {
+        popoverDelegate.onClose = { [weak self] in self?.dismiss() }
+    }
 
     /// The pointer entered or left the row, whose tracking view is `anchor`.
     func rowHovered(_ hovering: Bool, anchor: NSView, items: [SideMenuItem]) {
@@ -106,17 +115,19 @@ final class SideMenuController {
         return true
     }
 
-    /// Closes the menu at once.
+    /// Closes the menu at once and gives the keyboard back to the dropdown.
     func dismiss() {
         pending?.cancel()
         pending = nil
         if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
         keyMonitor = nil
-        guard let panel else { return }
-        panel.parent?.removeChildWindow(panel)
-        panel.orderOut(nil)
-        self.panel = nil
+        if let dropdownObserver { NotificationCenter.default.removeObserver(dropdownObserver) }
+        dropdownObserver = nil
+        guard let popover else { return }
+        self.popover = nil
+        popover.close()
         isMenuHovered = false
+        if let dropdownWindow, dropdownWindow.isVisible { dropdownWindow.makeKey() }
         onVisibilityChange?(false)
     }
 
@@ -149,48 +160,76 @@ final class SideMenuController {
     }
 
     private func show() {
-        guard isRowHovered, let anchor, let window = anchor.window, let screen = window.screen else { return }
-        let content = SideMenuView(items: items) { [weak self] item in
-            item.action()
-            self?.dismiss()
-        } onHover: { [weak self] hovering in
-            self?.menuHovered(hovering)
-        }
-        let host = FirstMouseHostingView(rootView: content)
+        guard isRowHovered, let anchor, let window = anchor.window, let content = window.contentView,
+            let screen = window.screen
+        else { return }
+        let host = FirstMouseHostingView(
+            rootView: SideMenuView(items: items) { [weak self] item in
+                item.action()
+                self?.dismiss()
+            } onHover: { [weak self] hovering in
+                self?.menuHovered(hovering)
+            })
         let size = host.fittingSize
-        let row = SideMenuPlacement.screenRect(of: anchor)
-        let dropdown = SideMenuPlacement.visibleFrame(of: window)
-        let frame = SideMenuPlacement.frame(
-            menu: size, row: row, dropdown: dropdown, screen: screen.visibleFrame)
-        let panel = NSPanel(
-            contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.hasShadow = true
-        panel.level = .popUpMenu
-        panel.becomesKeyOnlyIfNeeded = true
-        panel.contentView = host
-        window.addChildWindow(panel, ordered: .above)
-        panel.orderFront(nil)
-        self.panel = panel
-        // The panel never becomes key, so the dropdown keeps the keyboard; catch Esc here
-        // before it reaches the dropdown.
+        host.frame.size = size
+        let controller = NSViewController()
+        controller.view = host
+        // Hug the content: no space beyond the items and their inset.
+        controller.preferredContentSize = size
+        let popover = NSPopover()
+        popover.contentViewController = controller
+        popover.contentSize = size
+        popover.behavior = .applicationDefined
+        popover.animates = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        popover.delegate = popoverDelegate
+        let row = anchor.convert(anchor.bounds, to: content)
+        let edge = SideMenuPlacement.edge(
+            menuWidth: host.frame.width, dropdown: SideMenuPlacement.screenRect(of: content),
+            screen: screen.visibleFrame)
+        self.popover = popover
+        dropdownWindow = window
+        popover.show(
+            relativeTo: SideMenuPlacement.positioningRect(row: row, content: content.bounds), of: content,
+            preferredEdge: edge)
+        window.makeKey()
+        watch(dropdown: window)
+        onVisibilityChange?(true)
+    }
+
+    /// Esc goes to the side menu first; the menu closes with the dropdown.
+    private func watch(dropdown window: NSWindow) {
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             let keyCode = event.keyCode
             let used = MainActor.assumeIsolated { self?.handleKeyDown(keyCode: keyCode) == true }
             return used ? nil : event
         }
-        onVisibilityChange?(true)
+        dropdownObserver = NotificationCenter.default.addObserver(
+            forName: NSWindow.didChangeOcclusionStateNotification, object: window, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                if self?.dropdownWindow?.isVisible != true { self?.dismiss() }
+            }
+        }
     }
 }
 
-/// A hosting view that takes the first click, so a menu item works without first
-/// activating its (non-activating) panel.
+/// Tells the controller when its popover closes on its own.
+private final class SideMenuPopoverDelegate: NSObject, NSPopoverDelegate {
+    var onClose: (@MainActor () -> Void)?
+
+    func popoverDidClose(_ notification: Notification) {
+        MainActor.assumeIsolated { onClose?() }
+    }
+}
+
+/// A hosting view that takes the first click, so a menu item works while the dropdown,
+/// not the menu, is key.
 private final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
-/// The menu's look: the system menu material and font, an accent highlight on hover.
+/// The menu's look: the system menu font on the popover's own background, an accent
+/// highlight on hover.
 private struct SideMenuView: View {
     let items: [SideMenuItem]
     let onChoose: (SideMenuItem) -> Void
@@ -204,8 +243,6 @@ private struct SideMenuView: View {
         }
         .padding(SideMenuPlacement.inset)
         .fixedSize()
-        .background(MenuMaterial())
-        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
         .background { HoverTracker { hovering, _ in onHover(hovering) } }
     }
 }
@@ -223,11 +260,13 @@ private struct SideMenuRow: View {
             Text(verbatim: item.title)
                 .font(.system(size: NSFont.menuFont(ofSize: 0).pointSize))
                 .foregroundStyle(item.isEnabled ? (isHighlighted ? Color.white : Color.primary) : Color.secondary)
-                .padding(.horizontal, 9)
-                .frame(minWidth: 120, minHeight: 22, alignment: .leading)
+                .lineLimit(1)
+                .padding(.horizontal, SideMenuPlacement.itemPadding)
+                .frame(maxWidth: .infinity, minHeight: SideMenuPlacement.itemHeight, alignment: .leading)
                 .background {
                     if isHighlighted {
-                        RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Color.accentColor)
+                        RoundedRectangle(cornerRadius: SideMenuPlacement.highlightRadius, style: .continuous)
+                            .fill(Color.accentColor)
                     }
                 }
                 .contentShape(Rectangle())
@@ -236,17 +275,4 @@ private struct SideMenuRow: View {
         .disabled(!item.isEnabled)
         .background { HoverTracker { hovering, _ in isHovering = hovering } }
     }
-}
-
-/// The material NSMenu draws behind its items.
-private struct MenuMaterial: NSViewRepresentable {
-    func makeNSView(context: Context) -> NSVisualEffectView {
-        let view = NSVisualEffectView()
-        view.material = .menu
-        view.state = .active
-        view.blendingMode = .behindWindow
-        return view
-    }
-
-    func updateNSView(_ view: NSVisualEffectView, context: Context) {}
 }
