@@ -68,10 +68,16 @@ public struct MenuBarPair: Sendable, Equatable {
     public var top: Half
     /// The lower line or right bar (network: upload).
     public var bottom: Half
+    /// Texts the stacked lines' value column is at least as wide as, for example the widest
+    /// usual rates, so the item keeps one width as values change. The rates are
+    /// right-aligned in it, and it widens only for a value that doesn't fit. Empty sizes
+    /// the column to the values.
+    public var reservedValueTexts: [String]
 
     /// Creates a pair.
-    public init(top: Half, bottom: Half) {
+    public init(top: Half, bottom: Half, reservedValueTexts: [String] = []) {
         self.top = top
         self.bottom = bottom
+        self.reservedValueTexts = reservedValueTexts
     }
 }

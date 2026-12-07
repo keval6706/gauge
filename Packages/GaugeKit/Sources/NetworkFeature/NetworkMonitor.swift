@@ -93,7 +93,8 @@ public final class NetworkMonitor: Feature {
         let peak = model.chartPeak
         let pair = MenuBarPair(
             top: half(symbol: "arrow.down", label: "Download", rate: usage?.download, peak: peak),
-            bottom: half(symbol: "arrow.up", label: "Upload", rate: usage?.upload, peak: peak))
+            bottom: half(symbol: "arrow.up", label: "Upload", rate: usage?.upload, peak: peak),
+            reservedValueTexts: RateFormat.steadyWidthTexts())
         let history = zip(model.downloadHistory.elements, model.uploadHistory.elements).map { max($0, $1) }
         return MenuBarReading(
             valueText: usage.map { RateFormat.rate(max($0.download, $0.upload)) },

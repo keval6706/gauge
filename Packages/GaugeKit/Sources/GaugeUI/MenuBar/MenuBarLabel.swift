@@ -135,17 +135,26 @@ public struct MenuBarLabel: View {
             }
         } else {
             VStack(alignment: .leading, spacing: 0) {
-                pairLine(pair.top)
-                pairLine(pair.bottom)
+                pairLine(pair.top, column: pair)
+                pairLine(pair.bottom, column: pair)
             }
         }
     }
 
-    /// One "↓ 23 kB/s" line: the arrow right before its rate, in one small font.
-    private func pairLine(_ half: MenuBarPair.Half) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: Self.pairSymbolSpacing) {
+    /// One "↓ 23 kB/s" line in one small font: the arrow at the leading edge, the rate
+    /// right-aligned in a column as wide as the pair's reserved texts and both values, so
+    /// the two lines' units line up and stay put.
+    private func pairLine(_ half: MenuBarPair.Half, column pair: MenuBarPair) -> some View {
+        let sizingTexts = pair.reservedValueTexts + [pair.top, pair.bottom].map { $0.valueText ?? Self.placeholder }
+        return HStack(alignment: .firstTextBaseline, spacing: Self.pairSymbolSpacing) {
             Self.pairSymbol(half.symbol)
-            valueText(half.valueText).font(Self.pairFont)
+            ZStack(alignment: .trailing) {
+                ForEach(Array(sizingTexts.enumerated()), id: \.offset) { _, text in
+                    Text(verbatim: text).hidden()
+                }
+                valueText(half.valueText)
+            }
+            .font(Self.pairFont)
         }
     }
 

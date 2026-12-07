@@ -72,6 +72,7 @@ private func twoSamples() -> [Result<NetworkSnapshot, any Error>] {
         #expect(reading.pair?.bottom.symbol == "arrow.up")
         #expect(reading.pair?.bottom.valueText == RateFormat.rate(250_000))
         #expect(reading.pair?.bottom.fraction == 0.25)  // peak = floor 1_000_000
+        #expect(reading.pair?.reservedValueTexts == RateFormat.steadyWidthTexts())
         #expect(reading.valueText == RateFormat.rate(1_000_000))
         #expect(reading.fraction == 1.0)
         #expect(reading.history == [1_000_000])
