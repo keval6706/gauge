@@ -31,11 +31,16 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
     /// Shown only while no feature item is, so Settings and Quit stay reachable.
     private var fallback: FallbackStatusItem?
     private let settingsOpener = SettingsOpener()
+    private let activator: any DropdownActivating
     /// Hosts `SettingsOpenerView`; it lives in whichever status item button exists.
     private let settingsHelper: NSHostingView<SettingsOpenerView>
 
-    init(features: [any Feature], settings: SettingsStore, sampler: Sampler) {
+    init(
+        features: [any Feature], settings: SettingsStore, sampler: Sampler,
+        activator: any DropdownActivating = AppDropdownActivator()
+    ) {
         self.features = features
+        self.activator = activator
         self.settings = settings
         self.sampler = sampler
         self.settingsHelper = NSHostingView(rootView: SettingsOpenerView(opener: settingsOpener))
@@ -215,8 +220,11 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
             // Set synchronously on the root view so the popover opens at its final size.
             entry.popoverContent.rootView = entry.popoverContent.rootView.onScreen(
                 ofVisibleHeight: sender.window?.screen?.visibleFrame.height)
-            NSApp.activate()
-            entry.popover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
+            DropdownActivation.open(with: activator) {
+                entry.popover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
+            } window: {
+                entry.popover.contentViewController?.view.window
+            }
         }
     }
 
@@ -232,6 +240,12 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
     func popoverDidClose(_ notification: Notification) {
         guard let popover = notification.object as? NSPopover else { return }
         feature(for: popover)?.detailDidClose()
+        // Wait a turn: a click on another Gauge item closes this dropdown first and opens
+        // its own right after, and focus should stay with Gauge then.
+        Task { @MainActor [weak self] in
+            guard let self, !self.entries.values.contains(where: { $0.popover.isShown }) else { return }
+            self.activator.returnFocus()
+        }
     }
 }
 
