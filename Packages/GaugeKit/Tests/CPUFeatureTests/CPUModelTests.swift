@@ -129,6 +129,54 @@ import Testing
         #expect(model.processesLoadState == .loading)
     }
 
+    /// Regression: ticks while the popover is closed leave a baseline without processes.
+    /// Comparing the first process sample with it lists nothing, which must not count as
+    /// "No processes to show".
+    @Test func processesAreNotReadyUntilTheBaselineAlsoHadProcesses() async {
+        let busy = [ProcessCPUTime(pid: 7, name: "busy", cpuTimeNanos: 0)]
+        let busier = [ProcessCPUTime(pid: 7, name: "busy", cpuTimeNanos: 1_000_000_000)]
+        let reader = FakeCPUReader([
+            .success(snapshot(busy: 0, idle: 0, at: 0)),
+            .success(snapshot(busy: 1, idle: 1, at: 2)),
+            .success(snapshot(busy: 2, idle: 2, processes: busy, at: 4)),
+            .success(snapshot(busy: 3, idle: 3, processes: busier, at: 6)),
+        ])
+        let model = CPUModel(reader: reader)
+        await model.sample()
+        await model.sample()
+        model.includeProcesses = true
+        await model.sample()
+        #expect(model.processesLoadState == .loading)
+        await model.sample()
+        #expect(model.processesLoadState == .ready)
+        #expect(model.topProcesses == [ProcessUsage(pid: 7, name: "busy", fraction: 0.5)])
+    }
+
+    /// The popover's immediate sample can land within the minimum interval of the last
+    /// closed tick. It is too soon to measure, but it still becomes the process baseline,
+    /// so the next tick lists processes rather than waiting one more interval.
+    @Test func processSampleTooSoonAfterATickStillBecomesTheProcessBaseline() async {
+        let busy = [ProcessCPUTime(pid: 7, name: "busy", cpuTimeNanos: 0)]
+        let busier = [ProcessCPUTime(pid: 7, name: "busy", cpuTimeNanos: 1_000_000_000)]
+        let reader = FakeCPUReader([
+            .success(snapshot(busy: 0, idle: 0, at: .zero)),
+            .success(snapshot(busy: 1, idle: 1, at: .seconds(2))),
+            .success(snapshot(busy: 1, idle: 1, processes: busy, at: .milliseconds(2_100))),
+            .success(snapshot(busy: 2, idle: 3, processes: busier, at: .milliseconds(4_100))),
+        ])
+        let model = CPUModel(reader: reader)
+        await model.sample()
+        await model.sample()
+        model.includeProcesses = true
+        await model.sample()
+        #expect(model.processesLoadState == .loading)
+        #expect(model.history.count == 1)
+        await model.sample()
+        #expect(model.processesLoadState == .ready)
+        #expect(model.topProcesses == [ProcessUsage(pid: 7, name: "busy", fraction: 0.5)])
+        #expect(model.load?.total == 1.0 / 3.0)
+    }
+
     @Test func samplesWithoutProcessesNeverMakeProcessesReady() async {
         let reader = FakeCPUReader([
             .success(snapshot(busy: 0, idle: 0, at: 0)),

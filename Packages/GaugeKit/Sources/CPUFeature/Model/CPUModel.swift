@@ -37,8 +37,9 @@ public final class CPUModel {
             if includeProcesses && !oldValue { hasProcessSample = false }
         }
     }
-    /// `true` once a sample taken with `includeProcesses` on has been compared with its baseline,
-    /// so an empty `topProcesses` then means "nothing to show" rather than "not here yet".
+    /// `true` once a sample taken with `includeProcesses` on has been compared with a baseline
+    /// that was also read with processes, so an empty `topProcesses` then means "nothing to
+    /// show" rather than "not here yet".
     /// Cleared when process sampling is switched on and by `reset()`.
     public private(set) var hasProcessSample = false
     /// How many of the busiest processes each sample keeps in `topProcesses`.
@@ -52,6 +53,9 @@ public final class CPUModel {
 
     @ObservationIgnored private let reader: any CPUReading
     @ObservationIgnored private var previous: CPUSnapshot?
+    /// Whether `previous` was read with processes. Ticks while the popover is closed read
+    /// none, and a process list compared with such a baseline is empty, not "nothing busy".
+    @ObservationIgnored private var previousIncludedProcesses = false
     @ObservationIgnored private var consecutiveFailures = 0
     @ObservationIgnored private let logger = Log.logger(category: "cpu")
 
@@ -74,6 +78,7 @@ public final class CPUModel {
     /// averaged over the whole pause. The last values stay visible until then.
     public func reset() {
         previous = nil
+        previousIncludedProcesses = false
         consecutiveFailures = 0
         hasProcessSample = false
     }
@@ -103,20 +108,33 @@ public final class CPUModel {
             // A read that finished out of order (or at the same instant) has no valid
             // interval; comparing it would produce huge wrapped tick deltas. One taken
             // too soon after the previous read is too short to measure.
-            guard snapshot.timestamp - previous.timestamp >= Self.minimumInterval else { return }
+            let interval = snapshot.timestamp - previous.timestamp
+            guard interval >= Self.minimumInterval else {
+                // Too soon to measure (the popover's immediate sample right after a tick),
+                // but it still gives the next tick a baseline with processes.
+                if withProcesses && !previousIncludedProcesses && interval >= .zero {
+                    keepAsBaseline(snapshot, withProcesses: withProcesses)
+                }
+                return
+            }
             let usage = cpuUsage(from: previous, to: snapshot, processLimit: processLimit)
             load = usage.load
             history.append(usage.load.total)
             loadHistory.append(usage.load)
             topProcesses = usage.processes
-            if withProcesses { hasProcessSample = true }
+            if withProcesses && previousIncludedProcesses { hasProcessSample = true }
         }
-        previous = snapshot
+        keepAsBaseline(snapshot, withProcesses: withProcesses)
         consecutiveFailures = 0
         if status != .ok {
             logger.info("CPU readings available")
         }
         status = .ok
+    }
+
+    private func keepAsBaseline(_ snapshot: CPUSnapshot, withProcesses: Bool) {
+        previous = snapshot
+        previousIncludedProcesses = withProcesses
     }
 
     /// Keeps the last good values, so the UI shows them as stale rather than blanking.
