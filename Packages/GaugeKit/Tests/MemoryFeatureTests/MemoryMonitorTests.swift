@@ -18,8 +18,8 @@ import Testing
 }
 
 @Suite @MainActor struct MemoryMonitorTests {
-    private func preferences(topProcessCount: Int) throws -> MemoryPreferences {
-        let defaults = try #require(UserDefaults(suiteName: "test.\(UUID())"))
+    private func preferences(topProcessCount: Int, _ test: String = #function) throws -> MemoryPreferences {
+        let defaults = try testDefaults(test)
         let preferences = MemoryPreferences(defaults: defaults)
         preferences.topProcessCount = topProcessCount
         return preferences

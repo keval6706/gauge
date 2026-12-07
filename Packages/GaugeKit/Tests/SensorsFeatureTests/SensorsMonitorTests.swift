@@ -25,9 +25,10 @@ import os
 
 @Suite @MainActor struct SensorsMonitorTests {
     private func makeMonitor(
-        _ reader: FakeSensorReader, unit: @escaping @Sendable () -> TemperatureUnit = { .celsius }
+        _ reader: FakeSensorReader, unit: @escaping @Sendable () -> TemperatureUnit = { .celsius },
+        _ test: String = #function
     ) throws -> SensorsMonitor {
-        let defaults = try #require(UserDefaults(suiteName: "test.sensors.\(UUID())"))
+        let defaults = try testDefaults(test)
         return SensorsMonitor(
             reader: reader, preferences: SensorsPreferences(defaults: defaults), temperatureUnit: unit)
     }

@@ -10,8 +10,8 @@ import os
 @Suite @MainActor struct SensorsDetailViewTests {
     private let locale = Locale(identifier: "en_US")
 
-    private func makePreferences() throws -> SensorsPreferences {
-        SensorsPreferences(defaults: try #require(UserDefaults(suiteName: "test.sensors.\(UUID())")))
+    private func makePreferences(_ test: String = #function) throws -> SensorsPreferences {
+        SensorsPreferences(defaults: try testDefaults(test))
     }
 
     @Test func tilesAreHistoryTemperaturesThenFans() {

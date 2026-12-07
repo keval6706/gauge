@@ -120,8 +120,8 @@ import Testing
         #expect(await waitUntil { reader.includeProcessesRequests == [true] })
         monitor.detailDidClose()
     }
-    private func preferences(topProcessCount: Int) throws -> CPUPreferences {
-        let defaults = try #require(UserDefaults(suiteName: "test.\(UUID())"))
+    private func preferences(topProcessCount: Int, _ test: String = #function) throws -> CPUPreferences {
+        let defaults = try testDefaults(test)
         let preferences = CPUPreferences(defaults: defaults)
         preferences.topProcessCount = topProcessCount
         return preferences
