@@ -16,6 +16,7 @@ public struct SettingsRows<Content: View>: View {
     static var separatorCapacity: Int { 24 }
 
     private let content: Content
+    @Environment(\.displayScale) private var displayScale
 
     /// Creates the rows.
     ///
@@ -26,7 +27,7 @@ public struct SettingsRows<Content: View>: View {
 
     /// The stacked rows with separators.
     public var body: some View {
-        SettingsRowStack {
+        SettingsRowStack(displayScale: displayScale) {
             content
             // A pool of separators; the layout shows one between each pair of rows and
             // gives the rest no size. (Layout can place views but not create them.)
@@ -78,8 +79,21 @@ public struct SettingsRowStack: Layout {
         public var content: CGRect
     }
 
+    /// The backing scale of the window the stack is drawn in.
+    public let displayScale: CGFloat
+
     /// Creates the layout.
-    public init() {}
+    ///
+    /// - Parameter displayScale: The hosting window's backing scale (the environment's
+    ///   `displayScale`), so separators are one device pixel thick on that display.
+    public init(displayScale: CGFloat) {
+        self.displayScale = displayScale
+    }
+
+    /// One device pixel at `displayScale`; half a point when the scale isn't known yet.
+    public static func hairlineWidth(displayScale: CGFloat) -> CGFloat {
+        1 / (displayScale > 0 ? displayScale : 2)
+    }
 
     /// The width offered to a row's content: the row's width less its side insets.
     public static func contentWidth(rowWidth: CGFloat, insets: EdgeInsets?) -> CGFloat {
@@ -124,7 +138,7 @@ public struct SettingsRowStack: Layout {
                 at: CGPoint(x: bounds.minX + frame.content.minX, y: bounds.minY + frame.content.minY),
                 proposal: ProposedViewSize(frame.content.size))
         }
-        let hairline = 1 / (NSScreen.main?.backingScaleFactor ?? 2)
+        let hairline = Self.hairlineWidth(displayScale: displayScale)
         for (index, separator) in separators.enumerated() {
             guard index < frames.count - 1 else {
                 separator.place(at: bounds.origin, proposal: .zero)

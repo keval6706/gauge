@@ -36,4 +36,11 @@ import Testing
     @Test func noRowsHaveNoFrames() {
         #expect(SettingsRowStack.frames(contentSizes: [], insets: [], width: 300).isEmpty)
     }
+
+    @Test func hairlineIsOneDevicePixelOfTheWindowsScale() {
+        #expect(SettingsRowStack.hairlineWidth(displayScale: 1) == 1)
+        #expect(SettingsRowStack.hairlineWidth(displayScale: 2) == 0.5)
+        // An unknown scale (0 before the view is in a window) draws a Retina hairline.
+        #expect(SettingsRowStack.hairlineWidth(displayScale: 0) == 0.5)
+    }
 }
