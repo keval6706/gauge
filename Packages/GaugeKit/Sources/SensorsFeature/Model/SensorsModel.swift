@@ -97,8 +97,13 @@ public final class SensorsModel {
         status = .ok
     }
 
-    /// Appends each fan's speed to its own history, for the Fans dropdown's graph.
+    /// Appends each fan's speed to its own history, for the Fans dropdown's graph, and
+    /// drops the history of fans no longer reported.
     private func recordFanSamples(_ fans: [FanReading]) {
+        let reported = Set(fans.map(\.index))
+        for index in fanHistories.keys where !reported.contains(index) {
+            fanHistories[index] = nil
+        }
         for fan in fans {
             fanHistories[fan.index, default: RingBuffer(capacity: historyCapacity)].append(fan.rpm)
         }

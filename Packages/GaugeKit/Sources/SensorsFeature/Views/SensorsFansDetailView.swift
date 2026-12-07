@@ -15,6 +15,9 @@ struct SensorsFansDetailView: View {
     /// The tiles, top to bottom.
     static let tiles: [TileKind] = [.history, .fans]
 
+    /// Room above the highest recent speed, as a share of it.
+    static let graphHeadroom = 0.15
+
     let model: SensorsModel
 
     private var fastest: FanReading? { model.displayedFastestFan }
@@ -61,20 +64,29 @@ struct SensorsFansDetailView: View {
         }
     }
 
+    /// The graph's scale: from 0 to the highest recent speed of any fan plus
+    /// ``graphHeadroom``, never below ``SensorsMonitor/fanScaleFloor``, so normal changes
+    /// around idle speeds show. Non-finite samples are ignored.
+    static func graphRange(series: [[Double]]) -> ClosedRange<Double> {
+        let peak = series.joined().filter(\.isFinite).max() ?? 0
+        return 0...max(SensorsMonitor.fanScaleFloor, peak * (1 + graphHeadroom))
+    }
+
     /// The legend value of the fan at `index`, for example "1,345": empty while loading (the
     /// dot and label stay), "—" when unavailable.
     func legendValue(for index: Int, locale: Locale = .autoupdatingCurrent) -> String {
-        if model.loadState == .unavailable { return "—" }
+        if model.loadState == .unavailable { return SensorFormat.placeholder }
         guard let fan = model.fans.first(where: { $0.index == index }) else {
-            return model.loadState == .loading ? "" : "—"
+            return model.loadState == .loading ? "" : SensorFormat.placeholder
         }
         return SensorFormat.rpmNumber(fan.rpm, locale: locale)
     }
 
     private var historyTile: some View {
-        Tile(title: nil) {
+        let series = Self.series(model)
+        return Tile(title: nil) {
             HistoryChart(
-                series: Self.series(model), range: SensorsMonitor.fanGraphRange(model.fans), stacked: false,
+                series: series, range: Self.graphRange(series: series.map(\.values)), stacked: false,
                 label: Self.resource("Fans history"), format: { SensorFormat.rpm($0) },
                 isAvailable: model.loadState != .unavailable
             )

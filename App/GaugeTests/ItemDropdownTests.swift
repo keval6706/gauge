@@ -49,6 +49,21 @@ final class ItemDropdownTests {
         recorder.stop()
     }
 
+    /// Each status item's popover is built from its own item's dropdown.
+    @Test func eachStatusItemBuildsItsOwnItemsDropdown() {
+        let feature = TwoItemFeature()
+        let controller = StatusBarController(features: [feature], settings: settings, sampler: Sampler())
+        controller.reload()
+        #expect(Set(feature.detailRequests) == ["left", "right"])
+        #expect(feature.detailRequests.count == 2)
+        controller.reload()
+        // Nothing changed, so no popover is rebuilt.
+        #expect(feature.detailRequests.count == 2)
+        settings.setEnabled(false, itemID: "left")
+        settings.setEnabled(false, itemID: "right")
+        controller.reload()
+    }
+
     @Test func anItemWithoutChartsHasNoHover() async {
         let recorder = await openRecorder()
         let feature = TwoItemFeature()
@@ -71,7 +86,8 @@ private actor NoRowsHistoryStore: HistoryStoring {
     func deleteFiles() {}
 }
 
-/// A feature whose "left" and "right" items each have their own history chart.
+/// A feature whose "left" and "right" items each have their own history chart, recording
+/// which item each dropdown is built for.
 @MainActor
 private final class TwoItemFeature: Feature {
     static let id: FeatureID = "twoItems"
@@ -93,7 +109,23 @@ private final class TwoItemFeature: Feature {
             scale: .peak(floor: 1), format: { "\($0)" })
     }
 
-    var menuBarItems: [MenuBarItem] { [] }
+    /// The item ids `detailView(for:)` was asked for, in order.
+    private(set) var detailRequests: [String] = []
+
+    func detailView(for itemID: String) -> AnyView {
+        detailRequests.append(itemID)
+        return detailView
+    }
+
+    var menuBarItems: [MenuBarItem] {
+        ["left", "right"].map { id in
+            MenuBarItem(
+                id: id, title: "Item", caption: "Item", symbolName: Self.symbolName, tint: .gray,
+                defaultEnabled: true,
+                reading: { MenuBarReading(valueText: nil, fraction: nil, warningValue: nil) })
+        }
+    }
+
     var detailView: AnyView { AnyView(EmptyView()) }
     var settingsView: AnyView? { nil }
     func start(sampler: Sampler) {}

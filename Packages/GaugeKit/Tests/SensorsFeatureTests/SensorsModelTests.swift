@@ -111,4 +111,17 @@ import Testing
         #expect(model.fanSamples(index: 2).isEmpty)
         #expect(model.fanHistory.elements == [2_001, 2_002, 2_003])
     }
+
+    /// A fan that is no longer reported loses its samples, so its line doesn't linger.
+    @Test func fansNoLongerReportedDropTheirHistory() async {
+        let model = SensorsModel(
+            reader: FakeSensorReader([
+                .success(snapshot(fans: [fan(0, rpm: 1_000), fan(1, rpm: 2_000)], at: 0)),
+                .success(snapshot(fans: [fan(0, rpm: 1_100)], at: 1)),
+            ]))
+        await model.sample()
+        await model.sample()
+        #expect(model.fanSamples(index: 0) == [1_000, 1_100])
+        #expect(model.fanSamples(index: 1).isEmpty)
+    }
 }

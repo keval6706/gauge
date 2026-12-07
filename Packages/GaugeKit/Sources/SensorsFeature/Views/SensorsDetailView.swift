@@ -10,6 +10,9 @@ struct SensorsDetailView: View {
         case history, temperatures
     }
 
+    /// The header title, the Temperature item's name.
+    static let title = resource("Temperature")
+
     /// The tiles, top to bottom.
     static let tiles: [TileKind] = [.history, .temperatures]
 
@@ -48,7 +51,7 @@ struct SensorsDetailView: View {
         let parts = headerParts
         DropdownContainer {
             DropdownHeader(
-                title: SensorsMonitor.displayName, context: Self.context(hottest: hottest), value: parts?.value,
+                title: Self.title, context: Self.context(hottest: hottest), value: parts?.value,
                 unit: parts?.unit, isLoading: isLoading)
         } content: {
             ForEach(Self.tiles, id: \.self) { tile in

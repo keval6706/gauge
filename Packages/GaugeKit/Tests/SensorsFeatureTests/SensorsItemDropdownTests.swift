@@ -112,4 +112,26 @@ import Testing
         #expect(series.map(\.values) == [[1_200, 1_300], [2_000, 2_100]])
         #expect(series.map(\.color) == [GaugeColor.fans[0], GaugeColor.fans[1]])
     }
+
+    @Test func temperatureDropdownIsTitledTemperature() {
+        #expect(String(localized: SensorsDetailView.title) == "Temperature")
+    }
+
+    /// The fan graph spans 0 to the highest recent speed plus 15% headroom, never below the
+    /// history chart's 1,000 rpm floor, so normal changes around 1,400 rpm show.
+    @Test func fanGraphScalesToTheRecentPeak() {
+        #expect(SensorsFansDetailView.graphRange(series: [[1_345, 1_400], [1_505, 1_480]]) == 0...(1_505 * 1.15))
+        #expect(SensorsFansDetailView.graphRange(series: [[500, 600]]) == 0...1_000)
+        #expect(SensorsFansDetailView.graphRange(series: []) == 0...1_000)
+        #expect(SensorsFansDetailView.graphRange(series: [[.nan, .infinity, 2_000]]) == 0...(2_000 * 1.15))
+        #expect(SensorsMonitor.fanScaleFloor == 1_000)
+        // The menu bar keeps its 0-to-maximum-speed range.
+        #expect(SensorsMonitor.fanGraphRange([fan(0, rpm: 1_400)]) == 0...5_777)
+    }
+
+    @Test func fanLegendUsesTheSharedPlaceholder() async {
+        let failing = SensorsModel(reader: FakeSensorReader([.failure(ReadFailure())]))
+        await failing.sample()
+        #expect(SensorsFansDetailView(model: failing).legendValue(for: 0) == SensorFormat.placeholder)
+    }
 }

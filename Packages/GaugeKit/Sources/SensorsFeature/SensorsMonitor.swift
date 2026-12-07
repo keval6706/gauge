@@ -33,6 +33,8 @@ public final class SensorsMonitor: Feature {
     /// Turns the Temperature item red at 95 °C by default; adjustable from 60 to 105 °C.
     static let temperatureWarningRule = WarningRule(
         comparison: .above, range: 60...105, step: 1, defaultThreshold: 95, defaultEnabled: true)
+    /// The lowest top of a fan graph's scale, in rpm, in the dropdown and in history.
+    static let fanScaleFloor: Double = 1_000
     /// Turns the Fans item red when the fastest fan passes a share of its range; off by default.
     static let fansWarningRule = WarningRule(
         comparison: .above, range: 0.5...1, step: 0.05, defaultThreshold: 0.9, defaultEnabled: false)
@@ -129,7 +131,9 @@ public final class SensorsMonitor: Feature {
             historyRange: fanGraphRange(model.fans), warningValue: fraction)
     }
 
-    /// The speeds fan graphs span: from 0 to the highest maximum speed of any fan.
+    /// The speeds the menu bar's fan graph spans: from 0 to the highest maximum speed of any
+    /// fan, so it shows each speed as a share of what the fans can do. The dropdown's graph
+    /// scales to recent speeds instead (``SensorsFansDetailView/graphRange(series:)``).
     static func fanGraphRange(_ fans: [FanReading]) -> ClosedRange<Double> {
         0...(fans.map(\.maximumRPM).filter { $0.isFinite && $0 > 0 }.max() ?? 1)
     }
@@ -192,8 +196,8 @@ public final class SensorsMonitor: Feature {
                 color: SensorsFansDetailView.color(index))
         }
         return HistoryChartSpec(
-            id: Self.fansItemID, title: Self.resource("Fans"), layout: .lines(lines), scale: .peak(floor: 1_000),
-            format: { SensorFormat.rpm($0) })
+            id: "fans", title: Self.resource("Fans"), layout: .lines(lines),
+            scale: .peak(floor: Self.fanScaleFloor), format: { SensorFormat.rpm($0) })
     }
 
     /// The latest sample's values, once each, while the feature runs and its data is current.
