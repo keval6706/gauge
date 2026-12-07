@@ -73,6 +73,12 @@ struct PublicAddressSection: Equatable {
         address.map { !$0.isEmpty } ?? false
     }
 
+    /// `address` for display, allowed to break onto a second line only after a colon
+    /// (a zero-width space follows each). Copy the plain address, never this.
+    static func wrappable(_ address: String) -> String {
+        address.replacingOccurrences(of: ":", with: ":\u{200B}")
+    }
+
     /// The flag emoji for a two-letter country code, or `nil` for anything else.
     static func flag(_ countryCode: String) -> String? {
         let letters = countryCode.uppercased().unicodeScalars

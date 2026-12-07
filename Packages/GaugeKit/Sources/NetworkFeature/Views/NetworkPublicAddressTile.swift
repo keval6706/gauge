@@ -20,11 +20,36 @@ struct NetworkPublicAddressTile: View {
                 LoadingValueRow(label: LocalizedStringResource("Location", bundle: .networkFeature))
                 LoadingValueRow(label: LocalizedStringResource("Provider", bundle: .networkFeature))
             } else {
-                ValueRow(label: LocalizedStringResource("Location", bundle: .networkFeature), value: section.location)
-                ValueRow(label: LocalizedStringResource("Provider", bundle: .networkFeature), value: section.provider)
-                    .truncationMode(.middle)
+                WrappingValueRow(
+                    label: LocalizedStringResource("Location", bundle: .networkFeature), value: section.location)
+                WrappingValueRow(
+                    label: LocalizedStringResource("Provider", bundle: .networkFeature), value: section.provider)
             }
         }
+    }
+}
+
+/// A label and a value that may take a second line, trailing-aligned, instead of being
+/// cut short. The label stays on one line, level with the value's first line.
+private struct WrappingValueRow: View {
+    let label: LocalizedStringResource
+    /// The value as shown; "—" when `nil`.
+    let value: String?
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(label)
+                .lineLimit(1)
+                .layoutPriority(1)
+            Spacer(minLength: 8)
+            Text(verbatim: value ?? "—")
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.trailing)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -107,9 +132,12 @@ private struct AddressRow: View {
             Button {
                 copy(address)
             } label: {
-                ValueRow(label: label, value: showsCopied ? String(localized: "Copied", bundle: .module) : address)
-                    .truncationMode(.middle)
-                    .contentShape(Rectangle())
+                WrappingValueRow(
+                    label: label,
+                    value: showsCopied
+                        ? String(localized: "Copied", bundle: .module) : PublicAddressSection.wrappable(address)
+                )
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityElement(children: .ignore)
@@ -119,7 +147,7 @@ private struct AddressRow: View {
             .accessibilityAction(named: Text("Copy Address", bundle: .module)) { copy(address) }
             .accessibilityAction(named: Text("Refresh", bundle: .module), onRefresh)
         } else {
-            ValueRow(label: label, value: nil)
+            WrappingValueRow(label: label, value: nil)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(PublicAddressSection.accessibilityLabel(family: family, value: nil))
                 .accessibilityAction(named: Text("Refresh", bundle: .module), onRefresh)

@@ -99,4 +99,12 @@ import Testing
         #expect(!PublicAddressSection.canCopy(section.address(for: .ipv6)))
         #expect(!PublicAddressSection.canCopy(""))
     }
+
+    @Test func ipv6AddressesMayBreakOnlyAfterAColon() {
+        let zws = "\u{200B}"
+        let shown = PublicAddressSection.wrappable("2001:db8::1")
+        #expect(shown == "2001:\(zws)db8:\(zws):\(zws)1")
+        #expect(shown.replacingOccurrences(of: zws, with: "") == "2001:db8::1")
+        #expect(PublicAddressSection.wrappable("203.0.113.7") == "203.0.113.7")
+    }
 }
