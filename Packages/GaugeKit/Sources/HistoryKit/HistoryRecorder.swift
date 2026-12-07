@@ -44,7 +44,7 @@ public final class HistoryRecorder {
     /// True after a failed write until one succeeds; the buffer is capped on every tick meanwhile.
     private var isWriteFailing = false
     /// Bumped by `clear`, so a flush that started before it doesn't put its buckets back.
-    private var generation = 0
+    private(set) var generation = 0
     private var loggedFailures: Set<String> = []
     private var subscription: SamplerSubscription?
     /// The last queued store operation; each new one waits for it.
@@ -117,7 +117,8 @@ public final class HistoryRecorder {
 
     // MARK: - Recording
 
-    /// Reads every source, folds the values into the open buckets and flushes every 15 ticks.
+    /// Reads every source, folds the values into the open buckets and queues a flush every 15
+    /// ticks. It never waits for the store, so a slow disk can't hold up the sampler.
     func tick() async {
         guard isEnabled, store != nil else { return }
         let now = clock.now()
@@ -126,7 +127,7 @@ public final class HistoryRecorder {
         previousTick = (now, uptime)
         // Always ask, so a skipped tick's values aren't handed out again on the next one.
         let values = sources.flatMap { $0.historyValues() }
-        if movedBack { await purgeAfterClockMovedBack(to: now) }
+        if movedBack { purgeAfterClockMovedBack(to: now) }
         guard isEnabled else { return }
         if skipsNextTick {
             skipsNextTick = false
@@ -136,7 +137,10 @@ public final class HistoryRecorder {
         if isWriteFailing { pending.dropOlder(than: now - Self.maxBufferedSeconds) }
         lastTickTime = now
         ticksSinceFlush += 1
-        if ticksSinceFlush >= Self.flushEveryTicks { await flush() }
+        if ticksSinceFlush >= Self.flushEveryTicks {
+            ticksSinceFlush = 0
+            enqueue { await self.performFlush() }
+        }
     }
 
     /// Writes every buffered bucket, including the open bucket's partial contents.
@@ -159,17 +163,21 @@ public final class HistoryRecorder {
             guard generation == self.generation else { return }
             isWriteFailing = true
             pending.restore(buckets)
-            pending.dropOlder(than: now - Self.maxBufferedSeconds)
+            // Trim against the clock as it is now: it may have moved back while the write was in
+            // flight, making some restored buckets lie in the future.
+            let current = clock.now()
+            pending.dropNewer(than: current)
+            pending.dropOlder(than: current - Self.maxBufferedSeconds)
             logOnce(error, "Couldn't write history; keeping up to 10 minutes in memory")
         }
     }
 
-    /// The start of the oldest bucket that may still gain readings: the last tick's open bucket
-    /// or anything left pending. Coarser tiers roll up only before this, so a reading that lands
+    /// The start of the last tick's bucket, which may still gain readings (or of `now`'s, if
+    /// earlier). Everything older has just been drained into this write, and anything still
+    /// pending starts after `now`. Coarser tiers roll up only before this, so a reading that lands
     /// in a bucket after it was written still reaches them.
     private func flushedThrough(now: Int64) -> Int64 {
-        let open = HistoryRange.hour.bucketStart(min(lastTickTime ?? now, now))
-        return min(pending.oldestStart ?? open, open)
+        HistoryRange.hour.bucketStart(min(lastTickTime ?? now, now))
     }
 
     // MARK: - Reading
@@ -205,12 +213,12 @@ public final class HistoryRecorder {
         return uptimeDelta - wallDelta > Self.clockJumpTolerance
     }
 
-    private func purgeAfterClockMovedBack(to now: Int64) async {
+    private func purgeAfterClockMovedBack(to now: Int64) {
         Self.logger.notice("The clock moved back to \(now, privacy: .public); dropping later history")
         pending.dropNewer(than: now)
         lastTickTime = nil
         guard let store else { return }
-        await serially { await self.purge(store, after: now) }
+        enqueue { await self.purge(store, after: now) }
     }
 
     private func purgeIfWrittenInTheFuture(_ store: any HistoryStoring, now: Int64) async {
@@ -242,6 +250,11 @@ public final class HistoryRecorder {
         }
         queueTail = Task { @MainActor in _ = await task.value }
         return await task.value
+    }
+
+    /// Waits for every queued store operation; for tests.
+    func waitForQueuedWork() async {
+        await serially {}
     }
 
     /// Queues `operation` without waiting for it.

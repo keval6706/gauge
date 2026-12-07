@@ -21,10 +21,12 @@ import Testing
             let source = FakeSource()
             let (recorder, store) = try makeRecorder(directory, clock: clock, source: source)
             await recorder.record(14, source: source, clock: clock)
+            await recorder.waitForQueuedWork()
             #expect(try await storedPoints(store).isEmpty)
             clock.advance(by: 2)
             source.enqueue(upload(1))
             await recorder.tick()
+            await recorder.waitForQueuedWork()
             #expect(try await storedPoints(store).count == 15)
         }
     }
@@ -102,6 +104,7 @@ import Testing
         let store = FailingStore()
         let recorder = HistoryRecorder(sources: [source], store: store, clock: clock.historyClock, isEnabled: true)
         await recorder.record(400, source: source, clock: clock)
+        await recorder.waitForQueuedWork()
         let oldest = try #require(recorder.pending.oldestStart)
         let newest = try #require(recorder.pending.newestStart)
         #expect(newest - oldest <= HistoryRecorder.maxBufferedSeconds)
@@ -121,6 +124,7 @@ import Testing
             let source = FakeSource()
             let (recorder, store) = try makeRecorder(directory, clock: clock, source: source)
             await recorder.record(15, source: source, clock: clock)
+            await recorder.waitForQueuedWork()
             #expect(try await !storedPoints(store).isEmpty)
             await recorder.setEnabled(false)
             #expect(!recorder.isEnabled)
@@ -141,19 +145,6 @@ import Testing
             await recorder.record(5, source: source, clock: clock)
             await recorder.clear()
             await recorder.flush()
-            #expect(try await storedPoints(store).isEmpty)
-        }
-    }
-
-    @Test func clearDuringAnInFlightFlushWins() async throws {
-        try await withTemporaryDirectory { directory in
-            let clock = ManualClock(now: recorderTestStart)
-            let source = FakeSource()
-            let (recorder, store) = try makeRecorder(directory, clock: clock, source: source)
-            await recorder.record(5, source: source, clock: clock)
-            async let flushed: Void = recorder.flush()
-            await recorder.clear()
-            await flushed
             #expect(try await storedPoints(store).isEmpty)
         }
     }

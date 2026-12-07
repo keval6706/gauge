@@ -114,7 +114,7 @@ import Testing
         }
     }
 
-    @Test func startSubscribesToTheSamplersAfterPhase() async throws {
+    @Test(.timeLimit(.minutes(1))) func startSubscribesToTheSamplersAfterPhase() async throws {
         try await withTemporaryDirectory { directory in
             let store = try HistoryStore(directory: directory)
             let source = FakeSource(values: [upload(1)])
