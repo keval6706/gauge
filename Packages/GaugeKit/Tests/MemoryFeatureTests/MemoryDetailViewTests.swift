@@ -1,0 +1,64 @@
+import GaugeCore
+import GaugeUI
+import SwiftUI
+import SystemKit
+import Testing
+
+@testable import MemoryFeature
+
+@Suite @MainActor struct MemoryDetailViewTests {
+    private let fixtureUsage = memoryUsage(from: fixtureStatistics(), physicalBytes: fixturePhysicalBytes)
+
+    @Test func headerContextSaysUsedOfTotal() {
+        let used = Formatters.bytes(7 << 30, style: .memory)
+        let total = Formatters.bytes(16 << 30, style: .memory)
+        #expect(MemoryDetailView.context(for: fixtureUsage) == "\(used) of \(total) used")
+    }
+
+    @Test func visibleTilesFollowThePreferences() {
+        #expect(MemoryDetailView.visibleTiles(topProcessCount: 5) == [.pressure, .breakdown, .processes])
+        #expect(MemoryDetailView.visibleTiles(topProcessCount: 0) == [.pressure, .breakdown])
+    }
+
+    @Test func breakdownSegmentsArePhysicalFractionsInOrder() {
+        let segments = MemoryBreakdownTile.segments(for: fixtureUsage)
+        #expect(segments.map(\.id) == ["app", "wired", "compressed"])
+        #expect(segments.map(\.fraction) == [0.25, 0.125, 0.0625])
+        #expect(segments.map(\.color) == [GaugeColor.memoryApp, GaugeColor.memoryWired, GaugeColor.memoryCompressed])
+    }
+
+    @Test func breakdownSegmentsScaleDownWhenOverfull() {
+        let overfull = memoryUsage(
+            from: fixtureStatistics(wiredPages: 1_048_576, compressorPages: 524_288),
+            physicalBytes: fixturePhysicalBytes)
+        let segments = MemoryBreakdownTile.segments(for: overfull)
+        let sum = segments.map(\.fraction).reduce(0, +)
+        #expect(abs(sum - 1) < 1e-9)
+        // App 4 GiB, Wired 16 GiB, Compressed 8 GiB keep their 1 : 4 : 2 ratios.
+        let fractions = segments.map(\.fraction)
+        #expect(abs(fractions[1] / fractions[0] - 4) < 1e-9)
+        #expect(abs(fractions[2] / fractions[0] - 2) < 1e-9)
+    }
+
+    @Test func breakdownSegmentsAreEmptyForZeroPhysical() {
+        let usage = memoryUsage(from: fixtureStatistics(), physicalBytes: 0)
+        #expect(MemoryBreakdownTile.segments(for: usage).isEmpty)
+    }
+
+    @Test func pressureTitleAndColourFollowTheLevel() {
+        let levels: [MemoryPressure] = [.normal, .warning, .critical]
+        #expect(levels.map { String(localized: $0.title) } == ["Normal", "Warning", "Critical"])
+        #expect(levels.map(\.color) == [GaugeColor.memoryPressure, .yellow, .red])
+    }
+
+    @Test func swapTextShowsDashWhenUnknown() {
+        #expect(MemoryBreakdownTile.swapText(nil) == "—")
+        #expect(
+            MemoryBreakdownTile.swapText(SwapUsage(totalBytes: 0, usedBytes: 0))
+                == Formatters.bytes(0, style: .memory))
+    }
+
+    @Test func processesQualifierNamesTheUnit() {
+        #expect(MemoryProcessesTile.qualifier == "Memory")
+    }
+}

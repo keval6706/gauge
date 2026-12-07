@@ -1,7 +1,23 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-
+    "%@ of %@ used" : {},
+    "App" : {},
+    "Breakdown" : {},
+    "Compressed" : {},
+    "Critical" : {},
+    "Memory" : {},
+    "Memory breakdown" : {},
+    "Memory pressure history" : {},
+    "No data" : {},
+    "No processes to show" : {},
+    "Normal" : {},
+    "Pressure" : {},
+    "Processes of other users and the system aren't shown." : {},
+    "Swap Used" : {},
+    "Top Processes" : {},
+    "Warning" : {},
+    "Wired" : {}
   },
   "version" : "1.0"
 }
