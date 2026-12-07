@@ -8,7 +8,8 @@ import SwiftUI
 /// On macOS 26 and later the window is Liquid Glass with a floating glass sidebar panel
 /// (`GlassSettingsLayout`); earlier versions get the classic flush sidebar of a
 /// `NavigationSplitView`. The sidebar list takes keyboard focus when the window opens, so
-/// its selection shows in the accent colour (an unfocused sidebar draws it in grey).
+/// its selection shows in the accent colour (an unfocused sidebar draws it in grey), and
+/// gets it back when the app is reactivated if it had it before. A page is always selected.
 struct SettingsView: View {
     /// A sidebar destination.
     enum Pane: Hashable {
@@ -24,8 +25,10 @@ struct SettingsView: View {
     private static let sectionHeaderLift: CGFloat = -3
 
     let model: SettingsModel
-    @State private var selection: Pane? = .general
+    @State private var selection: Pane = .general
     @FocusState private var isSidebarFocused: Bool
+    /// Whether the sidebar had keyboard focus when the app was last deactivated.
+    @State private var sidebarHadFocus = true
     @Environment(\.appearsActive) private var appearsActive
 
     var body: some View {
@@ -49,7 +52,7 @@ struct SettingsView: View {
     }
 
     private var sidebar: some View {
-        List(selection: $selection) {
+        List(selection: sidebarSelection) {
             row("General", symbolName: "gearshape", tint: .gray)
                 .tag(Pane.general)
             Section {
@@ -70,11 +73,25 @@ struct SettingsView: View {
         .listStyle(.sidebar)
         .focused($isSidebarFocused)
         .onAppear { isSidebarFocused = true }
-        // The list loses focus when the app is deactivated; take it back on return so the
-        // selection doesn't turn grey.
-        .onChange(of: appearsActive) { _, isActive in
-            if isActive { isSidebarFocused = true }
+        // The list loses focus when the app is deactivated. Take it back on return so the
+        // selection doesn't turn grey, but only if it had it: someone who tabbed to a
+        // control keeps their place.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willResignActiveNotification)) { _ in
+            sidebarHadFocus = isSidebarFocused
         }
+        .onChange(of: appearsActive) { _, isActive in
+            if isActive && sidebarHadFocus { isSidebarFocused = true }
+        }
+    }
+
+    /// The list's selection. ⌘-clicking the selected row asks to clear it; that is ignored,
+    /// so the sidebar always shows which page is open.
+    private var sidebarSelection: Binding<Pane?> {
+        Binding(
+            get: { selection },
+            set: { newValue in
+                if let newValue { selection = newValue }
+            })
     }
 
     /// The selected page's title: shown at the top of the content in both layouts and,
@@ -85,7 +102,7 @@ struct SettingsView: View {
             model.entry(id: id).map { Text($0.item.title) } ?? Text(verbatim: "")
         case .about:
             Text("About")
-        case .general, nil:
+        case .general:
             Text("General")
         }
     }
@@ -134,7 +151,7 @@ struct SettingsView: View {
         case .about:
             AboutPane()
                 .navigationTitle("About")
-        case .general, nil:
+        case .general:
             GeneralSettingsPane(model: model)
                 .navigationTitle("General")
         }
