@@ -11,12 +11,28 @@ struct SideMenuItem: Identifiable {
 
 /// Where the side menu goes: beside the dropdown, level with the hovered row, on screen.
 enum SideMenuPlacement {
-    /// The space between the dropdown and the menu.
-    static let gap: CGFloat = 2
+    /// The space between the dropdown's content and the menu: one point, so the menu
+    /// sits right after the bubble's outline without covering it.
+    static let gap: CGFloat = 1
     /// The menu's padding around its items, so the first item lines up with the row.
     static let inset: CGFloat = 5
 
-    /// The menu's frame in screen coordinates (origin bottom-left, as AppKit uses).
+    /// The dropdown's visible bubble in screen coordinates: its window's content view. A
+    /// popover's window is larger than the bubble (it includes the shadow and the arrow),
+    /// so the window's frame can't be used.
+    @MainActor static func visibleFrame(of window: NSWindow) -> CGRect {
+        guard let content = window.contentView else { return window.frame }
+        return screenRect(of: content)
+    }
+
+    /// `view`'s bounds in screen coordinates.
+    @MainActor static func screenRect(of view: NSView) -> CGRect {
+        guard let window = view.window else { return .zero }
+        return window.convertToScreen(view.convert(view.bounds, to: nil))
+    }
+
+    /// The menu's frame in screen coordinates (origin bottom-left, as AppKit uses), beside
+    /// `dropdown`, the bubble's visible frame.
     static func frame(menu: CGSize, row: CGRect, dropdown: CGRect, screen: CGRect) -> CGRect {
         let right = dropdown.maxX + gap
         let left = right + menu.width <= screen.maxX ? right : dropdown.minX - gap - menu.width
@@ -112,9 +128,10 @@ final class SideMenuController {
         }
         let host = FirstMouseHostingView(rootView: content)
         let size = host.fittingSize
-        let row = window.convertToScreen(anchor.convert(anchor.bounds, to: nil))
+        let row = SideMenuPlacement.screenRect(of: anchor)
+        let dropdown = SideMenuPlacement.visibleFrame(of: window)
         let frame = SideMenuPlacement.frame(
-            menu: size, row: row, dropdown: window.frame, screen: screen.visibleFrame)
+            menu: size, row: row, dropdown: dropdown, screen: screen.visibleFrame)
         let panel = NSPanel(
             contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isOpaque = false
