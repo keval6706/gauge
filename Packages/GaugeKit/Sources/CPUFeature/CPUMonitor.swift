@@ -1,4 +1,3 @@
-import AppKit
 import GaugeCore
 import GaugeUI
 import SwiftUI
@@ -21,7 +20,6 @@ public final class CPUMonitor: Feature {
 
     /// Bundle identifier of the app "Open Activity Monitor…" opens.
     static let activityMonitorBundleID = "com.apple.ActivityMonitor"
-    private nonisolated static let logger = Log.logger(category: "cpu")
 
     /// The feature's observable state.
     let model: CPUModel
@@ -82,27 +80,10 @@ public final class CPUMonitor: Feature {
 
     /// "Open Activity Monitor…".
     public var menuItems: [DropdownMenuItem] {
-        let openActivityMonitor = DropdownMenuItem(
-            id: "activityMonitor", title: LocalizedStringResource("Open Activity Monitor…", bundle: .cpuFeature)
-        ) {
-            Self.openActivityMonitor()
-        }
+        let openActivityMonitor = DropdownMenuItem.openApplication(
+            id: "activityMonitor", title: LocalizedStringResource("Open Activity Monitor…", bundle: .cpuFeature),
+            bundleIdentifier: Self.activityMonitorBundleID)
         return [openActivityMonitor]
-    }
-
-    /// Launches Activity Monitor, or brings it to the front if it is running.
-    static func openActivityMonitor() {
-        let workspace = NSWorkspace.shared
-        guard let url = workspace.urlForApplication(withBundleIdentifier: activityMonitorBundleID) else {
-            logger.error("Activity Monitor not found")
-            return
-        }
-        workspace.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration()) { _, error in
-            if let error {
-                logger.error(
-                    "Couldn't open Activity Monitor: \(String(describing: error), privacy: .public)")
-            }
-        }
     }
 
     /// Samples on every tick of `sampler`, starting right away from a fresh baseline.

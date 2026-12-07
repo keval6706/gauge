@@ -45,6 +45,18 @@ import Testing
         #expect(s.temperatureUnit == .celsius)
     }
 
+    @Test func currentTemperatureUnitMatchesInstanceProperty() throws {
+        let (d, name) = try makeDefaults()
+        defer { d.removePersistentDomain(forName: name) }
+        #expect(SettingsStore.currentTemperatureUnit(in: d) == .celsius)
+        let s = SettingsStore(defaults: d)
+        s.temperatureUnit = .fahrenheit
+        #expect(SettingsStore.currentTemperatureUnit(in: d) == .fahrenheit)
+        #expect(SettingsStore.currentTemperatureUnit(in: d) == s.temperatureUnit)
+        d.set("kelvin", forKey: "display.temperatureUnit")
+        #expect(SettingsStore.currentTemperatureUnit(in: d) == .celsius)
+    }
+
     @Test func itemKeyFormat() throws {
         let (d, name) = try makeDefaults()
         defer { d.removePersistentDomain(forName: name) }

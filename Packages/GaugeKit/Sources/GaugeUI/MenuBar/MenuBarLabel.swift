@@ -8,6 +8,11 @@ import SwiftUI
 /// system red when the item's ``WarningRule`` triggers. The value sits in a slot sized
 /// for ``MenuBarItem/widestValueText`` so the item's width never changes as values do.
 /// With no live value the text reads "—" and the graph or meter is dimmed.
+///
+/// A reading with a ``MenuBarReading/pair`` (network ↓/↑, disk read/write) draws two
+/// 9 pt lines, `[symbol] value`, in Symbol & Value and Label & Value, with no item symbol
+/// or caption, and two bars in the Bar style. Ring and Graph use the reading's own
+/// `fraction` and `history`.
 public struct MenuBarLabel: View {
     private let item: MenuBarItem
     private let reading: MenuBarReading
@@ -27,9 +32,19 @@ public struct MenuBarLabel: View {
     }
 
     /// What VoiceOver reads as the value: the value text, or "No data" when unavailable
-    /// (the visible "—" would be read as "em dash").
+    /// (the visible "—" would be read as "em dash"). A pair reads both halves, for example
+    /// "Download 1.2 MB/s, Upload 80 kB/s".
     public static func accessibilityValueText(for reading: MenuBarReading) -> String {
-        reading.valueText ?? String(localized: "No data", bundle: .module)
+        guard let pair = reading.pair else { return spokenValue(reading.valueText) }
+        let topLabel = String(localized: pair.top.label)
+        let topValue = spokenValue(pair.top.valueText)
+        let bottomLabel = String(localized: pair.bottom.label)
+        let bottomValue = spokenValue(pair.bottom.valueText)
+        return String(localized: "\(topLabel) \(topValue), \(bottomLabel) \(bottomValue)", bundle: .module)
+    }
+
+    private static func spokenValue(_ text: String?) -> String {
+        text ?? String(localized: "No data", bundle: .module)
     }
 
     /// Whether the item's warning rule triggers for this reading and these options.
@@ -52,6 +67,14 @@ public struct MenuBarLabel: View {
     }
 
     @ViewBuilder private var content: some View {
+        if let pair = reading.pair, style != .ring, style != .graph {
+            pairContent(pair)
+        } else {
+            singleContent
+        }
+    }
+
+    @ViewBuilder private var singleContent: some View {
         switch style {
         case .value:
             HStack(spacing: Self.spacing) {
@@ -70,6 +93,35 @@ public struct MenuBarLabel: View {
                     valueSlot(font: nil)
                 }
             }
+        }
+    }
+
+    /// Two stacked lines in the value styles, or two bars (plus the optional value) in Bar.
+    @ViewBuilder private func pairContent(_ pair: MenuBarPair) -> some View {
+        if style == .bar {
+            HStack(spacing: Self.spacing) {
+                HStack(spacing: Self.pairBarSpacing) {
+                    MeterBar(fraction: pair.top.fraction ?? 0, isWarning: isWarning)
+                    MeterBar(fraction: pair.bottom.fraction ?? 0, isWarning: isWarning)
+                }
+                .dimmedWhenUnavailable(!reading.isAvailable)
+                if Self.showsValueText(style: style, showValue: options.showValue) {
+                    valueSlot(font: nil)
+                }
+            }
+        } else {
+            VStack(alignment: .trailing, spacing: 0) {
+                pairLine(pair.top)
+                pairLine(pair.bottom)
+            }
+            .font(.system(size: Self.pairFontSize, weight: .semibold))
+        }
+    }
+
+    private func pairLine(_ half: MenuBarPair.Half) -> some View {
+        HStack(spacing: Self.pairSymbolSpacing) {
+            Image(systemName: half.symbol)
+            valueSlot(text: half.valueText)
         }
     }
 
@@ -96,10 +148,12 @@ public struct MenuBarLabel: View {
         }
     }
 
-    private var valueSlot: some View {
+    private var valueSlot: some View { valueSlot(text: reading.valueText) }
+
+    private func valueSlot(text: String?) -> some View {
         ZStack(alignment: .trailing) {
             Text(verbatim: item.widestValueText).hidden()
-            Text(verbatim: reading.valueText ?? Self.placeholder).foregroundStyle(color)
+            Text(verbatim: text ?? Self.placeholder).foregroundStyle(color)
         }
         .monospacedDigit()
         .lineLimit(1)
@@ -107,5 +161,8 @@ public struct MenuBarLabel: View {
     }
 
     private static let spacing: CGFloat = 4
+    private static let pairFontSize: CGFloat = 9
+    private static let pairSymbolSpacing: CGFloat = 2
+    private static let pairBarSpacing: CGFloat = 2
     private static let placeholder = "—"
 }

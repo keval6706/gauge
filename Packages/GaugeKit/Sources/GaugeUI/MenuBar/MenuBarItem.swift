@@ -31,6 +31,10 @@ public struct MenuBarItem: Identifiable {
     public let widestValueText: String
     /// When the item turns red, or `nil` if it has no meaningful limit.
     public let warningRule: WarningRule?
+    /// The Settings switch title for a switch-only rule (one without
+    /// ``WarningRule/hasAdjustableThreshold``), for example "Highlight in red when
+    /// pressure is critical". `nil` uses the app's "Highlight in red".
+    public let warningSwitchTitle: LocalizedStringResource?
     /// Formats a `warningRule` threshold for the Settings slider in the item's own unit,
     /// for example `Formatters.percent` for a load fraction. Defaults to a plain number.
     public let formatThreshold: @Sendable (Double) -> String
@@ -50,6 +54,7 @@ public struct MenuBarItem: Identifiable {
         supportedStyles: [MenuBarStyle] = MenuBarStyle.allCases,
         widestValueText: String,
         warningRule: WarningRule? = nil,
+        warningSwitchTitle: LocalizedStringResource? = nil,
         formatThreshold: @escaping @Sendable (Double) -> String = { $0.formatted() },
         reading: @escaping @MainActor () -> MenuBarReading
     ) {
@@ -63,6 +68,7 @@ public struct MenuBarItem: Identifiable {
         self.supportedStyles = supportedStyles.isEmpty ? [.value] : supportedStyles
         self.widestValueText = widestValueText
         self.warningRule = warningRule
+        self.warningSwitchTitle = warningSwitchTitle
         self.formatThreshold = formatThreshold
         self.reading = reading
     }

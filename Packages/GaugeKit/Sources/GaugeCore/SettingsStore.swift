@@ -6,7 +6,7 @@ public final class SettingsStore {
     private static let allowedIntervalSeconds: Set<Int> = [1, 2, 5]
     private static let defaultIntervalSeconds = 2
     private static let intervalKey = "sampling.intervalSeconds"
-    private static let temperatureUnitKey = "display.temperatureUnit"
+    private nonisolated static let temperatureUnitKey = "display.temperatureUnit"
 
     private let defaults: UserDefaults
 
@@ -96,11 +96,16 @@ public final class SettingsStore {
     /// Display unit for temperatures. Defaults to Celsius, including when the
     /// stored value is unrecognised.
     public var temperatureUnit: TemperatureUnit {
-        get {
-            defaults.string(forKey: Self.temperatureUnitKey).flatMap(TemperatureUnit.init(rawValue:))
-                ?? .celsius
-        }
+        get { Self.currentTemperatureUnit(in: defaults) }
         set { defaults.set(newValue.rawValue, forKey: Self.temperatureUnitKey) }
+    }
+
+    /// The stored temperature unit, readable from any thread (menu bar threshold formatters
+    /// are `@Sendable`). Reads the same key as ``temperatureUnit``, with the same fallback.
+    public nonisolated static func currentTemperatureUnit(in defaults: UserDefaults = .standard)
+        -> TemperatureUnit
+    {
+        defaults.string(forKey: temperatureUnitKey).flatMap(TemperatureUnit.init(rawValue:)) ?? .celsius
     }
 
     private static func styleKey(_ itemID: String) -> String { "item.\(itemID).style" }

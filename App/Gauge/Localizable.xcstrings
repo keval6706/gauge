@@ -7,7 +7,13 @@
     "Approve Gauge in System Settings → General → Login Items." : {
 
     },
+    "Celsius (°C)" : {
+
+    },
     "Dropdown" : {
+
+    },
+    "Fahrenheit (°F)" : {
 
     },
     "Gauge" : {
@@ -17,6 +23,9 @@
 
     },
     "General" : {
+
+    },
+    "Highlight in red" : {
 
     },
     "Highlight in red above" : {
@@ -68,6 +77,9 @@
 
     },
     "Source code on GitHub" : {
+
+    },
+    "Temperature unit" : {
 
     },
     "Update interval" : {

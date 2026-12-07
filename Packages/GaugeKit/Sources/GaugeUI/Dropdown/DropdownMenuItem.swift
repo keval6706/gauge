@@ -1,4 +1,7 @@
+import AppKit
+import GaugeCore
 import SwiftUI
+import os
 
 /// A command shown at the bottom of a dropdown, below the tiles, like an `NSMenuItem`.
 ///
@@ -23,5 +26,42 @@ public struct DropdownMenuItem: Identifiable, Sendable {
         self.title = title
         self.shortcut = shortcut
         self.action = action
+    }
+
+    /// An item that launches the app with `bundleIdentifier`, or brings it to the front if
+    /// it is running, such as "Open Activity Monitor…". Logs when the app is missing or
+    /// fails to open.
+    public static func openApplication(
+        id: String, title: LocalizedStringResource, bundleIdentifier: String
+    ) -> DropdownMenuItem {
+        DropdownMenuItem(id: id, title: title) {
+            ApplicationOpener.open(bundleIdentifier: bundleIdentifier)
+        }
+    }
+}
+
+/// Opens apps for ``DropdownMenuItem/openApplication(id:title:bundleIdentifier:)``.
+@MainActor
+enum ApplicationOpener {
+    private nonisolated static let logger = Log.logger(category: "ui")
+
+    /// Opens the app with `bundleIdentifier`. Returns false, after passing a message to
+    /// `report`, when no such app is installed; a later launch failure is reported too.
+    @discardableResult
+    static func open(
+        bundleIdentifier: String,
+        report: @escaping @Sendable (String) -> Void = { logger.error("\($0, privacy: .public)") }
+    ) -> Bool {
+        let workspace = NSWorkspace.shared
+        guard let url = workspace.urlForApplication(withBundleIdentifier: bundleIdentifier) else {
+            report("App not found: \(bundleIdentifier)")
+            return false
+        }
+        workspace.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration()) { _, error in
+            if let error {
+                report("Couldn't open \(bundleIdentifier): \(String(describing: error))")
+            }
+        }
+        return true
     }
 }

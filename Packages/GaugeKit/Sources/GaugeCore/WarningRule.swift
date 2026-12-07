@@ -34,6 +34,16 @@ public struct WarningRule: Sendable, Equatable {
         self.defaultEnabled = defaultEnabled
     }
 
+    /// A switch-only rule: the warning is on or off, with no threshold to adjust. It
+    /// triggers when the reported warning value is 1 (for example, "pressure is critical").
+    public static func onOff(defaultEnabled: Bool) -> WarningRule {
+        WarningRule(comparison: .above, range: 1...1, step: 1, defaultThreshold: 1, defaultEnabled: defaultEnabled)
+    }
+
+    /// Whether the user can move the threshold, so Settings shows a slider; false for
+    /// ``onOff(defaultEnabled:)`` rules, which show only a switch.
+    public var hasAdjustableThreshold: Bool { range.lowerBound < range.upperBound }
+
     /// Whether `value` triggers the warning. Always false when `enabled` is
     /// false or `value` is nil; `threshold` is clamped into ``range``.
     public func isTriggered(value: Double?, threshold: Double, enabled: Bool) -> Bool {

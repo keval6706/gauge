@@ -97,4 +97,49 @@ import Testing
                 "Symbol & Value", "Label & Value", "Graph", "Ring", "Bar",
             ])
     }
+
+    private func pairedReading(down: String?, up: String?) -> MenuBarReading {
+        let pair = MenuBarPair(
+            top: .init(symbol: "arrow.down", label: "Download", valueText: down, fraction: down == nil ? nil : 0.5),
+            bottom: .init(symbol: "arrow.up", label: "Upload", valueText: up, fraction: up == nil ? nil : 0.1))
+        return MenuBarReading(
+            valueText: down, fraction: 0.5, history: [0.1, 0.5], historyRange: 0...1, warningValue: nil,
+            pair: pair)
+    }
+
+    @Test func pairedAccessibilityValueReadsBothHalves() {
+        #expect(
+            MenuBarLabel.accessibilityValueText(for: pairedReading(down: "1.2 MB/s", up: "80 kB/s"))
+                == "Download 1.2 MB/s, Upload 80 kB/s")
+        #expect(
+            MenuBarLabel.accessibilityValueText(for: pairedReading(down: "1.2 MB/s", up: nil))
+                == "Download 1.2 MB/s, Upload No data")
+    }
+
+    @Test(arguments: MenuBarStyle.allCases)
+    func pairDoesNotChangeSingleValueItems(style: MenuBarStyle) {
+        let plain = reading("5%", 0.05)
+        let explicit = MenuBarReading(
+            valueText: "5%", fraction: 0.05, history: [0.1, 0.5], historyRange: 0...1, warningValue: 0.05,
+            pair: nil)
+        #expect(plain.pair == nil)
+        #expect(explicit == plain)
+        #expect(MenuBarLabel.accessibilityValueText(for: plain) == "5%")
+        let item = MenuBarItem.fixture()
+        let opts = options(style, showValue: true)
+        #expect(
+            width(MenuBarLabel(item: item, reading: plain, options: opts))
+                == width(MenuBarLabel(item: item, reading: explicit, options: opts)))
+    }
+
+    @Test(arguments: MenuBarStyle.allCases)
+    func pairedWidthStaysSteadyAsValuesChange(style: MenuBarStyle) {
+        let item = MenuBarItem.fixture(widestValueText: "999 MB/s")
+        let opts = options(style, showValue: true)
+        let widths = [
+            pairedReading(down: "1 kB/s", up: "0 kB/s"), pairedReading(down: "999 MB/s", up: "12 MB/s"),
+            pairedReading(down: nil, up: nil),
+        ].map { width(MenuBarLabel(item: item, reading: $0, options: opts)) }
+        #expect(widths.allSatisfy { $0 == widths[0] }, "\(style): \(widths)")
+    }
 }

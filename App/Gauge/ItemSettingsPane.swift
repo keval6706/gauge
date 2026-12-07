@@ -34,7 +34,11 @@ struct ItemSettingsPane: View {
                     Toggle(showValueTitle(options.style), isOn: showValueBinding)
                 }
                 if let rule = item.warningRule {
-                    warningRow(rule)
+                    if rule.hasAdjustableThreshold {
+                        warningRow(rule)
+                    } else {
+                        warningSwitch
+                    }
                 }
             }
             if let settingsView = entry.feature.settingsView {
@@ -105,6 +109,13 @@ struct ItemSettingsPane: View {
                 title
                     .accessibilityHidden(true)
             }
+        }
+    }
+
+    /// A switch-only rule (no threshold to adjust): just the switch, titled by the item.
+    private var warningSwitch: some View {
+        Toggle(isOn: warningEnabledBinding) {
+            Text(item.warningSwitchTitle ?? "Highlight in red")
         }
     }
 

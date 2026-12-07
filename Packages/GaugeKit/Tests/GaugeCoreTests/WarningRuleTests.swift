@@ -28,4 +28,21 @@ import Testing
         #expect(rule.isTriggered(value: 0.5, threshold: 0.1, enabled: true))
         #expect(!rule.isTriggered(value: 0.99, threshold: 5, enabled: true))
     }
+
+    @Test func onOffRuleTriggersAtOneOnly() {
+        let rule = WarningRule.onOff(defaultEnabled: true)
+        #expect(rule.isTriggered(value: 1, threshold: 1, enabled: true))
+        #expect(!rule.isTriggered(value: 0, threshold: 1, enabled: true))
+        #expect(!rule.isTriggered(value: nil, threshold: 1, enabled: true))
+        #expect(rule.defaultEnabled)
+        #expect(!WarningRule.onOff(defaultEnabled: false).defaultEnabled)
+        #expect(!rule.hasAdjustableThreshold)
+    }
+
+    @Test func sliderRuleHasAdjustableThreshold() {
+        let rule = WarningRule(
+            comparison: .above, range: 0.5...1, step: 0.05, defaultThreshold: 0.9,
+            defaultEnabled: false)
+        #expect(rule.hasAdjustableThreshold)
+    }
 }

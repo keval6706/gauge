@@ -44,7 +44,8 @@ public enum Processes {
         }
     }
 
-    private static func allPIDs() -> [pid_t] {
+    /// Every live process id; shared with other SystemKit readers (for example, process memory).
+    static func allPIDs() -> [pid_t] {
         let needed = proc_listallpids(nil, 0)
         guard needed > 0 else { return [] }
         var pids = [pid_t](repeating: 0, count: Int(needed) + 64)
@@ -54,7 +55,8 @@ public enum Processes {
         return pids.prefix(Int(filled)).filter { $0 > 0 }
     }
 
-    private static func name(of pid: pid_t) -> String {
+    /// The short name of `pid`; shared with other SystemKit readers.
+    static func name(of pid: pid_t) -> String {
         var buffer = [UInt8](repeating: 0, count: 256)
         let nameLength = Int(proc_name(pid, &buffer, UInt32(buffer.count)))
         if nameLength > 0 {

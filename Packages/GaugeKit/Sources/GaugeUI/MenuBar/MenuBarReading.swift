@@ -1,3 +1,5 @@
+import Foundation
+
 /// What a menu bar item shows right now, independent of the chosen style.
 public struct MenuBarReading: Sendable, Equatable {
     /// The formatted value, for example "38%"; `nil` means no live value (renders "—").
@@ -10,6 +12,9 @@ public struct MenuBarReading: Sendable, Equatable {
     public var historyRange: ClosedRange<Double>
     /// The number compared with the item's `WarningRule` (CPU: the load fraction).
     public var warningValue: Double?
+    /// Two stacked values for two-way items (network ↓/↑, disk read/write); `nil` for
+    /// single-value items. See ``MenuBarLabel`` for how each style draws a pair.
+    public var pair: MenuBarPair?
 
     /// Creates a reading.
     public init(
@@ -17,15 +22,51 @@ public struct MenuBarReading: Sendable, Equatable {
         fraction: Double?,
         history: [Double] = [],
         historyRange: ClosedRange<Double> = 0...1,
-        warningValue: Double?
+        warningValue: Double?,
+        pair: MenuBarPair? = nil
     ) {
         self.valueText = valueText
         self.fraction = fraction
         self.history = history
         self.historyRange = historyRange
         self.warningValue = warningValue
+        self.pair = pair
     }
 
     /// Whether there is a live value.
     public var isAvailable: Bool { valueText != nil }
+}
+
+/// Two stacked values for two-way items (network ↓/↑, disk read/write).
+public struct MenuBarPair: Sendable, Equatable {
+    /// One of the two values: its symbol, spoken label, text and meter fraction.
+    public struct Half: Sendable, Equatable {
+        /// SF Symbol drawn before the value, for example "arrow.down".
+        public var symbol: String
+        /// What VoiceOver reads before the value, for example "Download".
+        public var label: LocalizedStringResource
+        /// The formatted value; `nil` renders "—".
+        public var valueText: String?
+        /// The value as a 0...1 fraction for the Bar style; `nil` draws an empty bar.
+        public var fraction: Double?
+
+        /// Creates one half of a pair.
+        public init(symbol: String, label: LocalizedStringResource, valueText: String?, fraction: Double?) {
+            self.symbol = symbol
+            self.label = label
+            self.valueText = valueText
+            self.fraction = fraction
+        }
+    }
+
+    /// The upper line or left bar (network: download).
+    public var top: Half
+    /// The lower line or right bar (network: upload).
+    public var bottom: Half
+
+    /// Creates a pair.
+    public init(top: Half, bottom: Half) {
+        self.top = top
+        self.bottom = bottom
+    }
 }

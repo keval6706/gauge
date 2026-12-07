@@ -31,15 +31,48 @@ let package = Package(
         .target(
             name: "CPrivateHID",
             linkerSettings: [.linkedFramework("IOKit")]),
-        .target(name: "SystemKit", dependencies: ["CPrivateHID"]),
+        .target(
+            name: "SystemKit", dependencies: ["CPrivateHID"],
+            linkerSettings: [.linkedFramework("SystemConfiguration"), .linkedFramework("CoreWLAN")]),
         .testTarget(name: "SystemKitTests", dependencies: ["SystemKit"]),
         .target(
             name: "CPUFeature", dependencies: ["GaugeCore", "GaugeUI", "SystemKit"],
             resources: [.process("Resources/Localizable.xcstrings")]),
         .testTarget(
             name: "CPUFeatureTests", dependencies: ["CPUFeature", "GaugeCore", "GaugeUI", "SystemKit"]),
+        .target(
+            name: "MemoryFeature", dependencies: ["GaugeCore", "GaugeUI", "SystemKit"],
+            resources: [.process("Resources/Localizable.xcstrings")]),
+        .testTarget(
+            name: "MemoryFeatureTests", dependencies: ["MemoryFeature", "GaugeCore", "GaugeUI", "SystemKit"]),
+        .target(
+            name: "SensorsFeature", dependencies: ["GaugeCore", "GaugeUI", "SystemKit"],
+            resources: [.process("Resources/Localizable.xcstrings"), .copy("Resources/SensorLabels.json")]),
+        .testTarget(
+            name: "SensorsFeatureTests", dependencies: ["SensorsFeature", "GaugeCore", "GaugeUI", "SystemKit"]),
+        .target(
+            name: "NetworkFeature", dependencies: ["GaugeCore", "GaugeUI", "SystemKit"],
+            resources: [.process("Resources/Localizable.xcstrings")],
+            linkerSettings: [.linkedFramework("CoreLocation")]),
+        .testTarget(
+            name: "NetworkFeatureTests", dependencies: ["NetworkFeature", "GaugeCore", "GaugeUI", "SystemKit"]),
+        .target(
+            name: "DiskFeature", dependencies: ["GaugeCore", "GaugeUI", "SystemKit"],
+            resources: [.process("Resources/Localizable.xcstrings")]),
+        .testTarget(
+            name: "DiskFeatureTests", dependencies: ["DiskFeature", "GaugeCore", "GaugeUI", "SystemKit"]),
+        .target(
+            name: "BatteryFeature", dependencies: ["GaugeCore", "GaugeUI", "SystemKit"],
+            resources: [.process("Resources/Localizable.xcstrings")]),
+        .testTarget(
+            name: "BatteryFeatureTests", dependencies: ["BatteryFeature", "GaugeCore", "GaugeUI", "SystemKit"]),
         // The feature registry: depends on every feature module (one entry per feature).
-        .target(name: "GaugeFeatures", dependencies: ["GaugeUI", "CPUFeature"]),
+        .target(
+            name: "GaugeFeatures",
+            dependencies: [
+                "GaugeUI", "CPUFeature", "MemoryFeature", "SensorsFeature", "NetworkFeature", "DiskFeature",
+                "BatteryFeature",
+            ]),
         .testTarget(name: "GaugeFeaturesTests", dependencies: ["GaugeFeatures", "GaugeUI"]),
         .executableTarget(
             name: "sensor-probe",

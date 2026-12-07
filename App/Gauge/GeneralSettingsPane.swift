@@ -4,7 +4,7 @@ import OSLog
 import ServiceManagement
 import SwiftUI
 
-/// App-wide settings: launch at login and sampling interval.
+/// App-wide settings: launch at login, sampling interval and temperature unit.
 struct GeneralSettingsPane: View {
     @Bindable var model: SettingsModel
 
@@ -26,8 +26,10 @@ struct GeneralSettingsPane: View {
                             .tag(seconds)
                     }
                 }
-                // A temperature unit picker returns with the first feature that shows
-                // temperatures (SettingsStore.temperatureUnit already stores the choice).
+                SettingsPicker("Temperature unit", selection: $model.temperatureUnit) {
+                    Text("Celsius (°C)").tag(TemperatureUnit.celsius)
+                    Text("Fahrenheit (°F)").tag(TemperatureUnit.fahrenheit)
+                }
             }
         }
         // The user may have changed Login Items in System Settings while we were away.

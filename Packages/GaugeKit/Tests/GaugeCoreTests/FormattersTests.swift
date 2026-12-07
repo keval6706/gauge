@@ -28,4 +28,14 @@ import Testing
     func rate(_ v: Double, _ s: String) {
         #expect(Formatters.bytesPerSecond(v, locale: Self.us) == s)
     }
+
+    @Test func bytesFormatsMemoryInBinaryUnits() {
+        #expect(Formatters.bytes(16 << 30, style: .memory, locale: Self.us) == "16 GB")
+    }
+
+    @Test func bytesFormatsFilesInDecimalUnits() {
+        #expect(Formatters.bytes(494_000_000_000, locale: Self.us) == "494 GB")
+        #expect(Formatters.bytes(-1, locale: Self.us) == Formatters.bytes(0, locale: Self.us))
+        #expect(Formatters.bytes(-1) == Formatters.bytes(0))
+    }
 }

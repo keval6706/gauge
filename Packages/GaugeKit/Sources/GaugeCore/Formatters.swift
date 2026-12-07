@@ -54,4 +54,15 @@ public enum Formatters {
             locale: locale)
         return style.format(bytes) + "/s"
     }
+
+    /// Formats a byte count: `.file` (the default) uses Finder's decimal units, `.memory`
+    /// binary units as Activity Monitor does. Negative input is treated as zero.
+    public static func bytes(
+        _ count: Int64, style: ByteCountFormatStyle.Style = .file, locale: Locale = .autoupdatingCurrent
+    ) -> String {
+        let format = ByteCountFormatStyle(
+            style: style, allowedUnits: .all, spellsOutZero: false, includesActualByteCount: false,
+            locale: locale)
+        return format.format(max(count, 0))
+    }
 }

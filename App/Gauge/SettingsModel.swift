@@ -35,6 +35,15 @@ final class SettingsModel {
     private var enabled: [String: Bool] = [:]
     private var itemOptions: [String: MenuBarOptions] = [:]
 
+    /// Display unit for temperatures. Changing it redraws the menu bar, whose items read
+    /// the unit when they are rebuilt.
+    var temperatureUnit: TemperatureUnit {
+        didSet {
+            settings.temperatureUnit = temperatureUnit
+            controller.reload()
+        }
+    }
+
     /// Sampling interval in whole seconds (one of `intervalChoices`).
     var intervalSeconds: Int {
         didSet {
@@ -54,6 +63,7 @@ final class SettingsModel {
         self.sampler = sampler
         self.controller = controller
         self.intervalSeconds = Int(settings.interval.components.seconds)
+        self.temperatureUnit = settings.temperatureUnit
         for item in entries.map(\.item) {
             enabled[item.id] = settings.isEnabled(itemID: item.id, default: item.defaultEnabled)
             itemOptions[item.id] = item.options(in: settings)
