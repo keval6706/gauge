@@ -39,8 +39,14 @@ public enum SmartBattery {
     static let temperatureScale = 100.0
     /// The SMC key of the battery temperature sensor.
     static let smcTemperatureKey = "TB0T"
-    /// Readings outside this range are treated as a sensor fault.
-    static let plausibleCelsius = 0.0...100.0
+    /// The hottest plausible battery reading, in °C; anything hotter is a sensor fault.
+    static let maximumPlausibleCelsius = 100.0
+
+    /// Whether `celsius` is a real battery reading: above 0 (an unpopulated sensor reads
+    /// exactly 0) and at most ``maximumPlausibleCelsius``.
+    static func isPlausible(celsius: Double) -> Bool {
+        celsius > 0 && celsius <= maximumPlausibleCelsius
+    }
 
     /// Reads the battery's registry properties.
     /// - Throws: `SystemKitError.serviceNotFound("AppleSmartBattery")` when the Mac has no
@@ -72,13 +78,14 @@ public enum SmartBattery {
             // Negative currents arrive as UInt64 two's complement; reinterpreting the bits
             // gives the signed value either way.
             amperageMilliamps: number("Amperage").map { Int(Int64(truncatingIfNeeded: $0.uint64Value)) },
-            temperatureCelsius: number("Temperature").map { $0.doubleValue / temperatureScale })
+            temperatureCelsius: number("Temperature").map { $0.doubleValue / temperatureScale }
+                .flatMap { isPlausible(celsius: $0) ? $0 : nil })
     }
 
     /// The battery temperature from the SMC (key `TB0T`), or `nil` if absent or implausible.
     public static func smcTemperature(_ smc: SMCConnection) -> Double? {
         guard let key = SMCKey(smcTemperatureKey), let celsius = try? smc.read(key).number,
-            plausibleCelsius.contains(celsius)
+            isPlausible(celsius: celsius)
         else { return nil }
         return celsius
     }

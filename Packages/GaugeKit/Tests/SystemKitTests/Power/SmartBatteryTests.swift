@@ -36,6 +36,17 @@ import Testing
         #expect(abs(celsius - 30.51) < 0.001)
     }
 
+    /// An unpopulated sensor reads 0 °C; anything at or below 0 or above 100 is no reading.
+    @Test(arguments: [(0.0, false), (-5, false), (0.01, true), (30.5, true), (100, true), (100.5, false)])
+    func plausibleTemperatureIsAboveZeroAndAtMostOneHundred(_ celsius: Double, _ plausible: Bool) {
+        #expect(SmartBattery.isPlausible(celsius: celsius) == plausible)
+    }
+
+    @Test func zeroRegistryTemperatureIsNoReading() {
+        #expect(SmartBattery.parse(["Temperature": 0]).temperatureCelsius == nil)
+        #expect(SmartBattery.parse(["Temperature": 20_000]).temperatureCelsius == nil)
+    }
+
     @Test func emptyPropertiesGiveNoValues() {
         #expect(
             SmartBattery.parse([:])
