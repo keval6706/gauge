@@ -21,7 +21,7 @@
 - SwiftLint **0.65.1** (Homebrew). XcodeGen **2.49.0** (one-time project generation only). `actions/checkout@v7`. Contributor Covenant **2.1** (latest release). Sparkle **2.10.1** (Plan 2).
 - Swift Testing ships with the toolchain (`import Testing`); no package dependency.
 
-- Repo root: `gauge`. Bundle id `io.github.OWNER.gauge` (literal `OWNER` until the GitHub repo exists).
+- Repo root: the `gauge/` repository root (all paths below are relative to it). Bundle id `io.github.OWNER.gauge` (literal `OWNER` until the GitHub repo exists).
 - Apple Silicon only; deployment target **macOS 14.0**; `swift-tools-version: 6.0`; `swiftLanguageModes: [.v6]` on the package; Swift 6 mode in the app target.
 - **Prefer standard, well-maintained code over hand-written code (user requirement):** use Apple frameworks first (Foundation `FormatStyle`/`Measurement` for all number, percent, temperature and byte formatting; Swift Charts for graphs; `ServiceManagement`; `os.Logger`), then Apple-maintained packages (`apple/swift-collections` **1.7.7** — e.g. `Deque`), then other actively maintained packages. Hand-write only what no maintained API provides (SMC, private HID, Mach/proc calls) and say so in a comment.
 - No third-party runtime dependencies beyond Apple's `swift-collections`.
@@ -78,12 +78,12 @@ gauge/
 **Files:**
 - Create: `gauge/.gitignore` (Xcode + SwiftPM: `.build/`, `DerivedData/`, `*.xcuserstate`, `xcuserdata/`, `.swiftpm/`, `.DS_Store`), `gauge/.editorconfig` (4-space Swift, LF, final newline), `gauge/LICENSE` (MIT, "Copyright (c) 2026 Gauge contributors"), `gauge/README.md` (one-paragraph stub; expanded in T11)
 - Create: `gauge/Packages/GaugeKit/Package.swift`, `Sources/GaugeCore/GaugeCore.swift` (empty `public enum GaugeCore { public static let version = "0.1.0" }`), `Tests/GaugeCoreTests/VersionTests.swift`
-- Move: `docs/specs/…-design.md` → `gauge/docs/specs/`, this plan → `gauge/docs/plans/`
+- Move: the design spec (drafted outside the repo) → `gauge/docs/specs/`, this plan → `gauge/docs/plans/`
 
 **Interfaces:**
 - Produces: `Package.swift` with `platforms: [.macOS(.v14)]`, `swiftLanguageModes: [.v6]`, library products added per target in later tasks.
 
-- [ ] **Step 1:** `mkdir -p gauge && cd $_ && git init -b main`
+- [ ] **Step 1:** `mkdir -p gauge && cd gauge && git init -b main`
 - [ ] **Step 2:** Write test `VersionTests.versionIsSemver` — `#expect(GaugeCore.version.split(separator: ".").count == 3)`.
 - [ ] **Step 3:** Run `swift test --package-path Packages/GaugeKit` → FAIL (no target).
 - [ ] **Step 4:** Write `Package.swift` with target `GaugeCore` + test target `GaugeCoreTests`; write `GaugeCore.swift`.
@@ -133,7 +133,7 @@ func rate(_ v: Double, _ s: String) { #expect(Formatters.bytesPerSecond(v) == s)
 - Create: `Sources/SystemKit/SystemKitError.swift`, `Sources/SystemKit/SMC/SMCKey.swift`, `Sources/SystemKit/SMC/SMCValueDecoder.swift`
 - Modify: `Package.swift` (add `SystemKit` library target + `SystemKitTests`)
 - Test: `Tests/SystemKitTests/SMCValueDecoderTests.swift`
-- Reference: port logic from `smcdump/src/decode.c` and its tests in `smcdump/tests/test_decode.c`.
+- Reference: port logic from the `smcdump` prototype (`smcdump/src/decode.c`) and its tests in `smcdump/tests/test_decode.c`; the prototype is not part of this repository.
 
 **Interfaces:**
 - Produces:
@@ -443,5 +443,5 @@ public struct Sparkline: View { public init(values: [Double], range: ClosedRange
 
 - [ ] **Step 1:** Write the files.
 - [ ] **Step 2:** Verify every relative link resolves: `grep -oE '\]\(([^)#]+)' -r *.md docs .github | …` — each target path exists.
-- [ ] **Step 3:** Verify the README "Build in 3 steps" from a fresh clone: `git clone gauge $TMPDIR/gauge-check && xcodebuild -project $TMPDIR/gauge-check/App/Gauge.xcodeproj -scheme Gauge CODE_SIGNING_ALLOWED=NO build` → succeeds.
+- [ ] **Step 3:** Verify the README "Build in 3 steps" from a fresh clone: `git clone <path to your gauge clone> $TMPDIR/gauge-check && xcodebuild -project $TMPDIR/gauge-check/App/Gauge.xcodeproj -scheme Gauge CODE_SIGNING_ALLOWED=NO build` → succeeds.
 - [ ] **Step 4:** `git commit -m "docs: add contributor guides, architecture docs and GitHub templates"`

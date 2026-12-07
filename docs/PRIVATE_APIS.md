@@ -21,7 +21,7 @@ Rules for any such API:
 
 Everything else is public SDK API from `<IOKit/hidsystem/IOHIDEventSystemClient.h>` and `<IOKit/hidsystem/IOHIDServiceClient.h>`: the `IOHIDEventSystemClientRef` and `IOHIDServiceClientRef` types, `IOHIDEventSystemClientCopyServices` and `IOHIDServiceClientCopyProperty`.
 
-The public `IOHIDEventSystemClientCreateSimpleClient` was tried as a replacement for the private create (December 2026, macOS 27.2.1, M4 Max): it lists the same 46 temperature services (`IOHIDServiceClientConformsTo(service, 0xff00, 5)`), but `IOHIDServiceClientCopyEvent` returns no event for any of them, so `sensor-probe --hid` printed 0 sensors instead of 45. Gauge therefore keeps the private create.
+The public `IOHIDEventSystemClientCreateSimpleClient` was tried as a replacement for the private create (December 2026, macOS 27.2.1, M4 Max): it lists 46 temperature services (`IOHIDServiceClientConformsTo(service, 0xff00, 5)`), but `IOHIDServiceClientCopyEvent` returns no event for any of them, so `sensor-probe --hid` printed 0 sensors instead of 45. Gauge therefore keeps the private create.
 
 **Why.** On Apple Silicon, die and board temperatures are exposed as HID temperature services (usage page `0xff00`, usage `5`). No public API or maintained library provides their values.
 

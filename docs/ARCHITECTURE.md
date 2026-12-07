@@ -84,7 +84,7 @@ Readers throw typed errors (`SystemKitError`). Models catch them, keep the last 
 
 ## Settings keys
 
-`SettingsStore` wraps `UserDefaults`. Per-item keys are `item.<id>.enabled` and `item.<id>.style`, where `<id>` is the `MenuBarItem.id`. Global keys: `sampling.intervalSeconds` and `display.temperatureUnit`.
+`SettingsStore` wraps `UserDefaults`. Per-item keys are `item.<id>.enabled` and `item.<id>.style`, where `<id>` is the `MenuBarItem.id`. Global keys: `sampling.intervalSeconds` and `display.temperatureUnit` (stored, but its picker is hidden until a feature shows temperatures).
 
 ## Privileged helper seam
 

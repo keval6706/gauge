@@ -13,7 +13,7 @@ Build a free, open-source system monitor: a native macOS menu bar app that shows
 
 **Why it exists:** the project is meant to be **open source and grown by contributors**. The most important property is therefore not any single feature but a **codebase that a newcomer can understand, build, test and extend** — following standard Swift/macOS practice so nothing about the structure surprises an experienced Mac developer.
 
-**Prior work:** a working C prototype (`smcdump`) proved SMC key enumeration (3,514 keys) and Apple Silicon HID temperature sensors (46 sensors) on an M4 Max. Its logic is ported into this project; the prototype itself is not shipped.
+**Prior work:** a working C prototype (`smcdump`, kept outside this repository) proved SMC key enumeration (3,514 keys) and Apple Silicon HID temperature sensors (46 sensors) on an M4 Max. Its logic is ported into this project; the prototype itself is not shipped.
 
 ## 2. Goals, non-goals, anti-goals
 
@@ -238,7 +238,7 @@ gauge/
 
 ## 10. Contributor experience
 - README "Build in 3 steps": clone → `open App/Gauge.xcodeproj` → Run. No required tools besides Xcode.
-- `ADDING_A_FEATURE.md` walks through a full mini feature ("Uptime") end-to-end; good-first-issue labels on GPU, Bluetooth battery, sensor labels for more models.
+- `ADDING_A_FEATURE.md` walks through a full feature end-to-end, using the shipped `CPUFeature` as the template (instead of the "Uptime" mini feature first planned); good-first-issue labels on GPU, Bluetooth battery, sensor labels for more models.
 - Issue templates collect `hw.model` and macOS version automatically requested in bug reports.
 
 ## 11. Decided vs left to the builder
