@@ -11,8 +11,9 @@ struct ClassicSettingsLayout<Sidebar: View, Detail: View>: View {
     static var sidebarIdealWidth: CGFloat { 215 }
     /// Space around the page's groups; the title above them has its own spacing.
     static var contentMargins: EdgeInsets { EdgeInsets(top: 0, leading: 22, bottom: 22, trailing: 22) }
-    /// Space above the page title, below the toolbar.
-    static var titleTop: CGFloat { 4 }
+    /// Space above the page title, from the window's top edge: the title sits in the
+    /// toolbar's band, level with the traffic lights, as in System Settings.
+    static var titleTop: CGFloat { 18 }
 
     let title: Text
     @ViewBuilder let sidebar: Sidebar
@@ -33,6 +34,9 @@ struct ClassicSettingsLayout<Sidebar: View, Detail: View>: View {
                     .environment(\.settingsPageMargins, Self.contentMargins)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            // The empty toolbar draws no band of its own; the title takes its place.
+            .ignoresSafeArea(.container, edges: .top)
+            .toolbarBackground(.hidden, for: .windowToolbar)
             .environment(\.settingsGroupAppearance, .classic)
         }
         .modifier(ToolbarTitleRemoved())
