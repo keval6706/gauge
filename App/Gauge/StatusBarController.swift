@@ -14,6 +14,8 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         let statusItem: NSStatusItem
         let hostingView: StatusItemHostingView
         let popover: NSPopover
+        /// The popover's content controller; its root view is refreshed before each show.
+        let popoverContent: NSHostingController<PopoverContent>
     }
 
     private let features: [any Feature]
@@ -87,9 +89,10 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
             hostingView.autoresizingMask = [.width, .height]
             button.addSubview(hostingView)
         }
+        let (popover, popoverContent) = makePopover(for: feature)
         entries[item.id] = Entry(
             feature: feature, statusItem: statusItem, hostingView: hostingView,
-            popover: makePopover(for: feature))
+            popover: popover, popoverContent: popoverContent)
     }
 
     /// Tears down a status item that is no longer shown. The entry must already be out of
@@ -163,17 +166,23 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
 
     // MARK: - Popovers
 
-    private func makePopover(for feature: any Feature) -> NSPopover {
+    /// A transient popover sized to its SwiftUI content (`.preferredContentSize`), so it is
+    /// never taller than the dropdown.
+    private func makePopover(for feature: any Feature)
+        -> (NSPopover, NSHostingController<PopoverContent>)
+    {
         let popover = NSPopover()
         popover.behavior = .transient
         popover.delegate = self
-        let content = PopoverContent(detail: feature.detailView) { [weak popover] in
+        let content = PopoverContent(
+            detail: feature.detailView, menuItems: feature.menuItems, visibleHeight: nil
+        ) { [weak popover] in
             popover?.performClose(nil)
         }
         let controller = NSHostingController(rootView: content)
         controller.sizingOptions = .preferredContentSize
         popover.contentViewController = controller
-        return popover
+        return (popover, controller)
     }
 
     @objc private func togglePopover(_ sender: NSStatusBarButton) {
@@ -183,6 +192,10 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         if entry.popover.isShown {
             entry.popover.performClose(sender)
         } else {
+            // Cap the dropdown for the screen this status item is on, not the main screen.
+            // Set synchronously on the root view so the popover opens at its final size.
+            entry.popoverContent.rootView = entry.popoverContent.rootView.onScreen(
+                ofVisibleHeight: sender.window?.screen?.visibleFrame.height)
             NSApp.activate()
             entry.popover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
         }

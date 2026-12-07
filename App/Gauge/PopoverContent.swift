@@ -1,30 +1,64 @@
+import GaugeUI
 import SwiftUI
 
-/// A feature's detail view with the app's standard footer: Settings and Quit.
+/// A feature's dropdown: its detail view, a hairline separator, then menu items like an
+/// `NSMenu` — the feature's own items followed by "Gauge Settings…" (⌘,). ⌘Q quits.
+///
+/// The popover is exactly as tall as this view; the detail view caps itself for the screen
+/// the popover opens on, read from `visibleHeight`.
 struct PopoverContent: View {
     let detail: AnyView
-    /// Closes the popover before another window takes focus.
-    let dismiss: () -> Void
+    let menuItems: [DropdownMenuItem]
+    /// The visible height of the status item's screen, set each time the popover is shown.
+    let visibleHeight: CGFloat?
+    /// Closes the popover after a menu item's action runs.
+    let dismiss: @MainActor () -> Void
 
     @Environment(\.openSettings) private var openSettings
+
+    /// A copy of this content for a popover opening on a screen `visibleHeight` points tall.
+    func onScreen(ofVisibleHeight visibleHeight: CGFloat?) -> PopoverContent {
+        PopoverContent(detail: detail, menuItems: menuItems, visibleHeight: visibleHeight, dismiss: dismiss)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             detail
             Divider()
-            HStack {
-                Button("Settings…", systemImage: "gearshape") {
-                    dismiss()
-                    SettingsActivation.open(with: openSettings)
-                }
-                Spacer()
-                Button("Quit Gauge") {
-                    NSApp.terminate(nil)
-                }
+                .padding(.horizontal, 14)
+                .padding(.bottom, 5)
+            ForEach(menuItems + [settingsItem]) { item in
+                MenuItemRow(item: item, dismiss: dismiss)
             }
-            .buttonStyle(.borderless)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
+            Spacer()
+                .frame(height: 5)
         }
+        .frame(width: DropdownContainer<EmptyView, EmptyView>.width)
+        .environment(\.dropdownVisibleHeight, visibleHeight)
+        .background { quitShortcut }
+    }
+
+    /// The app's own item, after the feature's.
+    private var settingsItem: DropdownMenuItem {
+        let openSettings = openSettings
+        return DropdownMenuItem(
+            id: "settings", title: "Gauge Settings…", shortcut: KeyboardShortcut(",", modifiers: .command)
+        ) {
+            SettingsActivation.open(with: openSettings)
+        }
+    }
+
+    /// Binds ⌘Q while the popover is key; invisible and hidden from accessibility.
+    private var quitShortcut: some View {
+        Button {
+            NSApp.terminate(nil)
+        } label: {
+            Color.clear
+                .frame(width: 0, height: 0)
+        }
+        .buttonStyle(.plain)
+        .keyboardShortcut("q")
+        .frame(width: 0, height: 0)
+        .accessibilityHidden(true)
     }
 }

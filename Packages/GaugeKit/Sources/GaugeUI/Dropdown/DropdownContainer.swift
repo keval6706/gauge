@@ -19,12 +19,14 @@ public struct DropdownContainer<Header: View, Content: View>: View {
     private let content: Content
     private let maxHeight: CGFloat?
     private let menuItemCount: Int
+    @Environment(\.dropdownVisibleHeight) private var visibleHeight
 
     /// Creates a dropdown.
     ///
     /// - Parameters:
-    ///   - maxHeight: The tallest the container may be; `nil` derives it from the main screen's
-    ///     visible height with ``maxHeight(forVisibleHeight:menuItemCount:)``.
+    ///   - maxHeight: The tallest the container may be; `nil` derives it with
+    ///     ``maxHeight(forVisibleHeight:menuItemCount:)`` from the environment's
+    ///     `dropdownVisibleHeight`, or from the main screen's visible height when that is unset.
     ///   - menuItemCount: How many ``MenuItemRow``s the app shows below the container.
     ///   - header: Usually a ``DropdownHeader``.
     ///   - content: The tiles, stacked vertically.
@@ -49,7 +51,8 @@ public struct DropdownContainer<Header: View, Content: View>: View {
     private var resolvedMaxHeight: CGFloat {
         maxHeight
             ?? Self.maxHeight(
-                forVisibleHeight: NSScreen.main?.visibleFrame.height ?? 800, menuItemCount: menuItemCount)
+                forVisibleHeight: visibleHeight ?? NSScreen.main?.visibleFrame.height ?? 800,
+                menuItemCount: menuItemCount)
     }
 
     /// The dropdown.

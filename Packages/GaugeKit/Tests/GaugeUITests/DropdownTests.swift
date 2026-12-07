@@ -108,6 +108,17 @@ import Testing
         #expect(fittingHeight(tiles: 40, maxHeight: 300) == 300)
     }
 
+    @Test func nilMaxHeightUsesTheInjectedVisibleHeight() {
+        let view = DropdownContainer(maxHeight: nil, menuItemCount: 2) {
+            Text(verbatim: "Header").frame(height: 30)
+        } content: {
+            ForEach(0..<40, id: \.self) { _ in Color.clear.frame(height: 50) }
+        }
+        .environment(\.dropdownVisibleHeight, 400)
+        let expected = DropdownContainer<EmptyView, EmptyView>.maxHeight(forVisibleHeight: 400, menuItemCount: 2)
+        #expect(NSHostingView(rootView: view).fittingSize.height == expected)
+    }
+
     @Test func widthIsFixed() {
         let view = DropdownContainer(maxHeight: 300) {
             EmptyView()
