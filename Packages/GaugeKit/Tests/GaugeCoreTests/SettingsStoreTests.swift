@@ -1,0 +1,55 @@
+import Foundation
+import Testing
+
+@testable import GaugeCore
+
+@Suite @MainActor struct SettingsStoreTests {
+    private func makeDefaults() -> (UserDefaults, String) {
+        let name = "test.gauge.\(UUID())"
+        return (UserDefaults(suiteName: name) ?? .standard, name)
+    }
+
+    @Test func settingsDefaultsAndValidation() {
+        let (d, name) = makeDefaults()
+        defer { d.removePersistentDomain(forName: name) }
+        let s = SettingsStore(defaults: d)
+        #expect(s.isEnabled(itemID: "cpu", default: true))
+        s.setEnabled(false, itemID: "cpu")
+        #expect(!s.isEnabled(itemID: "cpu", default: true))
+        #expect(s.interval == .seconds(2))
+        d.set(7, forKey: "sampling.intervalSeconds")
+        #expect(s.interval == .seconds(2))
+        s.interval = .seconds(5)
+        #expect(s.interval == .seconds(5))
+        #expect(s.temperatureUnit == .celsius)
+    }
+
+    @Test func invalidIntervalIsIgnored() {
+        let (d, name) = makeDefaults()
+        defer { d.removePersistentDomain(forName: name) }
+        let s = SettingsStore(defaults: d)
+        s.interval = .seconds(5)
+        s.interval = .seconds(3)
+        #expect(s.interval == .seconds(5))
+        #expect(d.integer(forKey: "sampling.intervalSeconds") == 5)
+    }
+
+    @Test func temperatureUnitPersistsAndFallsBack() {
+        let (d, name) = makeDefaults()
+        defer { d.removePersistentDomain(forName: name) }
+        let s = SettingsStore(defaults: d)
+        s.temperatureUnit = .fahrenheit
+        #expect(d.string(forKey: "display.temperatureUnit") == "fahrenheit")
+        #expect(SettingsStore(defaults: d).temperatureUnit == .fahrenheit)
+        d.set("kelvin", forKey: "display.temperatureUnit")
+        #expect(s.temperatureUnit == .celsius)
+    }
+
+    @Test func itemKeyFormat() {
+        let (d, name) = makeDefaults()
+        defer { d.removePersistentDomain(forName: name) }
+        let s = SettingsStore(defaults: d)
+        s.setEnabled(true, itemID: "gpu")
+        #expect(d.object(forKey: "item.gpu.enabled") as? Bool == true)
+    }
+}

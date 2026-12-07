@@ -1,0 +1,75 @@
+import Testing
+
+@testable import GaugeCore
+
+@Suite @MainActor struct SamplerTests {
+    @Test func firesImmediatelyAndRepeatedly() async throws {
+        let s = Sampler(interval: .milliseconds(50))
+        var n = 0
+        let sub = s.subscribe { n += 1 }
+        s.start()
+        try await Task.sleep(for: .milliseconds(250))
+        s.stop()
+        #expect(n >= 3)
+        _ = sub
+    }
+
+    @Test func cancelledSubscriptionStopsReceiving() async throws {
+        let s = Sampler(interval: .milliseconds(20))
+        var n = 0
+        let sub = s.subscribe { n += 1 }
+        s.start()
+        sub.cancel()
+        let snapshot = n
+        try await Task.sleep(for: .milliseconds(120))
+        s.stop()
+        #expect(n == snapshot)
+    }
+
+    @Test func deallocatedSubscriptionStopsReceiving() async throws {
+        let s = Sampler(interval: .milliseconds(20))
+        var n = 0
+        var sub: SamplerSubscription? = s.subscribe { n += 1 }
+        s.start()
+        try await Task.sleep(for: .milliseconds(60))
+        sub = nil
+        let snapshot = n
+        try await Task.sleep(for: .milliseconds(120))
+        s.stop()
+        #expect(n == snapshot)
+        _ = sub
+    }
+
+    @Test func startIsIdempotentAndStopHalts() async throws {
+        let s = Sampler(interval: .milliseconds(50))
+        var n = 0
+        let sub = s.subscribe { n += 1 }
+        #expect(!s.isRunning)
+        s.start()
+        s.start()
+        #expect(s.isRunning)
+        try await Task.sleep(for: .milliseconds(20))
+        #expect(n == 1)
+        s.stop()
+        #expect(!s.isRunning)
+        let snapshot = n
+        try await Task.sleep(for: .milliseconds(150))
+        #expect(n == snapshot)
+        _ = sub
+    }
+
+    @Test func changingIntervalWhileRunningRestartsLoop() async throws {
+        let s = Sampler(interval: .seconds(10))
+        var n = 0
+        let sub = s.subscribe { n += 1 }
+        s.start()
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(n == 1)
+        s.interval = .milliseconds(30)
+        try await Task.sleep(for: .milliseconds(250))
+        s.stop()
+        #expect(n >= 3)
+        #expect(s.interval == .milliseconds(30))
+        _ = sub
+    }
+}
