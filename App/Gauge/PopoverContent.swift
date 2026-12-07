@@ -51,6 +51,9 @@ struct PopoverContent: View {
         }
         .padding(.bottom, Self.bottomPadding)
         .frame(width: DropdownContainer<EmptyView, EmptyView>.width)
+        // Keep the content at the top while the popover resizes to it, instead of centred
+        // in the old, taller window (which made a shrinking dropdown jump).
+        .frame(maxHeight: .infinity, alignment: .top)
         .environment(\.dropdownVisibleHeight, visibleHeight)
         .environment(\.dropdownMenuItemCount, menuItems.count + 1)
         .environment(\.showHistoryOnHover, historyHover)

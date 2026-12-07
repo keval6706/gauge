@@ -25,6 +25,10 @@ struct SensorsDetailView: View {
         self.temperatureUnit = temperatureUnit
     }
 
+    /// Whether the Temperatures tile lists every sensor. Kept here, above the dropdown's
+    /// layout, so it survives the dropdown switching to its scrolling layout.
+    @State private var isShowingAllSensors = false
+
     private var hottest: Sensor? { model.displayedHottest }
 
     /// The header's value and unit symbol in the current unit; `nil` without a hottest sensor.
@@ -51,7 +55,7 @@ struct SensorsDetailView: View {
                 case .temperatures:
                     SensorsTemperaturesTile(
                         groups: sensorGroups(model.sensors, hidden: preferences.hiddenGroups), sensors: model.sensors,
-                        unit: unit, loadState: model.loadState)
+                        unit: unit, loadState: model.loadState, isShowingAll: $isShowingAllSensors)
                 case .fans:
                     SensorsFansTile(fans: model.fans, loadState: model.loadState)
                 }
