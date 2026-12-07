@@ -1,0 +1,26 @@
+import Testing
+
+@testable import GaugeCore
+
+@Suite struct FormattersTests {
+    @Test(arguments: [
+        (0.0, "0%"), (0.424, "42%"), (0.995, "100%"), (1.7, "100%"), (-0.2, "0%"),
+        (Double.nan, "—"),
+    ])
+    func percent(_ v: Double, _ s: String) {
+        #expect(Formatters.percent(v) == s)
+    }
+
+    @Test func temperature() {
+        #expect(Formatters.temperature(celsius: 49.6, unit: .celsius) == "50°")
+        #expect(Formatters.temperature(celsius: 100, unit: .fahrenheit) == "212°")
+    }
+
+    @Test(arguments: [
+        (0.0, "0 B/s"), (512.0, "512 B/s"), (18_400.0, "18 KB/s"),
+        (2_500_000.0, "2.5 MB/s"), (3_200_000_000.0, "3.2 GB/s"),
+    ])
+    func rate(_ v: Double, _ s: String) {
+        #expect(Formatters.bytesPerSecond(v) == s)
+    }
+}
