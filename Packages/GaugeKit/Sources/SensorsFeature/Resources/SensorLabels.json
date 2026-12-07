@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "generic": [
+    { "source": "hid", "match": "prefix", "pattern": "PMU tdie", "label": "CPU Die {n}", "category": "cpu" },
+    { "source": "hid", "match": "prefix", "pattern": "PMU tdev", "label": "SoC Sensor {n}", "category": "soc" },
+    { "source": "hid", "match": "exact", "pattern": "PMU tcal", "label": "", "category": "ignore" },
+    { "source": "hid", "match": "exact", "pattern": "gas gauge battery", "label": "Battery", "category": "battery" },
+    { "source": "hid", "match": "prefix", "pattern": "NAND CH", "label": "SSD {n}", "category": "storage", "numberOffset": 1 },
+    { "source": "smc", "match": "prefix", "pattern": "TB", "label": "Battery {n}", "category": "battery", "numberOffset": 1 }
+  ],
+  "models": {
+    "Mac16,5": [
+      { "source": "smc", "match": "exact", "pattern": "TB0T", "label": "Battery 1", "category": "battery" },
+      { "source": "smc", "match": "exact", "pattern": "TB1T", "label": "Battery 2", "category": "battery" },
+      { "source": "smc", "match": "exact", "pattern": "TB2T", "label": "Battery 3", "category": "battery" }
+    ]
+  }
+}

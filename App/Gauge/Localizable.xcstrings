@@ -1,0 +1,168 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "About" : {
+
+    },
+    "Approve Gauge in System Settings → General → Login Items." : {
+
+    },
+    "Automatically check for updates" : {
+
+    },
+    "Cancel" : {
+
+    },
+    "Celsius (°C)" : {
+
+    },
+    "Charge level, health and time remaining." : {
+
+    },
+    "Check Now" : {
+
+    },
+    "Check for Updates…" : {
+
+    },
+    "Clear History" : {
+
+    },
+    "Clear History…" : {
+
+    },
+    "Clear all recorded history?" : {
+
+    },
+    "Dropdown" : {
+
+    },
+    "Fahrenheit (°F)" : {
+
+    },
+    "Fan speed and when it turns red." : {
+
+    },
+    "Gauge" : {
+
+    },
+    "Gauge %@ · last checked %@" : {
+      "comment" : "Updates status line. The first %@ is the app version; the second is when, e.g. “today at 09:12”."
+    },
+    "Gauge %@ · never checked" : {
+      "comment" : "Updates status line before the first check. %@ is the app version."
+    },
+    "Gauge Settings…" : {
+
+    },
+    "General" : {
+
+    },
+    "Highlight in red" : {
+
+    },
+    "Highlight in red above" : {
+
+    },
+    "Highlight in red below" : {
+
+    },
+    "History is off. Recorded history was deleted." : {
+
+    },
+    "Keep history" : {
+
+    },
+    "Launch at login" : {
+
+    },
+    "MIT License" : {
+
+    },
+    "Memory use, pressure and the busiest processes." : {
+
+    },
+    "Menu Bar Items" : {
+
+    },
+    "Menu Bar Style" : {
+
+    },
+    "Menu bar preview" : {
+
+    },
+    "Off" : {
+
+    },
+    "Open Login Items…" : {
+
+    },
+    "Processor load, cores and the busiest processes." : {
+
+    },
+    "Quit Gauge" : {
+
+    },
+    "Quitting removes Gauge from the menu bar." : {
+
+    },
+    "Show in Menu Bar" : {
+
+    },
+    "Show value next to bar" : {
+
+    },
+    "Show value next to graph" : {
+
+    },
+    "Show value next to ring" : {
+
+    },
+    "Source code on GitHub" : {
+
+    },
+    "Startup disk space and mounted volumes." : {
+
+    },
+    "Startup, refresh rate, units and updates." : {
+
+    },
+    "Stored only on this Mac, for up to 30 days." : {
+
+    },
+    "Temperature unit" : {
+
+    },
+    "The hottest sensor and when it turns red." : {
+
+    },
+    "This can't be undone." : {
+
+    },
+    "Update interval" : {
+
+    },
+    "Updates" : {
+
+    },
+    "Updates aren't set up in this build." : {
+
+    },
+    "Upload and download speeds." : {
+
+    },
+    "Version %@ (%@)" : {
+
+    },
+    "Version, licence, source code and updates." : {
+
+    },
+    "today at %@" : {
+      "comment" : "When updates were last checked. %@ is a time, e.g. 09:12."
+    },
+    "yesterday at %@" : {
+      "comment" : "When updates were last checked. %@ is a time, e.g. 18:40."
+    }
+  },
+  "version" : "1.0"
+}

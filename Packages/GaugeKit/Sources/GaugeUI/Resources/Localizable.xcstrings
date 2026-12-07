@@ -1,0 +1,87 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@ %@, %@ %@" : {
+
+    },
+    "%@ (%@–%@)" : {
+
+    },
+    "%@ history, last 24 hours" : {
+
+    },
+    "%@ history, last 30 days" : {
+
+    },
+    "%@ history, last 7 days" : {
+
+    },
+    "%@ history, last hour" : {
+
+    },
+    "%@, %@" : {
+
+    },
+    "%@: %@" : {
+
+    },
+    "%@: average %@, peak %@" : {
+
+    },
+    "Bar" : {
+
+    },
+    "Graph" : {
+
+    },
+    "History" : {
+
+    },
+    "History Is Off" : {
+
+    },
+    "History Isn't Available" : {
+
+    },
+    "Label & Value" : {
+
+    },
+    "Loading" : {
+
+    },
+    "No History Yet" : {
+
+    },
+    "No data" : {
+
+    },
+    "Open Settings…" : {
+
+    },
+    "Ring" : {
+
+    },
+    "Sample" : {
+
+    },
+    "Series" : {
+
+    },
+    "Space" : {
+
+    },
+    "Symbol & Value" : {
+
+    },
+    "Time" : {
+
+    },
+    "Trend" : {
+
+    },
+    "Value" : {
+
+    }
+  },
+  "version" : "1.0"
+}

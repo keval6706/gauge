@@ -1,0 +1,189 @@
+# Architecture
+
+Gauge is a thin Xcode app target plus one local Swift package, `Packages/GaugeKit`, with a module per layer and per feature. SwiftPM target dependencies make the layering a compiler-enforced rule. The full rationale is in the [design spec](specs/2026-12-07-menubar-monitor-design.md).
+
+## Layers
+
+Dependencies point downward only.
+
+```
+┌──────────────────────────────────────────────────────────┐
+│ App (Xcode target, App/Gauge)                            │  composition root: status items,
+│                                                          │  popovers, Settings window
+├──────────────────────────────────────────────────────────┤
+│ GaugeFeatures  FeatureRegistry                           │  the only importer of features
+├──────────────────────────────────────────────────────────┤
+│ Feature modules   CPUFeature, MemoryFeature,             │  each = Reader + Model + Views,
+│   SensorsFeature, NetworkFeature, DiskFeature,           │  never import each other
+│   BatteryFeature                                         │
+├──────────────────────────────────────────────────────────┤
+│ GaugeUI    Feature protocol, MenuBar/ and Dropdown/      │  shared SwiftUI
+│            parts (see "GaugeUI parts" below)             │
+│ GaugeCore  Sampler, RingBuffer, Formatters, SettingsStore│  no SwiftUI/AppKit
+│            FeatureID, MenuBarStyle, WarningRule,         │
+│            SampleStatus, Log, PrivilegedOperations       │
+│ HistoryKit HistoryStore, HistoryRecorder, tier maths     │  no SwiftUI/AppKit; the only
+│            (beside GaugeCore, depends on it)             │  importer of SQLite3
+├──────────────────────────────────────────────────────────┤
+│ SystemKit  SMC, HID, Mach (CPU, processes), Memory,      │  the only layer that touches
+│            Sensors, Network, Storage, Power              │
+│ CPrivateHID  C target: private HID declarations          │  low-level system APIs
+└──────────────────────────────────────────────────────────┘
+```
+
+Target dependencies in `Packages/GaugeKit/Package.swift`:
+
+- `GaugeCore` depends only on `swift-collections` (`DequeModule`).
+- `GaugeUI` depends on `GaugeCore`.
+- `HistoryKit` depends on `GaugeCore` and links `sqlite3` (the system library; no new package).
+- `SystemKit` depends on `CPrivateHID` and links `SystemConfiguration` and `CoreWLAN`. `CPrivateHID` links `IOKit`.
+- `CPUFeature`, `MemoryFeature`, `SensorsFeature`, `NetworkFeature`, `DiskFeature` and `BatteryFeature` each depend on `GaugeCore`, `GaugeUI` and `SystemKit`. `SensorsFeature` also bundles `SensorLabels.json` (see [SENSOR_LABELS.md](SENSOR_LABELS.md)); `NetworkFeature` links `CoreLocation`, used only for the opt-in Wi-Fi network name. `NetworkFeature` is also the only module that makes a network request of its own: with the opt-in `network.showPublicAddress` on, `FreeIPAPIClient` asks `https://free.freeipapi.com/api/v1/json` for the public address, once over IPv4 and once over IPv6 (an `NWConnection` with TLS and the IP version forced, 5 s timeout each), and, only when that IPv6 lookup fails, `IpifyClient` asks `https://api64.ipify.org/?format=json` over IPv6 for the address alone (`FallbackPublicAddress`). It contacts nothing else. `PublicAddressModel` asks only while the Network dropdown is open: on the first open and after a network change (primary interface or addresses, from the snapshots the feature already reads). Answers and failures are cached per network; a family that failed (both sources, for IPv6) is retried on an open only after a 10-minute cooldown. The Refresh action asks again at once, at most every 3 s. Answers are untrusted input: the HTTP status, `ipVersion` and address family are checked and text is capped. Apart from this and Sparkle's update check after consent, Gauge makes no network requests.
+- `GaugeFeatures` depends on `GaugeUI` and every feature module, and holds `FeatureRegistry`.
+- `sensor-probe` (executable) depends on `SystemKit` and `swift-argument-parser`.
+- The package's library products are `GaugeCore`, `GaugeUI`, `GaugeFeatures` and `HistoryKit`; the app target links exactly these four. Adding a feature therefore never changes the Xcode project.
+
+### Features
+
+`FeatureRegistry.makeAll()` creates the features in menu bar and sidebar order: CPU, Memory, Sensors (two items, Temperature and Fans, each with its own dropdown), Network, Disk, Battery.
+
+| Feature | Menu bar item ids | Shown by default |
+|---|---|---|
+| CPU | `cpu` | yes |
+| Memory | `memory` | yes |
+| Sensors | `temperature`, `fans` | Temperature yes, Fans no |
+| Network | `network` | yes |
+| Disk | `disk` | no |
+| Battery | `battery` | only on a Mac with a battery; unavailable elsewhere |
+
+An unavailable feature (for example Battery on a desktop Mac, or Sensors with no SMC or HID sensors) is never started and shows no status item.
+
+### Dependency rules
+
+1. Feature modules depend on `GaugeCore`, `GaugeUI` and `SystemKit`, and never on each other.
+2. `GaugeCore`, `HistoryKit` and `SystemKit` never import SwiftUI or AppKit.
+3. Only `SystemKit` imports `IOKit` or `CPrivateHID`. Only `HistoryKit` imports `SQLite3`.
+4. Only `GaugeFeatures` imports feature modules; the app sees features only as `any Feature`.
+5. Everything is `internal` unless the next layer up needs it; every `public` symbol has a `///` doc comment.
+6. Feature modules never import `HistoryKit`. A feature only describes what to record (see [ADDING_A_FEATURE.md](ADDING_A_FEATURE.md#history)); the app owns the recorder.
+
+## GaugeUI parts
+
+Features describe; `GaugeUI` renders, so every feature looks the same. Features never draw their own menu bar label.
+
+**`MenuBar/`** (who renders what: the app's `StatusBarController` hosts `LiveMenuBarLabel` in each status item).
+
+- `MenuBarItem`: the feature's description of one item, plus a `reading` closure. `caption` is the short word above the value in Label & Value; `summary` is the sentence under "Show in Menu Bar" in Settings; `tint` colours the item's tile in Settings only, never the menu bar; `supportedStyles` lists the styles offered, the first being the default (a stored style not supported falls back to it); `widestValueText` is the widest value text, locale-formatted, from which the label's slot width is fixed; `warningRule` (an optional `WarningRule`) and `formatThreshold` drive the red warning and its Settings slider.
+- `MenuBarReading`: the current value text, fraction, history and warning value.
+- `MenuBarOptions`: the user's choices for the item (`style`, `showValue`, warning on/off and threshold), read from `SettingsStore`.
+- `MenuBarLabel` / `LiveMenuBarLabel`: render an item's reading in one of five `MenuBarStyle` cases (`value`, `labelValue`, `graph`, `ring`, `bar`) using `Sparkline` and the meter views, in the menu bar's foreground colour (system red past a `WarningRule`), in a fixed-width slot sized from `widestValueText`.
+
+**`Dropdown/`** (who renders what: a feature's `detailView` builds its dropdown from these; the app hosts it in the popover and adds the menu items below it).
+
+- `DropdownContainer` (320 pt, pinned header, scrolling tiles, height capped to the visible screen via `\.dropdownVisibleHeight`, leaving room for the `\.dropdownMenuItemCount` menu items the app shows below it), `DropdownHeader` (with `StackedValue`), `Tile`.
+- `LoadingIndicator`: the small spinner shown in place of a value or tile content while `LoadState` is `.loading`.
+- `HistoryChart`, `MirroredChart`, `LegendRow` / `LegendItem`, `ProcessRow` with `ProcessIconCache`.
+- `DropdownMenuItem` (returned by `Feature.menuItems`) and `MenuItemRow` (rendered by the app).
+- `GaugeColor`: the one place that maps meanings (user load, download, memory pressure, ...) to system colours.
+
+**`Settings/`** (who renders what: a feature's `settingsView` returns bare rows, which the app places in a "Dropdown" `Section` of the page's grouped `Form`; pickers use `SettingsPicker`).
+
+- `SettingsPicker`: a pop-up button row, label leading and button trailing, laid out the same on every macOS.
+
+The walkthrough for using these is in [ADDING_A_FEATURE.md](ADDING_A_FEATURE.md).
+
+## Data flow
+
+```
+Sampler tick ──▶ Model.sample() ──▶ Reader.read() ──▶ pure calculator ──▶ Model state ──▶ View
+ (main actor)    (main actor)       (background)       (snapshot diff)     (@Observable)   (SwiftUI)
+```
+
+Using the CPU feature as the example:
+
+1. **Sampler** (`GaugeCore`). One shared timer fires every subscribed handler once on `start()` and then every `interval` (1, 2 or 5 seconds, from `SettingsStore`).
+2. **Reader** (`CPUReading`, a `Sendable` protocol). Takes one snapshot of cumulative counters. The real `SystemCPUReader` calls `SystemKit`; tests inject a fake. Readers may block and throw.
+3. **Pure calculation** (`cpuUsage(from:to:processLimit:)`). Turns two snapshots into load figures. It has no side effects and is unit-tested directly.
+4. **Model** (`CPUModel`, `@MainActor @Observable`). Holds the latest value, a `RingBuffer` history and a `SampleStatus`.
+5. **Views** (`CPUDetailView` and its tiles) render the model and never read the system themselves. The menu bar label is the shared `MenuBarLabel`, fed by the item's `MenuBarReading`.
+6. **History recorder** (`HistoryKit`). After every feature has sampled, the `Sampler` runs an after-sample phase. The `HistoryRecorder` calls `historyValues()` on each running feature, stamps the values with one clock reading, and folds them into in-memory buckets. It reads nothing from the system itself.
+
+```
+Sampler tick ──▶ every Feature samples ──▶ after-sample phase ──▶ HistoryRecorder ──▶ HistoryStore ──▶ History.sqlite
+ (main actor)        (as above)             historyValues()        (main actor)         (actor)        (every 30 s)
+```
+
+### Errors and status
+
+Readers throw typed errors (`SystemKitError`). Models catch them, keep the last good value, and expose a `SampleStatus`: `.ok`, `.stale` (a read failed or nothing has been read yet) or `.unavailable` (repeated failures, or the first read failed). Views show "—" and dim when data is unavailable, and a small spinner while nothing has arrived yet; `LoadState(status:hasData:)` tells the two apart. Nothing crashes.
+
+## Threading model
+
+- The UI, `Feature` objects, models and the `Sampler` are all `@MainActor`. `Sampler` runs one `Task` loop on the main actor.
+- Blocking reads run off the main actor (`Task.detached(priority: .utility)` inside the model), return a `Sendable` snapshot, and the model assigns its state back on the main actor.
+- Expensive reads happen only when needed: `CPUModel.includeProcesses` is switched on by `detailDidOpen()` and off by `detailDidClose()`, so process enumeration runs only while the popover is open.
+- Features show data promptly instead of waiting for the next tick; see [ADDING_A_FEATURE.md](ADDING_A_FEATURE.md#lifecycle).
+- `HistoryRecorder` is `@MainActor` and only folds values into memory. `HistoryStore` is an `actor` that owns the SQLite connection, so all database work runs off the main actor, in the background. Gauge flushes to it every 30 s, and on sleep, on quit and before a history query.
+- The package builds in Swift 6 language mode with strict concurrency; shared types are `Sendable` or main-actor isolated.
+
+## App layer
+
+`App/Gauge` is the composition root:
+
+- `AppDelegate` creates the `SettingsStore`, the features from `FeatureRegistry.makeAll()` (in `GaugeFeatures`), the `Sampler` and the `StatusBarController`, and starts sampling after launch.
+- `StatusBarController` creates one `NSStatusItem` per enabled `MenuBarItem` of every available feature, each opening its feature's `detailView(for:)` for that item in a transient `NSPopover` (by default the feature's one `detailView`; Sensors gives the Fans item its own Fans dropdown). The hover on the dropdown's graph shows `historyCharts(for:)` of that item, and its Settings page shows `settingsView(for:)`. It starts a feature when its first item is shown, stops it when its last item is hidden, and forwards popover show/close to `detailDidOpen()` / `detailDidClose()`. `NSStatusItem` and `NSPopover` are used instead of SwiftUI `MenuBarExtra` because scenes cannot be generated from an array and give no open/close callbacks.
+- When no feature item is shown, `StatusBarController` shows one fallback status item (`FallbackStatusItem`, a gauge SF Symbol) whose standard menu offers **Gauge Settings…** and **Quit Gauge**, so the user is never locked out. Reopening the app (Finder, Spotlight) also opens Settings (`AppDelegate.applicationShouldHandleReopen`).
+- SwiftUI's `openSettings` action exists only in a view's environment. AppKit callers use `StatusBarController.openSettings()`, which bumps an observable `SettingsOpener`; an invisible `SettingsOpenerView`, kept inside a status item button, reacts by calling `openSettings`. `SettingsActivation` makes the window come to the front.
+- `SettingsView` and its panes follow the System Settings layout, and macOS draws the window, the sidebar, its selection and the toolbar on every supported version (no `#available` branches). The window is a standard SwiftUI `Settings` scene of fixed size (about 780 × 580, `windowResizability(.contentSize)`), holding a `NavigationSplitView`: a `List(selection:)` in `.listStyle(.sidebar)`, 214 pt wide, with no sidebar toggle, and the selected page as the detail. `SettingsWindowTracker` gives the window an empty unified toolbar (a `Settings` window has none of its own), so the sidebar runs full height with the window buttons in it and the toolbar shows only the page's `navigationTitle`. The sidebar has General, a "Menu Bar Items" section with one row per item ("Off" as the row's badge when the item is hidden) and a "Gauge" section with About. A page is always selected.
+
+  Every page is a `Form` with `.formStyle(.grouped)`. Its first section is a `SettingsPageHeader`: the page's icon tile, name and one-line description, centred, from `SettingsPageAppearance`, which also gives the sidebar rows their icons and colours. Item pages follow with a "Show in Menu Bar" section (bound to `item.<id>.enabled`), a "Menu Bar Style" section (the `MenuBarPreview` strip and `StylePicker` tiles in one row, then the value and warning rows) and a "Dropdown" section whose rows come from `Feature.settingsView`.
+
+## Settings keys
+
+`SettingsStore` wraps `UserDefaults`. Per-item keys are `item.<id>.enabled` and `item.<id>.style`, where `<id>` is the `MenuBarItem.id`. Per-item options add `item.<id>.showValue`, `item.<id>.warning.enabled` and `item.<id>.warning.threshold`; stored raw values never change (`MenuBarStyle.value` keeps `"value"`), unknown styles fall back to the item's default and missing keys to the item's defaults. Global keys: `sampling.intervalSeconds` and `display.temperatureUnit` (the Temperature unit picker in General).
+
+Feature keys (they never change once shipped):
+
+- CPU: `cpu.showCores`, `cpu.topProcessCount`.
+- Memory: `memory.topProcessCount`.
+- Sensors: `sensors.hiddenGroups` (an array of hidden category raw values). `sensors.showFans` is retired (the fans have their own dropdown) and must not be reused.
+- Network: `network.showWiFiName` (default off; switching it on is the only thing that asks for Location permission) `network.showInactiveAdapters` (default on) and `network.showPublicAddress` (default off; when on, opening the dropdown sends the public-address lookup to freeipapi.com, and to api64.ipify.org for the IPv6 address only when freeipapi.com can't answer; these are the only requests the feature makes).
+- Disk and Battery: no keys of their own beyond the per-item `item.disk.*` and `item.battery.*` keys.
+- History: `history.enabled` (default on). Turning it off deletes the history files.
+- Updates: Gauge stores no `updates.*` keys. The automatic-check choice and the last check date are Sparkle's own defaults (`SUEnableAutomaticChecks`, `SULastCheckTime`) in Gauge's domain, written only through Sparkle; Info.plist sets neither, so Sparkle asks on the second launch.
+
+## History
+
+Design: [history design spec](specs/2026-12-07-history-design.md). `HistoryKit` keeps up to 30 days of readings in one SQLite file.
+
+- **File.** `~/Library/Application Support/<bundle id>/History.sqlite`, plus SQLite's `-wal` and `-shm` files. SQLite is the system `libsqlite3`, wrapped in one file so no other code sees it.
+- **Tiers.** Four levels of detail. Each bucket stores min, average and max, so a short spike survives into the coarser tiers.
+
+  | Tier | Resolution | Kept for |
+  |---|---|---|
+  | 0 | 2 s | 1 hour |
+  | 1 | 1 min | 24 hours |
+  | 2 | 5 min | 7 days |
+  | 3 | 30 min | 30 days |
+
+  Each tier is rolled up from the next finer tier, never from raw samples. Old rows are trimmed after the rollup.
+- **Series keys.** `<item>.<name>`, for example `network.upload`. Like settings keys, they never change once shipped.
+- **Flush cadence.** Values collect in memory and are written every 30 s, and on sleep, on quit, before a history query and when history is turned off. A crash loses at most the last unflushed 30 s.
+- **Gaps.** Nothing is stored when nothing was recorded. The reader splits the data into segments where buckets are further apart than `max(3 × resolution, 15 s)`, and charts do not draw across a gap. On wake from sleep the recorder skips one tick, so rates are not averaged over the sleep.
+- **Clock handling.** Times are UTC Unix seconds from an injected clock. A wall clock that jumps back by more than 60 s is treated as the truth: rows in the future are deleted. A jump forward is just a gap.
+- **Corrupt or unreadable file.** The file is checked at open. If it is corrupt, Gauge deletes it and starts a new one, and logs the error. A file from a newer Gauge is renamed to `History.unsupported.sqlite` and a fresh one is started. If the store cannot be opened at all, recording turns itself off, the dropdown graphs don't open history and Clear History is unavailable; Gauge keeps running.
+- **Keep history off.** The files (`History.sqlite`, `-wal`, `-shm`) are deleted, including leftovers that were never opened. No file is created while history is off. The one-run launch argument `-history.enabled NO` never deletes anything.
+- **Clear History….** Replaces the file with a fresh, empty one.
+- **Tests.** App tests never touch the real Application Support folder.
+- **Network.** History adds no network access.
+
+## Privileged helper seam
+
+`GaugeCore.PrivilegedOperations` is a protocol with a `NoPrivilegedOperations` implementation that offers nothing. A future root helper would implement it without touching feature modules. None ships today.
+
+One known use case: Gauge runs unprivileged, and `proc_pid_rusage` fails for processes of other users and the system, so the CPU popover's Top Processes lists only the user's own processes (its footer says so). A full process list needs the helper.
+
+## Native look
+
+All UI uses standard SwiftUI and AppKit controls, SF Symbols, system fonts and semantic colors. See [ADDING_A_FEATURE.md](ADDING_A_FEATURE.md#native-look).
+
+Where the [native UI spec](specs/2026-12-07-native-ui-design.md) and the code differ, the code follows later user rulings: the Settings sidebar ends with a "Gauge" section holding an About row, and the Ring style is 15 pt across, not 16 pt.

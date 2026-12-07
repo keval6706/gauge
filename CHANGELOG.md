@@ -1,0 +1,40 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- Long-term history: every shown item records in the background, locally, at 2 s / 1 min / 5 min / 30 min resolution for 1 h / 24 h / 7 d / 30 d, keeping min, average and max. Rest the pointer on a dropdown's graph to show its history in a popover beside the dropdown (1 Hour, 24 Hours, 7 Days, 30 Days, with hover readouts and VoiceOver audio graphs). Settings → General → Keep history and Clear History. History is stored only on this Mac and adds no network access.
+- Network: optional public IPv4 and IPv6 addresses with location and provider in the dropdown (Settings → Network → "Show public IP address", off by default). When on, opening the dropdown asks freeipapi.com, and api64.ipify.org for the IPv6 address only when freeipapi.com can't answer, and nothing else; clicking an address copies it, and its menu offers Copy Address and Refresh.
+- Brand identity: app icon (layered Liquid Glass `.icon` for macOS 26 and later, asset-catalog icon as the macOS 14 and 15 fallback), README banner and a single-colour menu bar mark for the fallback status item.
+- Repository foundation: MIT license, `GaugeKit` Swift package (Swift 6 mode, macOS 14+, Apple Silicon only) and an Xcode app target.
+- `GaugeCore`: ring buffer, Foundation-based formatters, shared `Sampler`, `UserDefaults`-backed `SettingsStore`, `FeatureID`, `MenuBarStyle`, `SampleStatus`, `Log` and the `PrivilegedOperations` seam.
+- `SystemKit`: SMC connection and value decoding, Apple Silicon HID temperature sensors (via `CPrivateHID`), per-core CPU ticks and per-process CPU times, and the `sensor-probe` command-line tool.
+- `GaugeUI`: `Feature` protocol, `MenuBarItem`, sparkline, ring and bar meters.
+- `CPUFeature` (`CPUMonitor`): CPU load, per-core load and top processes (the user's own processes; the popover says so), the reference feature template. Data appears as soon as an item or popover is shown.
+- `GaugeFeatures`: the feature registry as a package product. The app links only `GaugeCore`, `GaugeUI` and `GaugeFeatures`, so adding a feature never edits the Xcode project; tests check that feature and menu bar item ids are unique.
+- Menu bar app shell: one status item per enabled item, popover detail views and a System Settings-style settings window.
+- No lockout: with every item hidden, a single Gauge menu bar icon offers Settings and Quit, and reopening the app from Finder or Spotlight opens Settings.
+- String Catalogs per module (`GaugeUI`, `CPUFeature`), looked up with `bundle: .module`, including accessibility and chart labels.
+- Lint configuration (`swift format`, SwiftLint with required doc comments on public symbols), `scripts/bootstrap.sh`, `scripts/lint.sh`, a GitHub Actions workflow (test, build, lint) and Dependabot for GitHub Actions and Swift packages.
+- Native UI: the shared `MenuBarLabel` renders every menu bar item in five styles (Symbol & Value, Label & Value, Graph, Ring, Bar) in a fixed-width slot, and turns system red past an optional per-item `WarningRule` threshold.
+- Native UI: shared dropdown parts in `GaugeUI` (`DropdownContainer`, `DropdownHeader`, `Tile`, `HistoryChart`, `MirroredChart`, `LegendRow`, `ProcessRow`, `MenuItemRow`, `GaugeColor`); dropdowns fit their content and scroll on small screens.
+- Feature contract: `MenuBarItem` gains `summary`, `widestValueText`, `warningRule` and `formatThreshold`; `Feature` gains `menuItems`, and `settingsView` now supplies rows for the page's "Dropdown" group.
+- CPU dropdown rebuilt as the reference feature, with chip name, user/system history, per-core bars, top processes, "Open Activity Monitor…" and options (`CPUPreferences`).
+- Settings window follows System Settings: a page per item with a picture-tile Menu Bar Style picker, "Show in Menu Bar" and warning controls.
+- Settings window drawn by the system on every supported macOS: a `NavigationSplitView` with the standard sidebar ("Off" badges on hidden items), a unified toolbar showing the page name, and grouped `Form` pages that start with an icon, name and one-line description, like System Settings.
+- Settings parts in `GaugeUI`: `SettingsPicker` lays out a pop-up button row the same on every macOS. A feature's `settingsView` returns bare rows, which the app places in the page's "Dropdown" section.
+- Loading spinners: while the first data is on its way (for example the first CPU sample, which is only a baseline), the dropdown header, tiles and legend show a small `LoadingIndicator` or stay empty instead of "—", derived with `LoadState`.
+- The Ring menu bar style is 15 pt across, matching the neighbouring status bar icons.
+- Contributor documentation: README, contributing guide, code of conduct, security policy, architecture, "adding a feature" and private API notes, and GitHub issue and pull request templates.
+- Memory: used memory in the menu bar (red at critical pressure), and a Memory dropdown with a pressure graph, the App/Wired/Compressed breakdown, swap used and the top processes by memory.
+- Sensors: hottest temperature and fan speed in the menu bar, and a Sensors dropdown.
+- Network: download and upload rates in the menu bar, and a Network dropdown with a download/upload history, each Wi-Fi and Ethernet adapter (address, Wi-Fi signal, rate and channel) and this session's totals. The Wi-Fi network name is shown only after you turn on "Show Wi-Fi network name", which asks for Location permission.
+- Disk menu bar item and dropdown (off by default).
+- Battery: charge in the menu bar (red when low and not on power), and a Battery dropdown with a charge history, health, cycle count, temperature and power details. Shown by default only on Macs with a battery.
+- Temperature unit (Celsius or Fahrenheit) in Settings → General.
+- Added: Sparkle 2.10.1 update checks with consent on second launch; Settings → General → Updates; release workflow producing an unsigned .dmg and an EdDSA-signed appcast.

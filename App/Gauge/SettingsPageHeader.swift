@@ -1,0 +1,81 @@
+import GaugeUI
+import SwiftUI
+
+/// How a Settings page is shown: its icon in the sidebar and in the page's header card,
+/// its name and a one-line description.
+@MainActor
+struct SettingsPageAppearance {
+    let title: Text
+    let symbolName: String
+    let tint: Color
+    let description: Text
+
+    static let general = SettingsPageAppearance(
+        title: Text("General"), symbolName: "gearshape", tint: .gray,
+        description: Text("Startup, refresh rate, units and updates."))
+
+    static let about = SettingsPageAppearance(
+        title: Text("About"), symbolName: "info.circle", tint: .gray,
+        description: Text("Version, licence, source code and updates."))
+
+    /// A menu bar item's page. The colour and description are the app's, so the sidebar
+    /// reads as one set like System Settings; an item the app doesn't know yet falls back
+    /// to its own tint and summary.
+    static func item(_ item: MenuBarItem) -> SettingsPageAppearance {
+        SettingsPageAppearance(
+            title: Text(item.title), symbolName: item.symbolName,
+            tint: tint(itemID: item.id) ?? item.tint,
+            description: description(itemID: item.id) ?? Text(item.summary))
+    }
+
+    private static func tint(itemID: String) -> Color? {
+        switch itemID {
+        case "cpu": .blue
+        case "memory", "battery": .green
+        case "temperature", "fans": .orange
+        case "network": .purple
+        case "disk": .gray
+        default: nil
+        }
+    }
+
+    private static func description(itemID: String) -> Text? {
+        switch itemID {
+        case "cpu": Text("Processor load, cores and the busiest processes.")
+        case "memory": Text("Memory use, pressure and the busiest processes.")
+        case "temperature": Text("The hottest sensor and when it turns red.")
+        case "fans": Text("Fan speed and when it turns red.")
+        case "network": Text("Upload and download speeds.")
+        case "disk": Text("Startup disk space and mounted volumes.")
+        case "battery": Text("Charge level, health and time remaining.")
+        default: nil
+        }
+    }
+}
+
+/// The first section of every Settings page, like the header of System Settings'
+/// General page: the page's icon, name and one line of description, centred.
+struct SettingsPageHeader: View {
+    /// Space between the icon, the name and the description.
+    private static let lineSpacing: CGFloat = 6
+    /// Space above and below the header inside its section.
+    private static let verticalPadding: CGFloat = 8
+
+    let appearance: SettingsPageAppearance
+
+    var body: some View {
+        VStack(spacing: Self.lineSpacing) {
+            SidebarIcon(symbolName: appearance.symbolName, tint: appearance.tint, size: .header)
+            appearance.title
+                .font(.title2.bold())
+                .accessibilityAddTraits(.isHeader)
+            appearance.description
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, Self.verticalPadding)
+        .accessibilityElement(children: .combine)
+    }
+}

@@ -1,0 +1,318 @@
+import AppKit
+import GaugeCore
+import GaugeUI
+import HistoryKit
+import OSLog
+import SwiftUI
+
+/// Shows one `NSStatusItem` per enabled menu bar item of every available feature,
+/// each opening its own dropdown (its feature's detail view for that item) in a transient popover.
+@MainActor
+final class StatusBarController: NSObject, NSPopoverDelegate {
+    /// A live status item and the feature it belongs to.
+    private struct Entry {
+        let feature: any Feature
+        /// The menu bar item's id; it picks the item's dropdown and history charts.
+        let itemID: String
+        let statusItem: NSStatusItem
+        let hostingView: StatusItemHostingView
+        let popover: NSPopover
+        /// The popover's content controller; its root view is refreshed before each show.
+        let popoverContent: DropdownPopoverController
+    }
+
+    private let features: [any Feature]
+    private let settings: SettingsStore
+    private let sampler: Sampler
+    /// Entries keyed by menu bar item id.
+    private var entries: [String: Entry] = [:]
+    /// Ids of the shown items, left to right.
+    private(set) var displayedItemIDs: [String] = []
+    /// Ids of every status item created so far, oldest first, so tests can check the order.
+    private(set) var creationLog: [String] = []
+    private var startedFeatures: Set<FeatureID> = []
+    /// Shown only while no feature item is, so Settings and Quit stay reachable.
+    private var fallback: FallbackStatusItem?
+    private let settingsOpener = SettingsOpener()
+    private let activator: any DropdownActivating
+    /// Hosts `SettingsOpenerView`; it lives in whichever status item button exists.
+    private let settingsHelper: NSHostingView<SettingsOpenerView>
+    /// Records history; nil when the dropdowns never show it.
+    private let historyRecorder: HistoryRecorder?
+    /// The range picked in any history popover, kept for the session.
+    private let historySelection = HistoryRangeSelection()
+
+    init(
+        features: [any Feature], settings: SettingsStore, sampler: Sampler,
+        historyRecorder: HistoryRecorder? = nil, activator: any DropdownActivating = AppDropdownActivator()
+    ) {
+        self.features = features
+        self.historyRecorder = historyRecorder
+        self.activator = activator
+        self.settings = settings
+        self.sampler = sampler
+        self.settingsHelper = NSHostingView(rootView: SettingsOpenerView(opener: settingsOpener))
+        super.init()
+        settingsHelper.frame = .zero
+    }
+
+    /// Opens Settings in front of other apps, from AppKit code.
+    func openSettings() {
+        settingsOpener.request()
+    }
+
+    /// Re-reads settings: shows the enabled items in feature order, restyles them, and
+    /// starts or stops each feature depending on whether any of its items is shown.
+    ///
+    /// macOS puts each new status item to the left of the existing ones, so when the set of
+    /// shown items changes, every item is removed and created again right to left. An item
+    /// turned on later then lands in its place instead of at the far left.
+    func reload() {
+        #if DEBUG
+            defer { runHistoryHoverDemoIfAsked() }
+        #endif
+        var wanted: [(item: MenuBarItem, feature: any Feature)] = []
+        for feature in features where feature.isAvailable {
+            let shown = feature.menuBarItems.filter {
+                settings.isEnabled(itemID: $0.id, default: $0.defaultEnabled)
+            }
+            wanted += shown.map { ($0, feature) }
+            setRunning(!shown.isEmpty, feature)
+        }
+        let wantedIDs = wanted.map(\.item.id)
+        if wantedIDs == displayedItemIDs {
+            for (item, _) in wanted { restyle(item) }
+            entries.values.forEach(refreshHistoryHover)
+        } else {
+            removeAllItems()
+            for (item, feature) in wanted.reversed() { create(item, of: feature) }
+            displayedItemIDs = wantedIDs
+        }
+        updateFallback()
+        attachSettingsHelper()
+        Self.logger.info("Menu bar shows \(self.entries.count, privacy: .public) item(s)")
+    }
+
+    private static let logger = Log.logger(category: "app")
+
+    // MARK: - Status items
+
+    /// Refreshes a shown item's label for its current options.
+    private func restyle(_ item: MenuBarItem) {
+        guard let entry = entries[item.id] else { return }
+        entry.hostingView.rootView = label(for: item, options: item.options(in: settings), in: entry.statusItem)
+    }
+
+    /// Adds a status item for `item` to the left of the existing ones.
+    private func create(_ item: MenuBarItem, of feature: any Feature) {
+        let options = item.options(in: settings)
+        let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        let hostingView = StatusItemHostingView(
+            rootView: label(for: item, options: options, in: statusItem))
+        if let button = statusItem.button {
+            button.setAccessibilityLabel(String(localized: item.title))
+            button.target = self
+            button.action = #selector(togglePopover(_:))
+            hostingView.frame = button.bounds
+            hostingView.autoresizingMask = [.width, .height]
+            button.addSubview(hostingView)
+        }
+        let (popover, popoverContent) = makePopover(for: feature, itemID: item.id)
+        entries[item.id] = Entry(
+            feature: feature, itemID: item.id, statusItem: statusItem, hostingView: hostingView,
+            popover: popover, popoverContent: popoverContent)
+        creationLog.append(item.id)
+    }
+
+    /// Removes every feature status item.
+    private func removeAllItems() {
+        let removed = entries.values
+        entries = [:]
+        removed.forEach(remove)
+    }
+
+    /// Tears down a status item that is no longer shown. The entry must already be out of
+    /// `entries`; an open popover is closed here and its feature told directly, since the
+    /// delegate callback can no longer find the entry.
+    private func remove(_ entry: Entry) {
+        if entry.popover.isShown {
+            entry.popover.delegate = nil
+            entry.popover.close()
+            entry.feature.detailDidClose()
+        }
+        entry.hostingView.removeFromSuperview()
+        NSStatusBar.system.removeStatusItem(entry.statusItem)
+    }
+
+    /// Shows the fallback item exactly when no feature item is shown.
+    private func updateFallback() {
+        if entries.isEmpty, fallback == nil {
+            fallback = FallbackStatusItem { [weak self] in self?.openSettings() }
+        } else if !entries.isEmpty, let fallback {
+            fallback.remove()
+            self.fallback = nil
+        }
+    }
+
+    /// Keeps the Settings helper view in a live status item button. At least one status
+    /// item always exists (a feature item or the fallback).
+    private func attachSettingsHelper() {
+        let button = fallback?.button ?? entries.values.first?.statusItem.button
+        guard let button, settingsHelper.superview !== button else { return }
+        settingsHelper.removeFromSuperview()
+        button.addSubview(settingsHelper)
+    }
+
+    /// The item's label, resizing the status item to fit whenever its width changes.
+    private func label(for item: MenuBarItem, options: MenuBarOptions, in statusItem: NSStatusItem)
+        -> AnyView
+    {
+        // VoiceOver focuses the status button, not the hosted SwiftUI view (its hitTest
+        // returns nil so clicks reach the button), so the button is the item's single
+        // accessibility element: `show` sets its label to the item title, and here the
+        // label mirrors every new reading into the button's accessibility value. The
+        // hosted view is hidden from accessibility so the item isn't announced twice.
+        AnyView(
+            LiveMenuBarLabel(item: item, options: options) { [weak statusItem] reading in
+                statusItem?.button?.setAccessibilityValue(MenuBarLabel.accessibilityValueText(for: reading))
+            }
+            .accessibilityHidden(true)
+            .fixedSize()
+            .padding(.horizontal, Self.labelPadding)
+            .frame(maxHeight: .infinity)
+            // Weak: the status item owns this view through its button, so a strong
+            // capture would keep removed items (and their SwiftUI graphs) alive.
+            .onGeometryChange(for: CGFloat.self, of: \.size.width) { [weak statusItem] width in
+                statusItem?.length = width
+            })
+    }
+
+    private static let labelPadding: CGFloat = 1
+
+    private func setRunning(_ running: Bool, _ feature: any Feature) {
+        let id = type(of: feature).id
+        if running, !startedFeatures.contains(id) {
+            feature.start(sampler: sampler)
+            startedFeatures.insert(id)
+        } else if !running, startedFeatures.contains(id) {
+            feature.stop()
+            startedFeatures.remove(id)
+        }
+    }
+
+    // MARK: - Popovers
+
+    /// A transient popover sized to its SwiftUI content, so it is never taller than the
+    /// dropdown; ``DropdownPopoverController`` animates size changes while it is shown.
+    private func makePopover(for feature: any Feature, itemID: String)
+        -> (NSPopover, DropdownPopoverController)
+    {
+        let popover = NSPopover()
+        popover.behavior = .transient
+        popover.delegate = self
+        let content = PopoverContent(
+            detail: feature.detailView(for: itemID), menuItems: feature.menuItems, visibleHeight: nil,
+            historyHover: historyHoverAction(for: feature, itemID: itemID)
+        ) { [weak popover] in
+            popover?.performClose(nil)
+        }
+        let controller = DropdownPopoverController(content: NSHostingController(rootView: content), popover: popover)
+        return (popover, controller)
+    }
+
+    @objc private func togglePopover(_ sender: NSStatusBarButton) {
+        guard let entry = entries.values.first(where: { $0.statusItem.button === sender }) else {
+            return
+        }
+        if entry.popover.isShown {
+            entry.popover.performClose(sender)
+        } else {
+            // Cap the dropdown for the screen this status item is on, not the main screen.
+            // Set synchronously on the root view so the popover opens at its final size.
+            // History is checked again on every open: the store opens after launch.
+            entry.popoverContent.setRootView(
+                entry.popoverContent.content.rootView
+                    .onScreen(ofVisibleHeight: sender.window?.screen?.visibleFrame.height)
+                    .showingHistory(historyHoverAction(for: entry.feature, itemID: entry.itemID)))
+            DropdownActivation.open(with: activator) {
+                entry.popover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
+            } window: {
+                entry.popover.contentViewController?.view.window
+            }
+        }
+    }
+
+    // MARK: - History
+
+    /// What resting the pointer on `feature`'s dropdown graph does: show its history beside the
+    /// dropdown, or nil (the graph stays a plain graph) while history is off, the store isn't
+    /// open, or the feature has no history charts. With `itemID`, only the charts of that
+    /// item's dropdown are shown.
+    func historyHoverAction(for feature: any Feature, itemID: String? = nil) -> ShowHistoryOnHoverAction? {
+        let charts = itemID.map(feature.historyCharts(for:)) ?? feature.historyCharts
+        guard let historyRecorder, historyRecorder.isEnabled, historyRecorder.isAvailable, !charts.isEmpty else {
+            return nil
+        }
+        return ShowHistoryOnHoverAction(
+            feature: type(of: feature).id, charts: charts, selection: historySelection,
+            load: HistoryHoverLoading.loader(recorder: historyRecorder)
+        ) { [weak self] in
+            self?.openSettings()
+        }
+    }
+
+    #if DEBUG
+        private var didRunHistoryHoverDemo = false
+
+        /// `-history.hoverDemo <feature id>` (DEBUG builds only) opens that feature's dropdown
+        /// shortly after launch, where its graph plays a scripted hover (``HistoryHoverDemo``).
+        /// `-dropdown.demoItem <item id>` opens that menu bar item's dropdown instead, for a
+        /// feature whose items open different dropdowns, with or without the hover.
+        private func runHistoryHoverDemoIfAsked() {
+            let itemID = UserDefaults.standard.string(forKey: "dropdown.demoItem")
+            let feature = HistoryHoverDemo.feature
+            guard !didRunHistoryHoverDemo, itemID != nil || feature != nil else { return }
+            didRunHistoryHoverDemo = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+                guard let self else { return }
+                let entry =
+                    itemID.flatMap { self.entries[$0] }
+                    ?? self.entries.values.first { type(of: $0.feature).id == feature }
+                guard let button = entry?.statusItem.button else { return }
+                self.togglePopover(button)
+            }
+        }
+    #endif
+
+    /// Re-reads whether `entry`'s graph shows history, after history was turned on or off.
+    private func refreshHistoryHover(_ entry: Entry) {
+        entry.popoverContent.setRootView(
+            entry.popoverContent.content.rootView.showingHistory(
+                historyHoverAction(for: entry.feature, itemID: entry.itemID)))
+    }
+
+    private func feature(for popover: NSPopover) -> (any Feature)? {
+        entries.values.first { $0.popover === popover }?.feature
+    }
+
+    func popoverDidShow(_ notification: Notification) {
+        guard let popover = notification.object as? NSPopover else { return }
+        feature(for: popover)?.detailDidOpen()
+    }
+
+    func popoverDidClose(_ notification: Notification) {
+        guard let popover = notification.object as? NSPopover else { return }
+        feature(for: popover)?.detailDidClose()
+        // Wait a turn: a click on another Gauge item closes this dropdown first and opens
+        // its own right after, and focus should stay with Gauge then.
+        Task { @MainActor [weak self] in
+            guard let self, !self.entries.values.contains(where: { $0.popover.isShown }) else { return }
+            self.activator.returnFocus()
+        }
+    }
+}
+
+/// Hosts a SwiftUI label inside a status item button without swallowing its clicks.
+final class StatusItemHostingView: NSHostingView<AnyView> {
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+}

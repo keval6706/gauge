@@ -1,0 +1,100 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "% CPU" : {},
+    "%@ · %lld cores" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$@ · %2$lld core"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$@ · %2$lld cores"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld Performance · %lld Efficiency" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@performance@ · %#@efficiency@"
+          },
+          "substitutions" : {
+            "performance" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg Performance"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg Performance"
+                    }
+                  }
+                }
+              }
+            },
+            "efficiency" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg Efficiency"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg Efficiency"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "CPU" : {},
+    "CPU history" : {},
+    "Core %lld" : {},
+    "Cores" : {},
+    "Efficiency core %lld" : {},
+    "Idle" : {},
+    "No data" : {},
+    "No processes to show" : {},
+    "None" : {},
+    "Open Activity Monitor…" : {},
+    "Performance core %lld" : {},
+    "Processes of other users and the system aren't shown." : {},
+    "Show cores" : {},
+    "System" : {},
+    "Top Processes" : {},
+    "Top processes" : {},
+    "Total" : {},
+    "Total processor load across all cores." : {},
+    "User" : {}
+  },
+  "version" : "1.0"
+}

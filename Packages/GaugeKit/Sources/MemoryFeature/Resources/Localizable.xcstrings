@@ -1,0 +1,29 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@ of %@ used" : {},
+    "App" : {},
+    "Breakdown" : {},
+    "Compressed" : {},
+    "Critical" : {},
+    "Highlight when memory pressure is high" : {},
+    "Memory" : {},
+    "Memory breakdown" : {},
+    "Memory in use. Turns red when memory pressure is high." : {},
+    "Memory pressure history" : {},
+    "No data" : {},
+    "No processes to show" : {},
+    "None" : {},
+    "Normal" : {},
+    "Open Activity Monitor…" : {},
+    "Pressure" : {},
+    "Processes of other users and the system aren't shown." : {},
+    "Swap Used" : {},
+    "Top Processes" : {},
+    "Top processes" : {},
+    "Used" : {},
+    "Warning" : {},
+    "Wired" : {}
+  },
+  "version" : "1.0"
+}

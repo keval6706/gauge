@@ -13,7 +13,7 @@ Build a free, open-source system monitor: a native macOS menu bar app that shows
 
 **Why it exists:** the project is meant to be **open source and grown by contributors**. The most important property is therefore not any single feature but a **codebase that a newcomer can understand, build, test and extend** — following standard Swift/macOS practice so nothing about the structure surprises an experienced Mac developer.
 
-**Prior work:** a working C prototype (`smcdump`) proved SMC key enumeration (3,514 keys) and Apple Silicon HID temperature sensors (46 sensors) on an M4 Max. Its logic is ported into this project; the prototype itself is not shipped.
+**Prior work:** a working C prototype (`smcdump`, kept outside this repository) proved SMC key enumeration (3,514 keys) and Apple Silicon HID temperature sensors (46 sensors) on an M4 Max. Its logic is ported into this project; the prototype itself is not shipped.
 
 ## 2. Goals, non-goals, anti-goals
 
@@ -44,12 +44,12 @@ Build a free, open-source system monitor: a native macOS menu bar app that shows
 - **Structure that requires special tools to build.** Clone → open in Xcode → Run must work.
 
 ## 3. Constraints
-- Apple Silicon only, **macOS 14 Sonoma minimum** (enables `MenuBarExtra`, `@Observable`, `SMAppService`, Swift Charts).
+- Apple Silicon only, **macOS 14 Sonoma minimum** (enables `@Observable`, `SMAppService`, Swift Charts, SwiftUI `openSettings`).
 - Swift 6 language mode with **strict concurrency** on all targets.
 - Toolchain at time of writing: Xcode 27.2 / Swift 6.4. Minimum supported for contributors: **Xcode 26** (Swift 6.2); CI uses Xcode 27.
 - Not sandboxed (SMC and HID access require it); distributed outside the Mac App Store.
 - Uses one **private API family** (`IOHIDEventSystemClient*` for Apple Silicon temperatures). It must be isolated in one module, documented, and fail gracefully (feature hidden, no crash) if Apple removes it.
-- No third-party runtime dependencies in v1 except **Sparkle** (updates). Dev-only tools (SwiftLint, swift-format) are optional for contributors and enforced in CI.
+- Prefer Apple frameworks and well-maintained packages over hand-written code (Foundation FormatStyle, Swift Charts, `apple/swift-collections`); hand-write only what no maintained API covers (SMC, HID, Mach). Third-party runtime dependencies in v1: **Sparkle** (updates) and Apple's **swift-collections**. Dev-only tools (SwiftLint, swift-format) are optional for contributors and enforced in CI.
 
 ## 4. Approaches considered
 
@@ -67,8 +67,10 @@ The user delegated this choice; A was picked as the current standard for open-so
 
 ```
 ┌─────────────────────────────────────────────────────────┐
-│ App (Xcode target)                                      │  composition root: MenuBarExtra scenes,
-│                                                         │  Settings window, feature registry, Sparkle
+│ App (Xcode target)                                      │  composition root: NSStatusItems,
+│                                                         │  popovers, Settings window, Sparkle
+├─────────────────────────────────────────────────────────┤
+│ GaugeFeatures  FeatureRegistry                          │  the only importer of feature modules
 ├─────────────────────────────────────────────────────────┤
 │ Feature modules  CPUFeature  MemoryFeature  SensorsFeature│  each = Reader + Model + Views
 │                  NetworkFeature DiskFeature BatteryFeature│  never import each other
@@ -115,16 +117,17 @@ public protocol Feature: AnyObject {
 - **SettingsStore** — thin wrapper over `UserDefaults`, keys namespaced by `FeatureID`.
 
 ### 5.3 Registration
-`App/FeatureRegistry.swift` holds the only list of features:
+`FeatureRegistry` in the package target `GaugeFeatures` (`Packages/GaugeKit/Sources/GaugeFeatures/FeatureRegistry.swift`) holds the only list of features. `GaugeFeatures` is the only module that imports feature modules; the app links just the `GaugeCore`, `GaugeUI` and `GaugeFeatures` products, so adding a feature never edits the Xcode project:
 ```swift
-let allFeatures: [any Feature] = [CPUFeature(), MemoryFeature(), SensorsFeature(),
-                                  NetworkFeature(), DiskFeature(), BatteryFeature()]
+@MainActor public static func makeAll() -> [any Feature] {
+    [CPUMonitor(), MemoryMonitor(), SensorsMonitor(), NetworkMonitor(), DiskMonitor(), BatteryMonitor()]
+}
 ```
-Adding a feature = new folder in `Packages/GaugeKit/Sources/<Name>Feature`, a target entry in `Package.swift`, and one line here.
+Adding a feature = new folder in `Packages/GaugeKit/Sources/<Name>Feature`, its target (and test target) in `Package.swift` plus an entry in the `GaugeFeatures` target's dependencies, and one line here.
 
 **Menu bar presentation (builder-check decision):** the app layer uses AppKit **`NSStatusItem` + `NSPopover` hosting SwiftUI** (`NSHostingView`), driven by iterating the registry — not SwiftUI `MenuBarExtra`. Reasons: `MenuBarExtra` scenes cannot be generated from an array (breaks the one-line registration goal) and give no open/close callbacks (needed for on-demand sampling). Each `MenuBarItem` gets one status item with a stable `autosaveName` so macOS remembers ⌘-drag order. Settings keys: `item.<itemID>.enabled`. This is the same pattern used by other mature menu bar monitors.
 
-Adding a feature therefore means: (1) a module folder, (2) a target + product entry in `Package.swift`, (3) one line in `FeatureRegistry.swift`. `ADDING_A_FEATURE.md` documents all three.
+Adding a feature therefore means: (1) a module folder, (2) target entries in `Package.swift` (feature target, test target, `GaugeFeatures` dependency), (3) one line in `FeatureRegistry.swift`. `ADDING_A_FEATURE.md` documents all three.
 
 ### 5.4 Sensors and labelling
 - `SystemKit.SMC` — Swift port of `smcdump/src/smc.c` + `decode.c` (key enumeration, key info, read, type decoding).
@@ -136,7 +139,7 @@ Adding a feature therefore means: (1) a module folder, (2) a target + product en
 ### 5.5 Data sources per feature (all public APIs unless noted)
 | Feature | Source |
 |---|---|
-| CPU | `host_processor_info` (per-core ticks), `proc_listallpids` + `proc_pid_rusage` (top processes) |
+| CPU | `host_processor_info` (per-core ticks), `proc_listallpids` + `proc_pid_rusage` (top processes; without privileges `proc_pid_rusage` fails for other users' and system processes, so the list covers the user's own processes only and the popover says so) |
 | Memory | `host_statistics64(HOST_VM_INFO64)`, `sysctl vm.swapusage`, `kern.memorystatus_vm_pressure_level` |
 | Sensors | SMC via `AppleSMC` user client (undocumented but stable since 2006); HID temps (**private**) |
 | Network | `getifaddrs` `if_data` byte counters |
@@ -144,7 +147,7 @@ Adding a feature therefore means: (1) a module folder, (2) a target + product en
 | Battery | `IOPSCopyPowerSourcesInfo`, `AppleSmartBattery` registry properties |
 
 ### 5.6 Reserved seam: privileged helper (post-v1)
-`GaugeCore` defines `protocol PrivilegedOperations` (e.g. `setFanTarget`, `powerMetrics`). v1 ships a `NoPrivilegedOperations` implementation. A later `Helper/` target (LaunchDaemon via `SMAppService`, XPC with code-signing requirement checks) will implement it without touching feature modules.
+`GaugeCore` defines `protocol PrivilegedOperations` (e.g. `setFanTarget`, `powerMetrics`, and a full process list that includes other users' and system processes). v1 ships a `NoPrivilegedOperations` implementation. A later `Helper/` target (LaunchDaemon via `SMAppService`, XPC with code-signing requirement checks) will implement it without touching feature modules.
 
 ### 5.7 Error handling
 - Readers `throw` typed errors (`SystemKitError`). Models catch, keep the last good value, and expose `status: .ok / .stale / .unavailable`. UI shows "—" for unavailable, never crashes.
@@ -157,8 +160,7 @@ gauge/
 ├── App/
 │   ├── Gauge.xcodeproj
 │   └── Gauge/                    # folder-synchronized group
-│       ├── GaugeApp.swift        # @main, MenuBarExtra scenes, Settings scene
-│       ├── FeatureRegistry.swift
+│       ├── GaugeApp.swift        # @main, Settings scene (status items: NSStatusItem, see §5.3)
 │       ├── Updates/              # Sparkle wiring
 │       ├── Resources/            # Assets.xcassets, Localizable.xcstrings
 │       ├── Info.plist
@@ -171,6 +173,7 @@ gauge/
 │       │   ├── SystemKit/        # SMC/, HID/, Mach/, IOKit/
 │       │   ├── GaugeCore/
 │       │   ├── GaugeUI/
+│       │   ├── GaugeFeatures/    # FeatureRegistry: the only importer of feature modules
 │       │   ├── CPUFeature/       # Reader/, Model/, Views/
 │       │   ├── MemoryFeature/
 │       │   ├── SensorsFeature/   # + Resources/SensorLabels.json
@@ -217,6 +220,7 @@ gauge/
 - **Docs:** `///` doc comments on every `public` symbol; DocC catalog for `GaugeCore` (contributor-facing API).
 - **Localization:** String Catalogs (`.xcstrings`) from day one; English only in v1.
 - **Accessibility:** every menu bar label and graph has an accessibility label/value.
+- **Native look:** standard SwiftUI/AppKit controls, SF Symbols, system fonts, semantic colors and materials only; Settings mirrors macOS System Settings (sidebar + grouped Form). It should be indistinguishable in style from a first-party Apple utility. No custom theming.
 - **Commits:** Conventional Commits (`feat:`, `fix:` …). PRs squash-merged.
 
 ## 8. Testing
@@ -234,7 +238,7 @@ gauge/
 
 ## 10. Contributor experience
 - README "Build in 3 steps": clone → `open App/Gauge.xcodeproj` → Run. No required tools besides Xcode.
-- `ADDING_A_FEATURE.md` walks through a full mini feature ("Uptime") end-to-end; good-first-issue labels on GPU, Bluetooth battery, sensor labels for more models.
+- `ADDING_A_FEATURE.md` walks through a full feature end-to-end, using the shipped `CPUFeature` as the template (instead of the "Uptime" mini feature first planned); good-first-issue labels on GPU, Bluetooth battery, sensor labels for more models.
 - Issue templates collect `hw.model` and macOS version automatically requested in bug reports.
 
 ## 11. Decided vs left to the builder

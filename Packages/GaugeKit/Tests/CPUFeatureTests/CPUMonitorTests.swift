@@ -1,0 +1,218 @@
+import Foundation
+import GaugeCore
+import GaugeUI
+import Testing
+
+@testable import CPUFeature
+
+/// Counts sampler ticks so tests can wait for whole passes instead of fixed sleeps.
+@MainActor private final class TickCounter {
+    var ticks = 0
+}
+
+/// Polls `condition` on the main actor until it holds or `timeout` passes.
+@MainActor private func waitUntil(
+    timeout: Duration = .seconds(2), _ condition: @MainActor () -> Bool
+) async -> Bool {
+    let deadline = ContinuousClock.now + timeout
+    while !condition() {
+        guard ContinuousClock.now < deadline else { return false }
+        try? await Task.sleep(for: .milliseconds(5))
+    }
+    return true
+}
+
+@Suite @MainActor final class CPUMonitorTests {
+    /// Suites handed out by this test's helpers; cleared when the test's suite instance goes away.
+    private var suiteNames: [String] = []
+
+    isolated deinit {
+        for name in suiteNames { UserDefaults(suiteName: name)?.removePersistentDomain(forName: name) }
+    }
+
+    @Test func detailVisibilityTogglesProcessSampling() {
+        let monitor = CPUMonitor(reader: FakeCPUReader([]))
+        #expect(monitor.model.includeProcesses == false)
+        monitor.detailDidOpen()
+        #expect(monitor.model.includeProcesses == true)
+        monitor.detailDidClose()
+        #expect(monitor.model.includeProcesses == false)
+    }
+
+    @Test func contributesOneCPUItemInEveryStyle() {
+        let monitor = CPUMonitor(reader: FakeCPUReader([]))
+        #expect(CPUMonitor.id == "cpu")
+        #expect(CPUMonitor.symbolName == "cpu")
+        // Resolved from the module's string catalog, not the app's.
+        #expect(String(localized: CPUMonitor.displayName) == "CPU")
+        #expect(monitor.menuBarItems.map(\.id) == ["cpu"])
+        let item = monitor.menuBarItems.first
+        #expect(item?.supportedStyles == MenuBarStyle.allCases)
+        #expect(
+            item?.warningRule
+                == WarningRule(
+                    comparison: .above, range: 0.5...1, step: 0.05, defaultThreshold: 0.9, defaultEnabled: false))
+    }
+
+    @Test func itemDescribesItselfAndFormatsThresholdsAsPercent() throws {
+        let item = try #require(CPUMonitor(reader: FakeCPUReader([])).menuBarItems.first)
+        // Resolved from the module's string catalog, not the app's.
+        #expect(String(localized: item.summary) == "Total processor load across all cores.")
+        #expect(item.formatThreshold(0.75) == Formatters.percent(0.75))
+    }
+
+    @Test func menuBarReadingIsUnavailableUntilLoadIsKnown() async throws {
+        let monitor = CPUMonitor(
+            reader: FakeCPUReader([
+                .success(snapshot(busy: 0, idle: 0, at: 0)), .success(snapshot(busy: 10, idle: 30, at: 1)),
+            ]))
+        let item = try #require(monitor.menuBarItems.first)
+        #expect(item.reading() == MenuBarReading(valueText: nil, fraction: nil, history: [], warningValue: nil))
+
+        await monitor.model.sample()
+        await monitor.model.sample()
+        #expect(
+            item.reading()
+                == MenuBarReading(
+                    valueText: Formatters.percent(0.25), fraction: 0.25, history: [0.25], historyRange: 0...1,
+                    warningValue: 0.25))
+    }
+
+    @Test func startSamplesOnTicksAndStopUnsubscribes() async {
+        let reader = FakeCPUReader([])
+        let monitor = CPUMonitor(reader: reader)
+        let sampler = Sampler(interval: .milliseconds(10))
+        let counter = TickCounter()
+        let probe = sampler.subscribe { counter.ticks += 1 }
+
+        monitor.start(sampler: sampler)
+        sampler.start()
+        #expect(await waitUntil { reader.readCount >= 1 })
+
+        monitor.stop()
+        // A read started before `stop()` may still land; let a few passes drain it.
+        var ticks = counter.ticks
+        #expect(await waitUntil { counter.ticks >= ticks + 3 })
+        let reads = reader.readCount
+        ticks = counter.ticks
+        #expect(await waitUntil { counter.ticks >= ticks + 3 })
+        sampler.stop()
+        #expect(reader.readCount == reads)
+        probe.cancel()
+    }
+
+    @Test func startSamplesImmediatelyAndDropsTheBaselineFromBeforeStop() async {
+        let reader = FakeCPUReader([
+            .success(snapshot(busy: 0, idle: 0, at: 0)), .success(snapshot(busy: 0, idle: 0, at: 1)),
+        ])
+        let monitor = CPUMonitor(reader: reader)
+        // Never started: any read comes from `start(sampler:)` itself, not from a tick.
+        let sampler = Sampler(interval: .seconds(60))
+
+        monitor.start(sampler: sampler)
+        #expect(await waitUntil { monitor.model.hasBaseline })
+        #expect(reader.readCount == 1)
+
+        monitor.stop()
+        monitor.start(sampler: sampler)
+        #expect(!monitor.model.hasBaseline)
+        #expect(await waitUntil { reader.readCount == 2 })
+        monitor.stop()
+    }
+
+    @Test func openingTheDetailSamplesProcessesImmediately() async {
+        let reader = FakeCPUReader([])
+        let monitor = CPUMonitor(reader: reader)
+        monitor.detailDidOpen()
+        #expect(await waitUntil { reader.includeProcessesRequests == [true] })
+        monitor.detailDidClose()
+    }
+    private func preferences(topProcessCount: Int, _ test: String = #function) throws -> CPUPreferences {
+        let (defaults, name) = try testDefaults(test)
+        suiteNames.append(name)
+        let preferences = CPUPreferences(defaults: defaults)
+        preferences.topProcessCount = topProcessCount
+        return preferences
+    }
+
+    @Test func noProcessSamplingWhenTileHidden() async throws {
+        let reader = FakeCPUReader([])
+        let monitor = CPUMonitor(reader: reader, preferences: try preferences(topProcessCount: 0))
+        monitor.detailDidOpen()
+        #expect(monitor.model.includeProcesses == false)
+        #expect(await waitUntil { reader.readCount >= 1 })
+        #expect(reader.includeProcessesRequests.allSatisfy { !$0 })
+    }
+
+    @Test func hidingTheProcessesTileWhileOpenStopsProcessSampling() async throws {
+        let preferences = try preferences(topProcessCount: 5)
+        let monitor = CPUMonitor(reader: FakeCPUReader([]), preferences: preferences)
+        monitor.detailDidOpen()
+        #expect(monitor.model.includeProcesses)
+
+        preferences.topProcessCount = 0
+        #expect(await waitUntil { !monitor.model.includeProcesses })
+
+        preferences.topProcessCount = 3
+        #expect(await waitUntil { monitor.model.includeProcesses })
+        monitor.detailDidClose()
+        #expect(!monitor.model.includeProcesses)
+    }
+
+    @Test func processLimitFollowsTheTopProcessCount() async throws {
+        let preferences = try preferences(topProcessCount: 10)
+        let monitor = CPUMonitor(reader: FakeCPUReader([]), preferences: preferences)
+        #expect(monitor.model.processLimit == 10)
+        preferences.topProcessCount = 3
+        #expect(await waitUntil { monitor.model.processLimit == 3 })
+    }
+
+    @Test func turningProcessesOnWhileOpenSamplesRightAway() async throws {
+        let reader = FakeCPUReader([])
+        let preferences = try preferences(topProcessCount: 0)
+        let monitor = CPUMonitor(reader: reader, preferences: preferences)
+        monitor.detailDidOpen()
+        #expect(await waitUntil { reader.readCount == 1 })
+
+        preferences.topProcessCount = 5
+        #expect(await waitUntil { reader.includeProcessesRequests == [false, true] })
+        monitor.detailDidClose()
+    }
+
+    @Test func growingTheLimitWhileOpenSamplesRightAway() async throws {
+        let reader = FakeCPUReader([])
+        let preferences = try preferences(topProcessCount: 3)
+        let monitor = CPUMonitor(reader: reader, preferences: preferences)
+        monitor.detailDidOpen()
+        #expect(await waitUntil { reader.readCount == 1 })
+
+        preferences.topProcessCount = 10
+        #expect(await waitUntil { reader.readCount == 2 })
+        // Shrinking the list needs no new sample: the view shows fewer rows.
+        preferences.topProcessCount = 5
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(reader.readCount == 2)
+        monitor.detailDidClose()
+    }
+
+    @Test func changingProcessesWhileClosedDoesNotSample() async throws {
+        let reader = FakeCPUReader([])
+        let preferences = try preferences(topProcessCount: 0)
+        // Kept alive to the end: a released monitor never sees the change.
+        let monitor = CPUMonitor(reader: reader, preferences: preferences)
+        preferences.topProcessCount = 10
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(reader.readCount == 0)
+        withExtendedLifetime(monitor) {}
+    }
+
+    @Test func offersActivityMonitorMenuItem() throws {
+        let monitor = CPUMonitor(reader: FakeCPUReader([]), preferences: try preferences(topProcessCount: 5))
+        #expect(monitor.menuItems.map(\.id) == ["activityMonitor"])
+    }
+
+    @Test func settingsViewIsProvided() throws {
+        let monitor = CPUMonitor(reader: FakeCPUReader([]), preferences: try preferences(topProcessCount: 5))
+        #expect(monitor.settingsView != nil)
+    }
+}

@@ -1,0 +1,130 @@
+import Charts
+import GaugeCore
+import GaugeUI
+import SwiftUI
+import SystemKit
+
+/// One bar in the Cores tile: a core's load and where it sits on the chart.
+struct CPUCoreBar: Identifiable, Equatable {
+    /// Empty space between the performance and efficiency groups, in bar slots.
+    static let groupGap = 0.5
+
+    /// The core's index in kernel order.
+    let id: Int
+    /// Whether the core is a performance or an efficiency core.
+    let kind: CoreKind
+    /// The core's position within its group, counted from 1.
+    let number: Int
+    /// Busy fraction, clamped to 0...1; 0 when unknown.
+    let fraction: Double
+    /// Left edge of the bar's slot; each slot is one unit wide.
+    let slot: Double
+
+    /// Bars for every core, performance group first and then efficiency group, with
+    /// ``groupGap`` between them. `perCore` is in kernel order (efficiency cores first);
+    /// `nil` gives empty bars for each of the topology's cores.
+    static func bars(perCore: [Double]?, topology: CPUTopology) -> [CPUCoreBar] {
+        let fractions = perCore ?? Array(repeating: 0, count: topology.coreCount)
+        let indices = Array(fractions.indices)
+        let performance = indices.filter { topology.coreKind(atIndex: $0) == .performance }
+        let efficiency = indices.filter { topology.coreKind(atIndex: $0) == .efficiency }
+        let gap = performance.isEmpty || efficiency.isEmpty ? 0 : groupGap
+        let groups = [
+            (CoreKind.performance, performance, 0.0),
+            (.efficiency, efficiency, Double(performance.count) + gap),
+        ]
+        return groups.flatMap { kind, members, start in
+            members.enumerated().map { position, index in
+                CPUCoreBar(
+                    id: index, kind: kind, number: position + 1,
+                    fraction: min(max(fractions[index], 0), 1), slot: start + Double(position))
+            }
+        }
+    }
+
+    /// The width of the chart in slots: one per bar plus any group gap.
+    static func slotCount(for bars: [CPUCoreBar]) -> Double {
+        bars.map { $0.slot + 1 }.max() ?? 1
+    }
+}
+
+/// The Cores tile: one bar chart, performance cores then efficiency cores.
+struct CPUCoresTile: View {
+    /// Per-core load in kernel order; `nil` while loading or when unavailable.
+    let perCore: [Double]?
+    let topology: CPUTopology
+    /// `.loading` shows a spinner in the chart's place; only `.unavailable` dims the bars
+    /// and reads "No data".
+    let loadState: LoadState
+
+    /// The chart's height, which the spinner keeps so the popover doesn't jump.
+    private static let chartHeight: CGFloat = 40
+
+    /// Shortest bar drawn, so an idle or unknown core still shows where it is.
+    private static let minimumHeight = 0.03
+    /// Space on each side of a bar, as a fraction of its slot.
+    private static let barInset = 0.12
+
+    private var isAvailable: Bool { loadState != .unavailable && perCore != nil }
+    private var isGrouped: Bool { topology.efficiencyCores > 0 }
+
+    var body: some View {
+        Tile(
+            title: LocalizedStringResource("Cores", bundle: .cpuFeature),
+            qualifier: Self.qualifier(for: topology)
+        ) {
+            if loadState == .loading {
+                LoadingIndicator()
+                    .frame(maxWidth: .infinity, minHeight: Self.chartHeight)
+            } else {
+                chart
+            }
+        }
+    }
+
+    private var chart: some View {
+        let bars = CPUCoreBar.bars(perCore: perCore, topology: topology)
+        return Chart(bars) { bar in
+            BarMark(
+                xStart: .value("Core", bar.slot + Self.barInset),
+                xEnd: .value("Core", bar.slot + 1 - Self.barInset),
+                y: .value("Load", max(bar.fraction, Self.minimumHeight))
+            )
+            .cornerRadius(2)
+            .foregroundStyle(color(for: bar.kind))
+            .accessibilityLabel(name(of: bar))
+            .accessibilityValue(isAvailable ? Formatters.percent(bar.fraction) : noData)
+        }
+        .chartXScale(domain: 0...CPUCoreBar.slotCount(for: bars))
+        .chartYScale(domain: 0...1)
+        .chartXAxis(.hidden)
+        .chartYAxis(.hidden)
+        .chartLegend(.hidden)
+        .frame(height: Self.chartHeight)
+        .dimmedWhenUnavailable(!isAvailable)
+    }
+
+    /// "10 Performance · 4 Efficiency"; `nil` when the cores aren't grouped, since the
+    /// header already gives the core count.
+    static func qualifier(for topology: CPUTopology) -> String? {
+        guard topology.efficiencyCores > 0 else { return nil }
+        return String(
+            localized: "\(topology.performanceCores) Performance · \(topology.efficiencyCores) Efficiency",
+            bundle: .module)
+    }
+
+    private func color(for kind: CoreKind) -> Color {
+        guard isAvailable else { return .secondary }
+        return kind == .efficiency ? GaugeColor.efficiencyCores : GaugeColor.userLoad
+    }
+
+    private var noData: String { String(localized: "No data", bundle: .module) }
+
+    /// "Performance core 2", "Efficiency core 1", or "Core 3" when the cores aren't grouped.
+    private func name(of bar: CPUCoreBar) -> String {
+        guard isGrouped else { return String(localized: "Core \(bar.number)", bundle: .module) }
+        return bar.kind == .efficiency
+            ? String(localized: "Efficiency core \(bar.number)", bundle: .module)
+            : String(localized: "Performance core \(bar.number)", bundle: .module)
+    }
+}

@@ -1,0 +1,132 @@
+import GaugeCore
+import Observation
+import SystemKit
+import os
+
+/// Observable memory state shared by the menu bar label and the detail view.
+///
+/// Memory figures are instantaneous, so unlike CPU there is no baseline: the first
+/// successful sample is shown right away.
+@MainActor
+@Observable
+public final class MemoryModel {
+    /// Consecutive failed reads after which data is reported as unavailable.
+    static let failuresUntilUnavailable = 3
+
+    /// The latest memory use; `nil` until the first successful sample.
+    public private(set) var usage: MemoryUsage?
+    /// The latest swap usage; `nil` when unknown.
+    public private(set) var swap: SwapUsage?
+    /// The latest pressure level; `nil` when unknown.
+    public private(set) var pressure: MemoryPressure?
+    /// Recent used fractions, oldest first, for the menu bar graph.
+    public private(set) var history: RingBuffer<Double>
+    /// Recent pressure fractions (Wired + Compressed over physical), oldest first, for the dropdown.
+    public private(set) var pressureHistory: RingBuffer<Double>
+    /// Counts stored readings, so history can report each one once.
+    @ObservationIgnored public private(set) var sampleStamp = 0
+    /// Largest processes by footprint; empty unless `includeProcesses` is on.
+    public private(set) var topProcesses: [ProcessMemoryFootprint] = []
+    /// Health of the data: `.stale` before the first read and after a failed read,
+    /// `.unavailable` after repeated failures or if the very first read fails.
+    public private(set) var status: SampleStatus = .stale
+    /// Whether to also sample per-process footprints (more expensive; on while the detail view is open).
+    public var includeProcesses = false {
+        didSet {
+            if includeProcesses && !oldValue { hasProcessSample = false }
+        }
+    }
+    /// `true` once a sample taken with `includeProcesses` on has arrived, so an empty
+    /// `topProcesses` then means "nothing to show" rather than "not here yet".
+    /// Cleared when process sampling is switched on and by `reset()`.
+    public private(set) var hasProcessSample = false
+    /// How many of the largest processes each sample keeps in `topProcesses`.
+    @ObservationIgnored var processLimit = 5
+
+    /// The usage views should display: `nil` when data is unavailable, so they show "—".
+    var displayedUsage: MemoryUsage? { status == .unavailable ? nil : usage }
+    /// The swap usage views should display: `nil` when data is unavailable, so it shows "—".
+    var displayedSwap: SwapUsage? { status == .unavailable ? nil : swap }
+    /// The pressure level views should display: `nil` when data is unavailable, so it shows "—".
+    var displayedPressure: MemoryPressure? { status == .unavailable ? nil : pressure }
+
+    /// Loading until the first process sample; unavailable only after a failed read.
+    var processesLoadState: LoadState { LoadState(status: status, hasData: hasProcessSample) }
+
+    @ObservationIgnored private let reader: any MemoryReading
+    @ObservationIgnored private var lastTimestamp: ContinuousClock.Instant?
+    @ObservationIgnored private var consecutiveFailures = 0
+    @ObservationIgnored private let logger = Log.logger(category: "memory")
+
+    /// Creates a model reading from `reader`, keeping `historyCapacity` samples for the graphs.
+    public init(reader: any MemoryReading, historyCapacity: Int = 300) {
+        self.reader = reader
+        self.history = RingBuffer(capacity: historyCapacity)
+        self.pressureHistory = RingBuffer(capacity: historyCapacity)
+    }
+
+    /// Clears the failure count and process flag when sampling resumes after a pause.
+    /// The last values stay visible until the next sample.
+    public func reset() {
+        consecutiveFailures = 0
+        hasProcessSample = false
+    }
+
+    /// Takes one sample and updates the published state.
+    public func sample() async {
+        let withProcesses = includeProcesses
+        switch await Self.read(from: reader, includeProcesses: withProcesses) {
+        case .success(let snapshot):
+            record(snapshot, withProcesses: withProcesses)
+        case .failure(let error):
+            recordFailure(error)
+        }
+    }
+
+    /// Runs the (blocking) read on a background thread so the main actor stays responsive.
+    private nonisolated static func read(
+        from reader: any MemoryReading, includeProcesses: Bool
+    ) async -> Result<MemorySnapshot, any Error> {
+        await Task.detached(priority: .utility) {
+            Result { try reader.read(includeProcesses: includeProcesses) }
+        }.value
+    }
+
+    private func record(_ snapshot: MemorySnapshot, withProcesses: Bool) {
+        // A read that finished out of order (or at the same instant) is older than what's shown.
+        if let lastTimestamp, snapshot.timestamp <= lastTimestamp { return }
+        lastTimestamp = snapshot.timestamp
+        let current = memoryUsage(from: snapshot.statistics, physicalBytes: snapshot.physicalBytes)
+        usage = current
+        swap = snapshot.swap
+        pressure = snapshot.pressure
+        history.append(current.usedFraction)
+        pressureHistory.append(current.pressureFraction)
+        sampleStamp += 1
+        topProcesses = MemoryFeature.topProcesses(snapshot.processes, limit: processLimit)
+        if withProcesses && includeProcesses { hasProcessSample = true }
+        consecutiveFailures = 0
+        if status != .ok {
+            logger.info("Memory readings available")
+        }
+        status = .ok
+    }
+
+    /// Keeps the last good values, so the UI shows them as stale rather than blanking.
+    /// Logs only when the status changes, not on every failing tick.
+    private func recordFailure(_ error: any Error) {
+        consecutiveFailures += 1
+        let neverSucceeded = usage == nil
+        let newStatus: SampleStatus =
+            neverSucceeded || consecutiveFailures >= Self.failuresUntilUnavailable ? .unavailable : .stale
+        if newStatus != status {
+            logger.error(
+                """
+                Memory read failed, now \(String(describing: newStatus), privacy: .public): \
+                \(String(describing: error), privacy: .public)
+                """
+            )
+        }
+        status = newStatus
+    }
+}

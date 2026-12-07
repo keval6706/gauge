@@ -1,0 +1,67 @@
+import AppKit
+import GaugeCore
+import SwiftUI
+import os
+
+/// A command shown at the bottom of a dropdown, below the tiles, like an `NSMenuItem`.
+///
+/// Features return these from ``Feature/menuItems``; the app appends its own
+/// "Gauge Settings…" item and renders each one with ``MenuItemRow``.
+public struct DropdownMenuItem: Identifiable, Sendable {
+    /// Stable identifier, unique within one dropdown.
+    public let id: String
+    /// The item's title; end it with "…" when the action opens another window or app.
+    public let title: LocalizedStringResource
+    /// The keyboard shortcut shown on the right and bound while the dropdown is open.
+    public let shortcut: KeyboardShortcut?
+    /// What clicking the item does. The dropdown closes afterwards.
+    public let action: @MainActor () -> Void
+
+    /// Creates a menu item.
+    public init(
+        id: String, title: LocalizedStringResource, shortcut: KeyboardShortcut? = nil,
+        action: @escaping @MainActor () -> Void
+    ) {
+        self.id = id
+        self.title = title
+        self.shortcut = shortcut
+        self.action = action
+    }
+
+    /// An item that launches the app with `bundleIdentifier`, or brings it to the front if
+    /// it is running, such as "Open Activity Monitor…". Logs when the app is missing or
+    /// fails to open.
+    public static func openApplication(
+        id: String, title: LocalizedStringResource, bundleIdentifier: String
+    ) -> DropdownMenuItem {
+        DropdownMenuItem(id: id, title: title) {
+            ApplicationOpener.open(bundleIdentifier: bundleIdentifier)
+        }
+    }
+}
+
+/// Opens apps for ``DropdownMenuItem/openApplication(id:title:bundleIdentifier:)``.
+@MainActor
+enum ApplicationOpener {
+    private nonisolated static let logger = Log.logger(category: "ui")
+
+    /// Opens the app with `bundleIdentifier`. Returns false, after passing a message to
+    /// `report`, when no such app is installed; a later launch failure is reported too.
+    @discardableResult
+    static func open(
+        bundleIdentifier: String,
+        report: @escaping @Sendable (String) -> Void = { logger.error("\($0, privacy: .public)") }
+    ) -> Bool {
+        let workspace = NSWorkspace.shared
+        guard let url = workspace.urlForApplication(withBundleIdentifier: bundleIdentifier) else {
+            report("App not found: \(bundleIdentifier)")
+            return false
+        }
+        workspace.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration()) { _, error in
+            if let error {
+                report("Couldn't open \(bundleIdentifier): \(String(describing: error))")
+            }
+        }
+        return true
+    }
+}

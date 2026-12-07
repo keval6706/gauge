@@ -1,0 +1,160 @@
+import GaugeCore
+import Observation
+import SystemKit
+import os
+
+/// Observable CPU state shared by the menu bar label and the detail view.
+///
+/// Each `sample()` reads a new snapshot off the main actor and compares it with the
+/// previous one. The first successful sample is only a baseline, so `load` stays `nil`
+/// until the second.
+@MainActor
+@Observable
+public final class CPUModel {
+    /// Consecutive failed reads after which data is reported as unavailable.
+    static let failuresUntilUnavailable = 3
+    /// Shortest interval worth measuring. Kernel tick counters advance in coarse steps,
+    /// so two reads a few milliseconds apart (an immediate sample right after a tick)
+    /// would give a meaningless load; such a snapshot is dropped and the older one kept.
+    static let minimumInterval: Duration = .milliseconds(250)
+
+    /// Load over the most recent sampling interval; `nil` until two samples succeed.
+    public private(set) var load: CPULoad?
+    /// Recent total-load fractions, oldest first.
+    public private(set) var history: RingBuffer<Double>
+    /// Recent loads (total, per core, user and system), oldest first; same capacity as `history`.
+    public private(set) var loadHistory: RingBuffer<CPULoad>
+    /// Counts stored loads, so history can report each one once.
+    @ObservationIgnored public private(set) var sampleStamp = 0
+    /// The chip's core layout, used to group and colour cores.
+    public let topology: CPUTopology
+    /// Busiest processes over the last interval; empty unless `includeProcesses` is on.
+    public private(set) var topProcesses: [ProcessUsage] = []
+    /// Health of the data: `.stale` before the first read and after a failed read,
+    /// `.unavailable` after repeated failures or if the very first read fails.
+    public private(set) var status: SampleStatus = .stale
+    /// Whether to also sample per-process CPU time (more expensive; on while the detail view is open).
+    public var includeProcesses = false {
+        didSet {
+            if includeProcesses && !oldValue { hasProcessSample = false }
+        }
+    }
+    /// `true` once a sample taken with `includeProcesses` on has been compared with a baseline
+    /// that was also read with processes, so an empty `topProcesses` then means "nothing to
+    /// show" rather than "not here yet".
+    /// Cleared when process sampling is switched on and by `reset()`.
+    public private(set) var hasProcessSample = false
+    /// How many of the busiest processes each sample keeps in `topProcesses`.
+    @ObservationIgnored var processLimit = 5
+
+    /// The load views should display: `nil` when data is unavailable, so they show "—".
+    /// Loading until the first process sample after a baseline; unavailable only after a failed read.
+    var processesLoadState: LoadState { LoadState(status: status, hasData: hasProcessSample) }
+
+    var displayedLoad: CPULoad? { status == .unavailable ? nil : load }
+
+    @ObservationIgnored private let reader: any CPUReading
+    @ObservationIgnored private var previous: CPUSnapshot?
+    /// Whether `previous` was read with processes. Ticks while the popover is closed read
+    /// none, and a process list compared with such a baseline is empty, not "nothing busy".
+    @ObservationIgnored private var previousIncludedProcesses = false
+    @ObservationIgnored private var consecutiveFailures = 0
+    @ObservationIgnored private let logger = Log.logger(category: "cpu")
+
+    /// Creates a model reading from `reader`, keeping `historyCapacity` samples for the graph.
+    public init(
+        reader: any CPUReading, topology: CPUTopology = .current(), historyCapacity: Int = 300
+    ) {
+        self.reader = reader
+        self.topology = topology
+        self.loadHistory = RingBuffer(capacity: historyCapacity)
+        self.history = RingBuffer(capacity: historyCapacity)
+    }
+
+    /// Whether a previous snapshot exists to compare the next sample with.
+    var hasBaseline: Bool { previous != nil }
+
+    /// Forgets the previous snapshot, so the next sample is only a new baseline.
+    ///
+    /// Call it when sampling resumes after a pause; otherwise the first load would be
+    /// averaged over the whole pause. The last values stay visible until then.
+    public func reset() {
+        previous = nil
+        previousIncludedProcesses = false
+        consecutiveFailures = 0
+        hasProcessSample = false
+    }
+
+    /// Takes one sample and updates the published state.
+    public func sample() async {
+        let withProcesses = includeProcesses
+        switch await Self.read(from: reader, includeProcesses: withProcesses) {
+        case .success(let snapshot):
+            record(snapshot, withProcesses: withProcesses)
+        case .failure(let error):
+            recordFailure(error)
+        }
+    }
+
+    /// Runs the (blocking) read on a background thread so the main actor stays responsive.
+    private nonisolated static func read(
+        from reader: any CPUReading, includeProcesses: Bool
+    ) async -> Result<CPUSnapshot, any Error> {
+        await Task.detached(priority: .utility) {
+            Result { try reader.read(includeProcesses: includeProcesses) }
+        }.value
+    }
+
+    private func record(_ snapshot: CPUSnapshot, withProcesses: Bool) {
+        if let previous {
+            // A read that finished out of order (or at the same instant) has no valid
+            // interval; comparing it would produce huge wrapped tick deltas. One taken
+            // too soon after the previous read is too short to measure.
+            let interval = snapshot.timestamp - previous.timestamp
+            guard interval >= Self.minimumInterval else {
+                // Too soon to measure (the popover's immediate sample right after a tick),
+                // but it still gives the next tick a baseline with processes.
+                if withProcesses && !previousIncludedProcesses && interval >= .zero {
+                    keepAsBaseline(snapshot, withProcesses: withProcesses)
+                }
+                return
+            }
+            let usage = cpuUsage(from: previous, to: snapshot, processLimit: processLimit)
+            load = usage.load
+            history.append(usage.load.total)
+            loadHistory.append(usage.load)
+            sampleStamp += 1
+            topProcesses = usage.processes
+            if withProcesses && previousIncludedProcesses { hasProcessSample = true }
+        }
+        keepAsBaseline(snapshot, withProcesses: withProcesses)
+        consecutiveFailures = 0
+        if status != .ok {
+            logger.info("CPU readings available")
+        }
+        status = .ok
+    }
+
+    private func keepAsBaseline(_ snapshot: CPUSnapshot, withProcesses: Bool) {
+        previous = snapshot
+        previousIncludedProcesses = withProcesses
+    }
+
+    /// Keeps the last good values, so the UI shows them as stale rather than blanking.
+    /// Logs only when the status changes, not on every failing tick.
+    private func recordFailure(_ error: any Error) {
+        consecutiveFailures += 1
+        let neverSucceeded = previous == nil
+        let newStatus: SampleStatus =
+            neverSucceeded || consecutiveFailures >= Self.failuresUntilUnavailable ? .unavailable : .stale
+        if newStatus != status {
+            logger.error(
+                """
+                CPU read failed, now \(String(describing: newStatus), privacy: .public): \
+                \(String(describing: error), privacy: .public)
+                """
+            )
+        }
+        status = newStatus
+    }
+}

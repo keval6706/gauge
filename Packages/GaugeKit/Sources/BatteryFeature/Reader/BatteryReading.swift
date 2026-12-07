@@ -1,0 +1,134 @@
+import GaugeCore
+import SystemKit
+import os
+
+/// What the battery is doing right now.
+public enum ChargingState: Sendable, Equatable {
+    /// On external power and charging.
+    case charging
+    /// Running on battery power.
+    case discharging
+    /// On external power but holding its charge (for example, optimized charging).
+    case notCharging
+    /// On external power and full.
+    case charged
+}
+
+/// The battery's health, in System Settings' terms.
+public enum BatteryCondition: Sendable, Equatable {
+    /// Working normally.
+    case normal
+    /// The system recommends having the battery serviced.
+    case serviceRecommended
+}
+
+/// Everything the Battery feature shows, captured at one instant.
+public struct BatterySnapshot: Sendable, Equatable {
+    /// Charge as a 0...1 fraction.
+    public let charge: Double
+    /// Whether the battery is charging, discharging, holding or full.
+    public let state: ChargingState
+    /// Whether the Mac draws from an external power source.
+    public let isOnACPower: Bool
+    /// Minutes until full while charging, until empty while discharging; `nil` otherwise or while unknown.
+    public let minutesRemaining: Int?
+    /// The battery's health condition.
+    public let condition: BatteryCondition
+    /// Full-charge capacity as a 0...1 fraction of design capacity, as System Settings shows it.
+    public let maximumCapacity: Double?
+    /// Charge cycles completed.
+    public let cycleCount: Int?
+    /// The connected power adapter; `nil` on battery power.
+    public let adapter: PowerAdapterDetails?
+    /// Power into the battery in watts: positive while charging, negative while discharging.
+    public let batteryWatts: Double?
+    /// Battery temperature in degrees Celsius.
+    public let temperatureCelsius: Double?
+
+    /// Creates a snapshot.
+    public init(
+        charge: Double, state: ChargingState, isOnACPower: Bool, minutesRemaining: Int?,
+        condition: BatteryCondition, maximumCapacity: Double?, cycleCount: Int?, adapter: PowerAdapterDetails?,
+        batteryWatts: Double?, temperatureCelsius: Double?
+    ) {
+        self.charge = charge
+        self.state = state
+        self.isOnACPower = isOnACPower
+        self.minutesRemaining = minutesRemaining
+        self.condition = condition
+        self.maximumCapacity = maximumCapacity
+        self.cycleCount = cycleCount
+        self.adapter = adapter
+        self.batteryWatts = batteryWatts
+        self.temperatureCelsius = temperatureCelsius
+    }
+}
+
+/// A source of battery snapshots.
+///
+/// The model talks to this protocol rather than to `SystemKit` directly, so tests can
+/// substitute a scripted reader. Implementations may block; callers run them off the main actor.
+public protocol BatteryReading: Sendable {
+    /// Whether this Mac has an internal battery at all.
+    func hasBattery() -> Bool
+    /// Captures the battery's current state.
+    func read() throws -> BatterySnapshot
+}
+
+/// Reads the live battery through `SystemKit`.
+public final class SystemBatteryReader: BatteryReading {
+    private struct SMCState {
+        var didOpen = false
+        var connection: SMCConnection?
+    }
+
+    private static let logger = Log.logger(category: "battery")
+
+    /// The SMC, for the temperature fallback: opened on first need, so a Mac without a
+    /// battery never opens it; `nil` where it can't be opened.
+    private let smc = OSAllocatedUnfairLock(initialState: SMCState())
+    /// Logs once when the battery registry starts or stops failing.
+    private let registryLog = FailureTransitionLog(category: "battery", subject: "Battery registry")
+
+    /// Creates a reader. It opens nothing until the first read.
+    public init() {}
+
+    /// Whether the SMC has been opened (or an attempt made); for tests.
+    var hasOpenedSMC: Bool { smc.withLock { $0.didOpen } }
+
+    /// Whether the power-source API reports an internal battery.
+    public func hasBattery() -> Bool {
+        PowerSources.internalBattery() != nil
+    }
+
+    /// Combines the power-source status, the battery registry, the adapter and, when the
+    /// registry has no temperature, the SMC's battery sensor.
+    /// - Throws: `SystemKitError.serviceNotFound("InternalBattery")` when there is no battery.
+    public func read() throws -> BatterySnapshot {
+        guard let status = PowerSources.internalBattery() else {
+            throw SystemKitError.serviceNotFound("InternalBattery")
+        }
+        let battery = registryLog.value { try SmartBattery.read() }
+        let adapter = status.isOnACPower ? PowerSources.adapter() : nil
+        let smcTemperature =
+            battery?.temperatureCelsius == nil ? smcConnection().flatMap { SmartBattery.smcTemperature($0) } : nil
+        return makeSnapshot(status: status, battery: battery, adapter: adapter, smcTemperature: smcTemperature)
+    }
+
+    /// The SMC connection, opened on first use. If it can't be opened, logs once and
+    /// returns `nil` from then on.
+    private func smcConnection() -> SMCConnection? {
+        smc.withLock { state in
+            if !state.didOpen {
+                state.didOpen = true
+                do {
+                    state.connection = try SMCConnection()
+                } catch {
+                    Self.logger.error(
+                        "SMC unavailable for battery temperature: \(String(describing: error), privacy: .public)")
+                }
+            }
+            return state.connection
+        }
+    }
+}

@@ -1,0 +1,93 @@
+import Foundation
+
+/// What a menu bar item shows right now, independent of the chosen style.
+public struct MenuBarReading: Sendable, Equatable {
+    /// The formatted value, for example "38%"; `nil` means no live value (renders "—").
+    public var valueText: String?
+    /// The value as a 0...1 fraction for rings and bars; `nil` draws an empty meter.
+    public var fraction: Double?
+    /// Recent values, oldest first, for the graph style.
+    public var history: [Double]
+    /// The range the graph plots `history` in.
+    public var historyRange: ClosedRange<Double>
+    /// The number compared with the item's `WarningRule` (CPU: the load fraction).
+    public var warningValue: Double?
+    /// Two stacked values for two-way items (network ↓/↑, disk read/write); `nil` for
+    /// single-value items. See ``MenuBarLabel`` for how each style draws a pair.
+    public var pair: MenuBarPair?
+    /// An SF Symbol that replaces the item's own for this reading, for example the battery
+    /// level; `nil` shows ``MenuBarItem/symbolName``.
+    public var symbolName: String?
+    /// A small symbol drawn over the item's symbol, for example the bolt on a charging
+    /// battery; `nil` draws none.
+    public var symbolOverlay: MenuBarSymbolOverlay?
+    /// A short state VoiceOver reads after the value, for example "charging"; `nil` reads
+    /// the value alone. Already localized.
+    public var spokenStatus: String?
+
+    /// Creates a reading.
+    public init(
+        valueText: String?,
+        fraction: Double?,
+        history: [Double] = [],
+        historyRange: ClosedRange<Double> = 0...1,
+        warningValue: Double?,
+        pair: MenuBarPair? = nil,
+        symbolName: String? = nil,
+        symbolOverlay: MenuBarSymbolOverlay? = nil,
+        spokenStatus: String? = nil
+    ) {
+        self.valueText = valueText
+        self.fraction = fraction
+        self.history = history
+        self.historyRange = historyRange
+        self.warningValue = warningValue
+        self.pair = pair
+        self.symbolName = symbolName
+        self.symbolOverlay = symbolOverlay
+        self.spokenStatus = spokenStatus
+    }
+
+    /// Whether there is a live value.
+    public var isAvailable: Bool { valueText != nil }
+}
+
+/// Two stacked values for two-way items (network ↓/↑, disk read/write).
+public struct MenuBarPair: Sendable, Equatable {
+    /// One of the two values: its symbol, spoken label, text and meter fraction.
+    public struct Half: Sendable, Equatable {
+        /// SF Symbol drawn before the value, for example "arrow.down".
+        public var symbol: String
+        /// What VoiceOver reads before the value, for example "Download".
+        public var label: LocalizedStringResource
+        /// The formatted value; `nil` renders "—".
+        public var valueText: String?
+        /// The value as a 0...1 fraction for the Bar style; `nil` draws an empty bar.
+        public var fraction: Double?
+
+        /// Creates one half of a pair.
+        public init(symbol: String, label: LocalizedStringResource, valueText: String?, fraction: Double?) {
+            self.symbol = symbol
+            self.label = label
+            self.valueText = valueText
+            self.fraction = fraction
+        }
+    }
+
+    /// The upper line or left bar (network: download).
+    public var top: Half
+    /// The lower line or right bar (network: upload).
+    public var bottom: Half
+    /// Texts the stacked lines' value column is at least as wide as, for example the widest
+    /// usual rates, so the item keeps one width as values change. The rates are
+    /// right-aligned in it, and it widens only for a value that doesn't fit. Empty sizes
+    /// the column to the values.
+    public var reservedValueTexts: [String]
+
+    /// Creates a pair.
+    public init(top: Half, bottom: Half, reservedValueTexts: [String] = []) {
+        self.top = top
+        self.bottom = bottom
+        self.reservedValueTexts = reservedValueTexts
+    }
+}

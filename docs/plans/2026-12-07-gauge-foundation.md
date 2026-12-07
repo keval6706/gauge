@@ -21,9 +21,11 @@
 - SwiftLint **0.65.1** (Homebrew). XcodeGen **2.49.0** (one-time project generation only). `actions/checkout@v7`. Contributor Covenant **2.1** (latest release). Sparkle **2.10.1** (Plan 2).
 - Swift Testing ships with the toolchain (`import Testing`); no package dependency.
 
-- Repo root: `gauge`. Bundle id `io.github.OWNER.gauge` (literal `OWNER` until the GitHub repo exists).
+- Repo root: the `gauge/` repository root (all paths below are relative to it). Bundle id `io.github.OWNER.gauge` (literal `OWNER` until the GitHub repo exists).
 - Apple Silicon only; deployment target **macOS 14.0**; `swift-tools-version: 6.0`; `swiftLanguageModes: [.v6]` on the package; Swift 6 mode in the app target.
-- No third-party runtime dependencies in this plan.
+- **Prefer standard, well-maintained code over hand-written code (user requirement):** use Apple frameworks first (Foundation `FormatStyle`/`Measurement` for all number, percent, temperature and byte formatting; Swift Charts for graphs; `ServiceManagement`; `os.Logger`), then Apple-maintained packages (`apple/swift-collections` **1.7.7** — e.g. `Deque`), then other actively maintained packages. Hand-write only what no maintained API provides (SMC, private HID, Mach/proc calls) and say so in a comment.
+- No third-party runtime dependencies beyond Apple's `swift-collections`.
+- **Native Apple look (user requirement):** the app must look and behave like an official Apple app. Use only standard SwiftUI/AppKit controls (`Toggle`, `Picker`, `Form` with `.formStyle(.grouped)`, `NavigationSplitView`, `Settings` scene, `NSStatusItem`/`NSPopover`), SF Symbols for every icon, system fonts and text styles, semantic system colors (`.primary`, `.secondary`, `.tint`, `Color(nsColor: .controlAccentColor)`) and system materials — no custom colors, gradients, hand-drawn controls or bespoke chrome. Settings follows the macOS System Settings pattern (sidebar list with SF Symbol rows → grouped `Form` detail). Light/Dark mode, accent color, increased contrast, reduce motion and Dynamic Type-equivalent sizes come from the system automatically. Follow Apple's Human Interface Guidelines for menu bar extras and settings windows.
 - Dependency rule: feature modules never import each other; `GaugeCore` and `SystemKit` never import SwiftUI/AppKit; only `SystemKit` imports `IOKit`/`CPrivateHID`.
 - No network access anywhere in this plan.
 - No force-unwrap / force-try outside tests. Files ≤ 400 lines, functions ≤ 50 lines.
@@ -76,12 +78,12 @@ gauge/
 **Files:**
 - Create: `gauge/.gitignore` (Xcode + SwiftPM: `.build/`, `DerivedData/`, `*.xcuserstate`, `xcuserdata/`, `.swiftpm/`, `.DS_Store`), `gauge/.editorconfig` (4-space Swift, LF, final newline), `gauge/LICENSE` (MIT, "Copyright (c) 2026 Gauge contributors"), `gauge/README.md` (one-paragraph stub; expanded in T11)
 - Create: `gauge/Packages/GaugeKit/Package.swift`, `Sources/GaugeCore/GaugeCore.swift` (empty `public enum GaugeCore { public static let version = "0.1.0" }`), `Tests/GaugeCoreTests/VersionTests.swift`
-- Move: `docs/specs/…-design.md` → `gauge/docs/specs/`, this plan → `gauge/docs/plans/`
+- Move: the design spec (drafted outside the repo) → `gauge/docs/specs/`, this plan → `gauge/docs/plans/`
 
 **Interfaces:**
 - Produces: `Package.swift` with `platforms: [.macOS(.v14)]`, `swiftLanguageModes: [.v6]`, library products added per target in later tasks.
 
-- [ ] **Step 1:** `mkdir -p gauge && cd $_ && git init -b main`
+- [ ] **Step 1:** `mkdir -p gauge && cd gauge && git init -b main`
 - [ ] **Step 2:** Write test `VersionTests.versionIsSemver` — `#expect(GaugeCore.version.split(separator: ".").count == 3)`.
 - [ ] **Step 3:** Run `swift test --package-path Packages/GaugeKit` → FAIL (no target).
 - [ ] **Step 4:** Write `Package.swift` with target `GaugeCore` + test target `GaugeCoreTests`; write `GaugeCore.swift`.
@@ -131,7 +133,7 @@ func rate(_ v: Double, _ s: String) { #expect(Formatters.bytesPerSecond(v) == s)
 - Create: `Sources/SystemKit/SystemKitError.swift`, `Sources/SystemKit/SMC/SMCKey.swift`, `Sources/SystemKit/SMC/SMCValueDecoder.swift`
 - Modify: `Package.swift` (add `SystemKit` library target + `SystemKitTests`)
 - Test: `Tests/SystemKitTests/SMCValueDecoderTests.swift`
-- Reference: port logic from `smcdump/src/decode.c` and its tests in `smcdump/tests/test_decode.c`.
+- Reference: port logic from the `smcdump` prototype (`smcdump/src/decode.c`) and its tests in `smcdump/tests/test_decode.c`; the prototype is not part of this repository.
 
 **Interfaces:**
 - Produces:
@@ -294,6 +296,43 @@ public struct Sparkline: View { public init(values: [Double], range: ClosedRange
 - [ ] **Step 4:** Run → PASS.
 - [ ] **Step 5:** `git commit -m "feat(ui): add Feature protocol, menu bar item and sparkline"`
 
+### Task 7b: Menu bar display styles (user-approved scope addition)
+
+**Files:**
+- Create: `Sources/GaugeCore/MenuBarStyle.swift`, `Sources/GaugeUI/MeterViews.swift`
+- Modify: `Sources/GaugeCore/SettingsStore.swift`, `Sources/GaugeUI/MenuBarItem.swift`
+- Test: `Tests/GaugeCoreTests/SettingsStoreTests.swift`, `Tests/GaugeUITests/MenuBarItemTests.swift`
+
+**Interfaces:**
+- Consumes: `SettingsStore` (T6), `MenuBarItem`, `Sparkline` (T7).
+- Produces:
+  - GaugeCore: `public enum MenuBarStyle: String, Sendable, CaseIterable, Identifiable { case value, graph, ring, bar; public var id: String { rawValue } }` — `value` = text (e.g. "42%"), `graph` = Sparkline, `ring` = circular gauge, `bar` = linear gauge.
+  - GaugeCore `SettingsStore`: `public func style(itemID: String, default: MenuBarStyle) -> MenuBarStyle` / `public func setStyle(_ style: MenuBarStyle, itemID: String)` — key `item.<id>.style`; unknown/missing → default.
+  - GaugeUI `MenuBarItem` gains `public let supportedStyles: [MenuBarStyle]` (non-empty; first element is the default) and its label becomes `public let label: @MainActor (MenuBarStyle) -> AnyView`; init `MenuBarItem(id:title:defaultEnabled:supportedStyles:label:)`. `public func resolvedStyle(_ stored: MenuBarStyle?) -> MenuBarStyle` returns `stored` if supported, else `supportedStyles[0]`. Init with empty `supportedStyles` falls back to `[.value]`.
+  - GaugeUI `MeterViews.swift`: `public struct MeterRing: View { public init(fraction: Double) }` built on native SwiftUI `Gauge` with `.gaugeStyle(.accessoryCircularCapacity)`; `public struct MeterBar: View { public init(fraction: Double) }` with `.gaugeStyle(.accessoryLinearCapacity)`. Fractions clamped to 0…1, non-finite → 0. Sized for the menu bar (≈ 16 pt tall).
+
+- [ ] **Step 1: Write failing tests**
+```swift
+@MainActor @Test func styleRoundTripsAndDefaults() throws {
+    let d = try #require(UserDefaults(suiteName: "test.\(UUID())")); let s = SettingsStore(defaults: d)
+    #expect(s.style(itemID: "cpu", default: .value) == .value)
+    s.setStyle(.ring, itemID: "cpu"); #expect(s.style(itemID: "cpu", default: .value) == .ring)
+    d.set("bogus", forKey: "item.cpu.style"); #expect(s.style(itemID: "cpu", default: .graph) == .graph)
+}
+@MainActor @Test func resolvedStyleFallsBackToFirstSupported() {
+    let item = MenuBarItem(id: "x", title: "X", defaultEnabled: true, supportedStyles: [.value, .ring]) { _ in AnyView(EmptyView()) }
+    #expect(item.resolvedStyle(.ring) == .ring); #expect(item.resolvedStyle(.graph) == .value); #expect(item.resolvedStyle(nil) == .value)
+}
+@MainActor @Test func emptySupportedStylesDefaultsToValue() {
+    let item = MenuBarItem(id: "x", title: "X", defaultEnabled: true, supportedStyles: []) { _ in AnyView(EmptyView()) }
+    #expect(item.supportedStyles == [.value])
+}
+```
+- [ ] **Step 2:** Run → FAIL.
+- [ ] **Step 3:** Implement as specified (native `Gauge` only — no custom drawing).
+- [ ] **Step 4:** Run full suite → PASS, no warnings.
+- [ ] **Step 5:** `git commit -m "feat(ui): add selectable menu bar display styles"`
+
 ### Task 8: CPUFeature — the reference feature
 
 **Files:**
@@ -311,7 +350,7 @@ public struct Sparkline: View { public init(values: [Double], range: ClosedRange
   - `func topProcesses(from: [ProcessCPUTime], to: [ProcessCPUTime], elapsedNanos: UInt64, limit: Int) -> [ProcessUsage]` — only pids present in both with the same name; skips `to < from`; sorted desc; `elapsedNanos == 0` → `[]`.
   - `public protocol CPUReading: Sendable { func read(includeProcesses: Bool) throws -> CPUSnapshot }`; `public struct SystemCPUReader: CPUReading`.
   - `@MainActor @Observable public final class CPUModel { public init(reader: any CPUReading, historyCapacity: Int = 300); public private(set) var load: CPULoad?; public private(set) var history: RingBuffer<Double>; public private(set) var topProcesses: [ProcessUsage]; public private(set) var status: SampleStatus; public var includeProcesses: Bool; public func sample() async }` — first successful sample only stores the baseline (`load` stays nil); a failure after success → `.stale`; 3 consecutive failures or failure before any success → `.unavailable`; success → `.ok`. Reads run via `Task.detached` off the main actor.
-  - `public final class CPUFeature: Feature` — `id "cpu"`, one `MenuBarItem(id: "cpu", defaultEnabled: true)`; `detailDidOpen/Close` toggle `model.includeProcesses`.
+  - `public final class CPUMonitor: Feature` — `id "cpu"`, one `MenuBarItem(id: "cpu", title: "CPU", defaultEnabled: true, supportedStyles: [.value, .graph, .ring, .bar])` whose label renders per style: `.value` → `Formatters.percent`, `.graph` → `Sparkline(values: history, range: 0...1)` (~40×16 pt), `.ring` → `MeterRing`, `.bar` → `MeterBar`, each with a small `cpu` SF Symbol; `detailDidOpen/Close` toggle `model.includeProcesses`.
 
 - [ ] **Step 1: Write failing tests** (`CPULoadCalculatorTests`)
 ```swift
@@ -365,15 +404,20 @@ public struct Sparkline: View { public init(values: [Double], range: ClosedRange
 - Create: `App/Gauge.xcodeproj` — target `Gauge`, a **folder-synchronized group** for `App/Gauge/`, local package reference `../Packages/GaugeKit` with products `GaugeCore`, `GaugeUI`, `CPUFeature`; scheme `Gauge` shared. Generate once with XcodeGen (`brew install xcodegen`; temporary `project.yml` with `type: syncedFolder`, then delete `project.yml` — it is **not** committed) or create in Xcode; either way contributors only need Xcode.
 
 **Interfaces:**
-- Consumes: `Feature`, `MenuBarItem` (T7); `Sampler`, `SettingsStore` (T6); `CPUFeature` (T8).
+- Consumes: `Feature`, `MenuBarItem` (T7); `Sampler`, `SettingsStore` (T6); `CPUMonitor` in module `CPUFeature` (T8).
 - Produces:
-  - `@MainActor enum FeatureRegistry { static func makeAll() -> [any Feature] }` — returns `[CPUFeature()]`; this is the one line later features add to.
+  - `@MainActor enum FeatureRegistry { static func makeAll() -> [any Feature] }` — returns `[CPUMonitor()]`; this is the one line later features add to.
   - `@MainActor final class StatusBarController { init(features: [any Feature], settings: SettingsStore, sampler: Sampler); func reload() }` — for each available feature × enabled item: `NSStatusItem` with `autosaveName = "gauge.<itemID>"`, button hosts `NSHostingView(rootView: item.label())`, click toggles an `NSPopover` (`.transient`) with `NSHostingController(rootView: feature.detailView)`; calls `detailDidOpen/Close` via `NSPopoverDelegate`.
-  - `SettingsView`: per-item toggles (`settings.setEnabled` + `controller.reload()`), interval picker (1/2/5 s), temperature unit picker, "Launch at login" toggle via `SMAppService.mainApp.register()/unregister()` showing the error message inline on failure.
+  - `SettingsView` — macOS System Settings pattern: `NavigationSplitView` sidebar with a "General" row (SF Symbol `gearshape`) plus one row per feature (feature's SF Symbol + name + trailing `Toggle` bound to its items' enabled state); detail pane is a `Form` with `.formStyle(.grouped)`:
+    - General: update interval `Picker` (1/2/5 s), temperature unit `Picker`, "Launch at login" `Toggle` via `SMAppService.mainApp.register()/unregister()` with the error shown inline on failure.
+    - Feature: a "Menu Bar" section with, per `MenuBarItem`, a `Toggle` (shown) and a `Picker` of its `supportedStyles` (labels "Value", "Graph", "Ring", "Bar"), then the feature's own `settingsView` if non-nil. Changes call `settings.setEnabled/setStyle` then `controller.reload()`.
+    - Standard controls, SF Symbols and system colors only (Global Constraints → Native Apple look). Window min size ≈ 680×460.
+  - `Feature` gains `static var symbolName: String { get }` (SF Symbol for the sidebar; CPU uses `"cpu"`) — add it to the protocol in this task with a doc comment.
+  - `StatusBarController` renders each item with `item.label(item.resolvedStyle(settings stored style))`.
 
 - [ ] **Step 1:** Create the files and project as specified.
 - [ ] **Step 2:** Build: `xcodebuild -project App/Gauge.xcodeproj -scheme Gauge -destination 'platform=macOS,arch=arm64' CODE_SIGNING_ALLOWED=NO build` → `** BUILD SUCCEEDED **`.
-- [ ] **Step 3:** Run the built app; verify manually: one "CPU nn%" item appears in the menu bar and updates every 2 s; clicking opens the popover with graph, per-core bars and top processes; disabling CPU in Settings removes the item; `ps -o %cpu -p $(pgrep -x Gauge)` averages < 1%.
+- [ ] **Step 3:** Run the built app; verify manually: one CPU item appears; switching its style in Settings among Value/Graph/Ring/Bar updates the menu bar immediately; Settings looks like System Settings in both Light and Dark mode; in the menu bar and updates every 2 s; clicking opens the popover with graph, per-core bars and top processes; disabling CPU in Settings removes the item; `ps -o %cpu -p $(pgrep -x Gauge)` averages < 1%.
 - [ ] **Step 4:** `git add App && git commit -m "feat(app): add menu bar app shell with feature registry and settings"`
 
 ### Task 10: Tooling and CI
@@ -394,10 +438,10 @@ public struct Sparkline: View { public init(values: [Double], range: ClosedRange
 
 **Files:**
 - Create/expand: `README.md` (what it is, screenshot placeholder, features, requirements: Apple Silicon + macOS 14, install note for unsigned builds — System Settings → Privacy & Security → Open Anyway, "Build in 3 steps", privacy statement: no telemetry, link to CONTRIBUTING), `CONTRIBUTING.md` (setup, `swift test`, `scripts/lint.sh`, Conventional Commits, branch → PR → squash-merge, CHANGELOG entry required, what makes a good first issue), `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1, contact = GitHub private vulnerability reporting / maintainers), `SECURITY.md` (report via GitHub private advisories; scope incl. future privileged helper), `CHANGELOG.md` (Keep a Changelog, `## [Unreleased]` listing this plan's work)
-- Create: `docs/ARCHITECTURE.md` (layer diagram and dependency rules from spec §5.1, data flow Sampler → Reader → Model → View, threading model), `docs/ADDING_A_FEATURE.md` (the three edits from spec §5.3, walking through `CPUFeature` file-by-file as the template, test checklist mirroring Task 8), `docs/PRIVATE_APIS.md` (IOHIDEventSystemClient: what, why, where (`CPrivateHID`, `HIDSensors`), behaviour if removed: empty list → sensors hidden; AppleSMC user client: undocumented, read-only)
+- Create: `docs/ARCHITECTURE.md` (layer diagram and dependency rules from spec §5.1, data flow Sampler → Reader → Model → View, threading model), `docs/ADDING_A_FEATURE.md` (the three edits from spec §5.3, walking through the `CPUFeature` module (`CPUMonitor` class) file-by-file as the template, test checklist mirroring Task 8), `docs/PRIVATE_APIS.md` (IOHIDEventSystemClient: what, why, where (`CPrivateHID`, `HIDSensors`), behaviour if removed: empty list → sensors hidden; AppleSMC user client: undocumented, read-only)
 - Create: `.github/ISSUE_TEMPLATE/{bug_report.yml, feature_request.yml, sensor_labels.yml}` (bug report requires `Mac model (sysctl -n hw.model)` and `macOS version` fields), `.github/PULL_REQUEST_TEMPLATE.md` (checklist: tests added, `swift test` passes, lint passes, CHANGELOG updated, no new private API without PRIVATE_APIS.md entry)
 
 - [ ] **Step 1:** Write the files.
 - [ ] **Step 2:** Verify every relative link resolves: `grep -oE '\]\(([^)#]+)' -r *.md docs .github | …` — each target path exists.
-- [ ] **Step 3:** Verify the README "Build in 3 steps" from a fresh clone: `git clone gauge $TMPDIR/gauge-check && xcodebuild -project $TMPDIR/gauge-check/App/Gauge.xcodeproj -scheme Gauge CODE_SIGNING_ALLOWED=NO build` → succeeds.
+- [ ] **Step 3:** Verify the README "Build in 3 steps" from a fresh clone: `git clone <path to your gauge clone> $TMPDIR/gauge-check && xcodebuild -project $TMPDIR/gauge-check/App/Gauge.xcodeproj -scheme Gauge CODE_SIGNING_ALLOWED=NO build` → succeeds.
 - [ ] **Step 4:** `git commit -m "docs: add contributor guides, architecture docs and GitHub templates"`

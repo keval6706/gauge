@@ -1,0 +1,77 @@
+import GaugeCore
+import SwiftUI
+
+/// A single item a feature can show in the menu bar.
+///
+/// The item describes *what* to show; ``MenuBarLabel`` decides *how*, so every feature
+/// renders every style the same way.
+@MainActor
+public struct MenuBarItem: Identifiable {
+    /// Unique identifier of the item, also its settings key.
+    public let id: String
+    /// User-visible title, shown in Settings and read by VoiceOver.
+    public let title: LocalizedStringResource
+    /// The short label above the value in the Label & Value style, for example "CPU".
+    public let caption: LocalizedStringResource
+    /// One sentence saying what the item shows, under "Show in Menu Bar" in Settings,
+    /// for example "Total processor load across all cores." Empty hides the line.
+    public let summary: LocalizedStringResource
+    /// SF Symbol shown in the Symbol & Value style.
+    public let symbolName: String
+    /// Colour of the item's tile in Settings. Never used in the menu bar.
+    public let tint: Color
+    /// Whether the item is shown before the user customises anything.
+    public let defaultEnabled: Bool
+    /// Display styles the item can render; never empty, and the first is the default.
+    public let supportedStyles: [MenuBarStyle]
+    /// When the item turns red, or `nil` if it has no meaningful limit.
+    public let warningRule: WarningRule?
+    /// The Settings switch title for a switch-only rule (one without
+    /// ``WarningRule/hasAdjustableThreshold``), for example "Highlight in red when
+    /// pressure is critical". `nil` uses the app's "Highlight in red".
+    public let warningSwitchTitle: LocalizedStringResource?
+    /// Formats a `warningRule` threshold for the Settings slider in the item's own unit,
+    /// for example `Formatters.percent` for a load fraction. Defaults to a plain number.
+    public let formatThreshold: @Sendable (Double) -> String
+    /// Returns the current reading. Called while rendering, so values read from an
+    /// `@Observable` model keep the label live.
+    public let reading: @MainActor () -> MenuBarReading
+
+    /// Creates a menu bar item. An empty `supportedStyles` falls back to `[.value]`.
+    public init(
+        id: String,
+        title: LocalizedStringResource,
+        caption: LocalizedStringResource,
+        summary: LocalizedStringResource = "",
+        symbolName: String,
+        tint: Color,
+        defaultEnabled: Bool,
+        supportedStyles: [MenuBarStyle] = MenuBarStyle.allCases,
+        warningRule: WarningRule? = nil,
+        warningSwitchTitle: LocalizedStringResource? = nil,
+        formatThreshold: @escaping @Sendable (Double) -> String = { $0.formatted() },
+        reading: @escaping @MainActor () -> MenuBarReading
+    ) {
+        self.id = id
+        self.title = title
+        self.caption = caption
+        self.summary = summary
+        self.symbolName = symbolName
+        self.tint = tint
+        self.defaultEnabled = defaultEnabled
+        self.supportedStyles = supportedStyles.isEmpty ? [.value] : supportedStyles
+        self.warningRule = warningRule
+        self.warningSwitchTitle = warningSwitchTitle
+        self.formatThreshold = formatThreshold
+        self.reading = reading
+    }
+
+    /// Returns `stored` if this item supports it, otherwise the item's default style.
+    public func resolvedStyle(_ stored: MenuBarStyle?) -> MenuBarStyle {
+        guard let stored, supportedStyles.contains(stored) else { return defaultStyle }
+        return stored
+    }
+
+    /// The first supported style (`init` guarantees there is one).
+    var defaultStyle: MenuBarStyle { supportedStyles.first ?? .value }
+}
