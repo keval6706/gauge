@@ -2,23 +2,38 @@ import GaugeCore
 import GaugeUI
 import Observation
 
-/// Observable front for `SettingsStore` used by the Settings window. Every change
-/// is persisted immediately and applied to the menu bar and sampler.
+/// Observable front for `SettingsStore` used by the Settings window. Every change is
+/// persisted immediately and applied to the menu bar (`StatusBarController.reload()`,
+/// since each status item renders a snapshot of its options) and to the sampler.
 @MainActor
 @Observable
 final class SettingsModel {
+    /// A menu bar item together with the feature that contributes it.
+    struct Entry: Identifiable {
+        /// The item's id, which is also its settings key.
+        let id: String
+        let item: MenuBarItem
+        let feature: any Feature
+
+        @MainActor init(item: MenuBarItem, feature: any Feature) {
+            self.id = item.id
+            self.item = item
+            self.feature = feature
+        }
+    }
+
     /// Sampling intervals offered in Settings, in seconds.
     static let intervalChoices = [1, 2, 5]
 
-    /// Features that can run on this Mac, in menu bar order.
-    let features: [any Feature]
+    /// Every menu bar item of the features that can run on this Mac, in menu bar order.
+    let entries: [Entry]
 
     @ObservationIgnored private let settings: SettingsStore
     @ObservationIgnored private let sampler: Sampler
     @ObservationIgnored private let controller: StatusBarController
 
     private var enabled: [String: Bool] = [:]
-    private var styles: [String: MenuBarStyle] = [:]
+    private var itemOptions: [String: MenuBarOptions] = [:]
 
     /// Sampling interval in whole seconds (one of `intervalChoices`).
     var intervalSeconds: Int {
@@ -32,15 +47,22 @@ final class SettingsModel {
         features: [any Feature], settings: SettingsStore, sampler: Sampler,
         controller: StatusBarController
     ) {
-        self.features = features.filter(\.isAvailable)
+        self.entries = features.filter(\.isAvailable).flatMap { feature in
+            feature.menuBarItems.map { Entry(item: $0, feature: feature) }
+        }
         self.settings = settings
         self.sampler = sampler
         self.controller = controller
         self.intervalSeconds = Int(settings.interval.components.seconds)
-        for item in self.features.flatMap(\.menuBarItems) {
+        for item in entries.map(\.item) {
             enabled[item.id] = settings.isEnabled(itemID: item.id, default: item.defaultEnabled)
-            styles[item.id] = item.options(in: settings).style
+            itemOptions[item.id] = item.options(in: settings)
         }
+    }
+
+    /// The entry for the item with `id`, if it exists on this Mac.
+    func entry(id: String) -> Entry? {
+        entries.first { $0.id == id }
     }
 
     /// Whether `item` is shown in the menu bar.
@@ -50,36 +72,44 @@ final class SettingsModel {
 
     /// Shows or hides `item` in the menu bar.
     func setEnabled(_ isOn: Bool, _ item: MenuBarItem) {
-        setEnabled(isOn, items: [item])
+        settings.setEnabled(isOn, itemID: item.id)
+        enabled[item.id] = isOn
+        controller.reload()
     }
 
-    /// Whether any of `feature`'s items is shown in the menu bar.
-    func isEnabled(_ feature: any Feature) -> Bool {
-        feature.menuBarItems.contains(where: isEnabled)
-    }
-
-    /// Shows or hides all of `feature`'s items.
-    func setEnabled(_ isOn: Bool, _ feature: any Feature) {
-        setEnabled(isOn, items: feature.menuBarItems)
-    }
-
-    /// The display style of `item`.
-    func style(_ item: MenuBarItem) -> MenuBarStyle {
-        styles[item.id] ?? item.resolvedStyle(nil)
+    /// How `item` is drawn in the menu bar.
+    func options(_ item: MenuBarItem) -> MenuBarOptions {
+        itemOptions[item.id] ?? item.options(in: settings)
     }
 
     /// Changes the display style of `item`.
     func setStyle(_ style: MenuBarStyle, _ item: MenuBarItem) {
         settings.setStyle(style, itemID: item.id)
-        styles[item.id] = style
-        controller.reload()
+        refreshOptions(item)
     }
 
-    private func setEnabled(_ isOn: Bool, items: [MenuBarItem]) {
-        for item in items {
-            settings.setEnabled(isOn, itemID: item.id)
-            enabled[item.id] = isOn
-        }
+    /// Shows or hides the value next to `item`'s graph or meter.
+    func setShowValue(_ isOn: Bool, _ item: MenuBarItem) {
+        settings.setShowValue(isOn, itemID: item.id)
+        refreshOptions(item)
+    }
+
+    /// Turns `item`'s red warning on or off.
+    func setWarningEnabled(_ isOn: Bool, _ item: MenuBarItem) {
+        settings.setWarningEnabled(isOn, itemID: item.id)
+        refreshOptions(item)
+    }
+
+    /// Changes the value at which `item` turns red.
+    func setWarningThreshold(_ threshold: Double, _ item: MenuBarItem) {
+        settings.setWarningThreshold(threshold, itemID: item.id)
+        refreshOptions(item)
+    }
+
+    /// Re-reads `item`'s options from the store, so the Settings window shows exactly what
+    /// was saved, and redraws the menu bar with them.
+    private func refreshOptions(_ item: MenuBarItem) {
+        itemOptions[item.id] = item.options(in: settings)
         controller.reload()
     }
 }

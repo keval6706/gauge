@@ -48,6 +48,13 @@ import Testing
                     comparison: .above, range: 0.5...1, step: 0.05, defaultThreshold: 0.9, defaultEnabled: false))
     }
 
+    @Test func itemDescribesItselfAndFormatsThresholdsAsPercent() throws {
+        let item = try #require(CPUMonitor(reader: FakeCPUReader([])).menuBarItems.first)
+        // Resolved from the module's string catalog, not the app's.
+        #expect(String(localized: item.summary) == "Total processor load across all cores.")
+        #expect(item.formatThreshold(0.75) == Formatters.percent(0.75))
+    }
+
     @Test func menuBarReadingIsUnavailableUntilLoadIsKnown() async throws {
         let monitor = CPUMonitor(
             reader: FakeCPUReader([

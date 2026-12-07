@@ -2,13 +2,15 @@ import GaugeCore
 import GaugeUI
 import SwiftUI
 
-/// The Settings window, laid out like macOS System Settings: a sidebar of panes
-/// with each feature's on/off switch, and a grouped form for the selected pane.
+/// The Settings window, laid out like macOS System Settings: a sidebar with General, one
+/// row per menu bar item and About, and a grouped form for the selected page.
 struct SettingsView: View {
     /// A sidebar destination.
     enum Pane: Hashable {
         case general
-        case feature(FeatureID)
+        /// A menu bar item, by id.
+        case item(String)
+        case about
     }
 
     let model: SettingsModel
@@ -17,12 +19,17 @@ struct SettingsView: View {
     var body: some View {
         NavigationSplitView {
             List(selection: $selection) {
-                Label("General", systemImage: "gearshape")
+                row("General", symbolName: "gearshape", tint: .gray)
                     .tag(Pane.general)
-                Section("Menu Bar") {
-                    ForEach(model.features, id: \.featureID) { feature in
-                        sidebarRow(for: feature)
+                Section("Menu Bar Items") {
+                    ForEach(model.entries) { entry in
+                        itemRow(entry.item)
+                            .tag(Pane.item(entry.id))
                     }
+                }
+                Section("About") {
+                    row("About Gauge", symbolName: "info", tint: .gray)
+                        .tag(Pane.about)
                 }
             }
             .navigationSplitViewColumnWidth(min: 200, ideal: 215)
@@ -32,41 +39,48 @@ struct SettingsView: View {
             detail
         }
         .background(SettingsWindowTracker())
-        .navigationTitle("Gauge Settings")
         .frame(minWidth: 680, minHeight: 460)
     }
 
-    private func sidebarRow(for feature: any Feature) -> some View {
-        let type = type(of: feature)
-        return HStack {
+    private func row(_ title: LocalizedStringKey, symbolName: String, tint: Color) -> some View {
+        Label {
+            Text(title)
+        } icon: {
+            SidebarIcon(symbolName: symbolName, tint: tint)
+        }
+    }
+
+    private func itemRow(_ item: MenuBarItem) -> some View {
+        HStack {
             Label {
-                Text(type.displayName)
+                Text(item.title)
             } icon: {
-                Image(systemName: type.symbolName)
+                SidebarIcon(symbolName: item.symbolName, tint: item.tint)
             }
             Spacer()
-            Toggle(
-                isOn: Binding(
-                    get: { model.isEnabled(feature) },
-                    set: { model.setEnabled($0, feature) })
-            ) {
-                Text("Show \(Text(type.displayName)) in the menu bar")
+            if !model.isEnabled(item) {
+                Text("Off")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
             }
-            .toggleStyle(.switch)
-            .controlSize(.mini)
-            .labelsHidden()
         }
-        .tag(Pane.feature(type.id))
     }
 
     @ViewBuilder private var detail: some View {
         switch selection {
-        case .feature(let id):
-            if let feature = model.features.first(where: { $0.featureID == id }) {
-                FeatureSettingsPane(model: model, feature: feature)
+        case .item(let id):
+            if let entry = model.entry(id: id) {
+                ItemSettingsPane(model: model, entry: entry)
+                    .navigationTitle(Text(entry.item.title))
+                    // A fresh form per item, so one page's scroll position isn't reused.
+                    .id(id)
             }
+        case .about:
+            AboutPane()
+                .navigationTitle("About Gauge")
         case .general, nil:
             GeneralSettingsPane(model: model)
+                .navigationTitle("General")
         }
     }
 }

@@ -1,13 +1,22 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "About" : {
+
+    },
+    "About Gauge" : {
+
+    },
+    "Above" : {
+
+    },
     "Approve Gauge in System Settings → General → Login Items." : {
 
     },
-    "Gauge" : {
+    "Below" : {
 
     },
-    "Gauge Settings" : {
+    "Gauge" : {
 
     },
     "Gauge Settings…" : {
@@ -16,10 +25,25 @@
     "General" : {
 
     },
+    "Highlight in red" : {
+
+    },
     "Launch at login" : {
 
     },
-    "Menu Bar" : {
+    "MIT License" : {
+
+    },
+    "Menu Bar Items" : {
+
+    },
+    "Menu Bar Style" : {
+
+    },
+    "Menu bar preview" : {
+
+    },
+    "Off" : {
 
     },
     "Open Login Items…" : {
@@ -28,13 +52,28 @@
     "Quit Gauge" : {
 
     },
-    "Show %@ in the menu bar" : {
+    "Quitting removes Gauge from the menu bar." : {
 
     },
-    "Style" : {
+    "Show in Menu Bar" : {
+
+    },
+    "Show value next to bar" : {
+
+    },
+    "Show value next to graph" : {
+
+    },
+    "Show value next to ring" : {
+
+    },
+    "Source code on GitHub" : {
 
     },
     "Update interval" : {
+
+    },
+    "Version %@ (%@)" : {
 
     }
   },

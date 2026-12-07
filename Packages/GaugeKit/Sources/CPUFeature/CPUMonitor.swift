@@ -53,13 +53,13 @@ public final class CPUMonitor: Feature {
     /// A single "CPU" item showing total load, available in every menu bar style.
     public var menuBarItems: [MenuBarItem] {
         let item = MenuBarItem(
-            id: "cpu", title: Self.displayName, caption: Self.displayName, symbolName: Self.symbolName,
-            tint: .blue, defaultEnabled: true, widestValueText: Formatters.percent(1),
+            id: "cpu", title: Self.displayName, caption: Self.displayName,
+            summary: LocalizedStringResource("Total processor load across all cores.", bundle: .cpuFeature),
+            symbolName: Self.symbolName, tint: .blue, defaultEnabled: true, widestValueText: Formatters.percent(1),
             warningRule: WarningRule(
-                comparison: .above, range: 0.5...1, step: 0.05, defaultThreshold: 0.9, defaultEnabled: false)
-        ) { [model] in
-            Self.menuBarReading(model)
-        }
+                comparison: .above, range: 0.5...1, step: 0.05, defaultThreshold: 0.9, defaultEnabled: false),
+            formatThreshold: { Formatters.percent($0) },
+            reading: { [model] in Self.menuBarReading(model) })
         return [item]
     }
 

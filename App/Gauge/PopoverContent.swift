@@ -16,6 +16,11 @@ struct PopoverContent: View {
 
     @Environment(\.openSettings) private var openSettings
 
+    /// Space between the separator and the first menu item.
+    private static let separatorBottomPadding: CGFloat = 5
+    /// Space below the last menu item, like the inset at the end of an `NSMenu`.
+    private static let bottomPadding: CGFloat = 5
+
     /// A copy of this content for a popover opening on a screen `visibleHeight` points tall.
     func onScreen(ofVisibleHeight visibleHeight: CGFloat?) -> PopoverContent {
         PopoverContent(detail: detail, menuItems: menuItems, visibleHeight: visibleHeight, dismiss: dismiss)
@@ -26,13 +31,12 @@ struct PopoverContent: View {
             detail
             Divider()
                 .padding(.horizontal, 14)
-                .padding(.bottom, 5)
+                .padding(.bottom, Self.separatorBottomPadding)
             ForEach(menuItems + [settingsItem]) { item in
                 MenuItemRow(item: item, dismiss: dismiss)
             }
-            Spacer()
-                .frame(height: 5)
         }
+        .padding(.bottom, Self.bottomPadding)
         .frame(width: DropdownContainer<EmptyView, EmptyView>.width)
         .environment(\.dropdownVisibleHeight, visibleHeight)
         .background { quitShortcut }
@@ -42,7 +46,7 @@ struct PopoverContent: View {
     private var settingsItem: DropdownMenuItem {
         let openSettings = openSettings
         return DropdownMenuItem(
-            id: "settings", title: "Gauge Settings…", shortcut: KeyboardShortcut(",", modifiers: .command)
+            id: "app.settings", title: "Gauge Settings…", shortcut: KeyboardShortcut(",", modifiers: .command)
         ) {
             SettingsActivation.open(with: openSettings)
         }

@@ -13,6 +13,9 @@ public struct MenuBarItem: Identifiable {
     public let title: LocalizedStringResource
     /// The short label above the value in the Label & Value style, for example "CPU".
     public let caption: LocalizedStringResource
+    /// One sentence saying what the item shows, under "Show in Menu Bar" in Settings,
+    /// for example "Total processor load across all cores." Empty hides the line.
+    public let summary: LocalizedStringResource
     /// SF Symbol shown in the Symbol & Value style.
     public let symbolName: String
     /// Colour of the item's tile in Settings. Never used in the menu bar.
@@ -28,6 +31,9 @@ public struct MenuBarItem: Identifiable {
     public let widestValueText: String
     /// When the item turns red, or `nil` if it has no meaningful limit.
     public let warningRule: WarningRule?
+    /// Formats a `warningRule` threshold for the Settings slider in the item's own unit,
+    /// for example `Formatters.percent` for a load fraction. Defaults to a plain number.
+    public let formatThreshold: @Sendable (Double) -> String
     /// Returns the current reading. Called while rendering, so values read from an
     /// `@Observable` model keep the label live.
     public let reading: @MainActor () -> MenuBarReading
@@ -37,23 +43,27 @@ public struct MenuBarItem: Identifiable {
         id: String,
         title: LocalizedStringResource,
         caption: LocalizedStringResource,
+        summary: LocalizedStringResource = "",
         symbolName: String,
         tint: Color,
         defaultEnabled: Bool,
         supportedStyles: [MenuBarStyle] = MenuBarStyle.allCases,
         widestValueText: String,
         warningRule: WarningRule? = nil,
+        formatThreshold: @escaping @Sendable (Double) -> String = { $0.formatted() },
         reading: @escaping @MainActor () -> MenuBarReading
     ) {
         self.id = id
         self.title = title
         self.caption = caption
+        self.summary = summary
         self.symbolName = symbolName
         self.tint = tint
         self.defaultEnabled = defaultEnabled
         self.supportedStyles = supportedStyles.isEmpty ? [.value] : supportedStyles
         self.widestValueText = widestValueText
         self.warningRule = warningRule
+        self.formatThreshold = formatThreshold
         self.reading = reading
     }
 

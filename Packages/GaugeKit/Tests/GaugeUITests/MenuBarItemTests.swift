@@ -19,6 +19,23 @@ import Testing
         #expect(item.resolvedStyle(nil) == .value)
     }
 
+    @Test func summaryAndThresholdFormatHaveDefaults() {
+        let item = MenuBarItem.fixture()
+        #expect(String(localized: item.summary).isEmpty)
+        #expect(item.formatThreshold(0.5) == 0.5.formatted())
+    }
+
+    @Test func summaryAndThresholdFormatAreStored() {
+        let item = MenuBarItem(
+            id: "x", title: "X", caption: "X", summary: "Load.", symbolName: "cpu", tint: .blue,
+            defaultEnabled: true, widestValueText: "100%", formatThreshold: { "\(Int($0 * 100)) units" },
+            reading: {
+                MenuBarReading(valueText: nil, fraction: nil, history: [], historyRange: 0...1, warningValue: nil)
+            })
+        #expect(String(localized: item.summary) == "Load.")
+        #expect(item.formatThreshold(0.5) == "50 units")
+    }
+
     @Test func emptySupportedStylesDefaultsToValue() {
         #expect(MenuBarItem.fixture(supportedStyles: []).supportedStyles == [.value])
     }
