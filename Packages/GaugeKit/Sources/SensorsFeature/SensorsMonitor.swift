@@ -31,6 +31,8 @@ public final class SensorsMonitor: Feature {
     private let temperatureUnit: @Sendable () -> TemperatureUnit
     private var cachedInventory: SensorInventory?
     private var subscription: SamplerSubscription?
+    /// Lets history take each sample once.
+    private var historyFreshness = HistoryFreshness()
     /// How many of the dropdowns (Temperature's and Fans') are open; the full read runs
     /// while it is above 0.
     private var openDetailCount = 0
@@ -117,6 +119,82 @@ public final class SensorsMonitor: Feature {
     /// The popover detail view. It reads the temperature unit on every render.
     public var detailView: AnyView {
         AnyView(SensorsDetailView(model: model, preferences: preferences, temperatureUnit: temperatureUnit))
+    }
+
+    /// The Temperature chart, then the Fans chart on Macs with fans. Both items' dropdowns
+    /// open this one window.
+    public var historyCharts: [HistoryChartSpec] {
+        [temperatureChart] + (inventory.fanCount > 0 ? [fansChart] : [])
+    }
+
+    /// The hottest sensor and each CPU, GPU and SoC group this Mac has and the user shows,
+    /// in °C, formatted in the unit chosen when the chart draws.
+    private var temperatureChart: HistoryChartSpec {
+        let hottest = HistoryLine(
+            seriesKey: "temperature.hottest", label: Self.resource("Hottest"), color: GaugeColor.temperature)
+        let groups = Self.historyGroups(model.sensors, hidden: preferences.hiddenGroups).map { group in
+            HistoryLine(
+                seriesKey: Self.temperatureKey(group.category), label: group.category.displayName,
+                color: Self.historyColor(group.category))
+        }
+        return HistoryChartSpec(
+            id: "temperature", title: Self.resource("Temperature"), layout: .lines([hottest] + groups),
+            scale: .peak(floor: 50),
+            format: { [temperatureUnit] in Formatters.temperature(celsius: $0, unit: temperatureUnit()) })
+    }
+
+    /// One line per fan, in rpm.
+    private var fansChart: HistoryChartSpec {
+        let lines = (0..<inventory.fanCount).map { index in
+            HistoryLine(
+                seriesKey: Self.fanKey(index),
+                label: LocalizedStringResource("Fan \(index + 1)", bundle: .sensorsFeature),
+                color: GaugeColor.fans[index % GaugeColor.fans.count])
+        }
+        return HistoryChartSpec(
+            id: "fans", title: Self.resource("Fans"), layout: .lines(lines), scale: .peak(floor: 1_000),
+            format: { SensorFormat.rpm($0) })
+    }
+
+    /// The latest sample's values, once each, while the feature runs and its data is current.
+    public func historyValues() -> [HistoryValue] {
+        guard subscription != nil, model.status == .ok, historyFreshness.isFresh(model.sampleStamp) else { return [] }
+        return Self.historyValues(
+            hottest: model.hottest, sensors: model.sensors, fans: model.fans, hidden: preferences.hiddenGroups)
+    }
+
+    /// `temperature.hottest`, `temperature.<category>` for each shown CPU, GPU or SoC group,
+    /// and `fans.<index>` for every fan. Only these categories are recorded, because the
+    /// closed-dropdown read (`includeAll: false`) always provides them; non-finite readings
+    /// are left out.
+    static func historyValues(
+        hottest: Sensor?, sensors: [Sensor], fans: [FanReading], hidden: Set<SensorCategory>
+    ) -> [HistoryValue] {
+        let hottestValue = hottest.map { [HistoryValue("temperature.hottest", $0.celsius)] } ?? []
+        let groupValues = historyGroups(sensors, hidden: hidden).map {
+            HistoryValue(temperatureKey($0.category), $0.averageCelsius)
+        }
+        let fanValues = fans.map { HistoryValue(fanKey($0.index), $0.rpm) }
+        return (hottestValue + groupValues + fanValues).filter { $0.value.isFinite }
+    }
+
+    /// The shown groups among the CPU, GPU and SoC categories, in display order.
+    private static func historyGroups(_ sensors: [Sensor], hidden: Set<SensorCategory>) -> [SensorGroup] {
+        sensorGroups(sensors, hidden: hidden).filter { SensorCategory.hottestCategories.contains($0.category) }
+    }
+
+    private static func temperatureKey(_ category: SensorCategory) -> String { "temperature.\(category.rawValue)" }
+
+    private static func fanKey(_ index: Int) -> String { "fans.\(index)" }
+
+    /// The history line colour of a temperature group.
+    private static func historyColor(_ category: SensorCategory) -> Color {
+        switch category {
+        case .cpu: GaugeColor.temperatureCPU
+        case .gpu: GaugeColor.temperatureGPU
+        case .soc: GaugeColor.temperatureSoC
+        default: GaugeColor.temperature
+        }
     }
 
     /// The dropdown options: which temperature groups and whether the fans appear.

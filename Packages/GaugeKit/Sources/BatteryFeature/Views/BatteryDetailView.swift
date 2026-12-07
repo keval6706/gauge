@@ -50,7 +50,9 @@ struct BatteryDetailView: View {
             HistoryChart(
                 series: [charge], range: 0...1, stacked: false,
                 label: LocalizedStringResource("Battery charge history", bundle: .batteryFeature),
-                isAvailable: isGraphAvailable)
+                isAvailable: isGraphAvailable
+            )
+            .opensHistory(of: BatteryMonitor.id)
             LegendRow(items: [LegendItem(color: GaugeColor.battery, label: chargeLabel, value: legendValue)])
         }
     }

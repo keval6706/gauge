@@ -28,6 +28,8 @@ public final class SensorsModel {
     public private(set) var status: SampleStatus = .stale
     /// Whether to read every sensor rather than only the menu bar's (on while the dropdown is open).
     public var includeAll = false
+    /// Counts successful samples, so history reports each one once.
+    @ObservationIgnored public private(set) var sampleStamp = 0
 
     @ObservationIgnored private let reader: any SensorReading
     @ObservationIgnored private var lastTimestamp: ContinuousClock.Instant?
@@ -79,6 +81,7 @@ public final class SensorsModel {
         hottest = hottestSensor(snapshot.sensors)
         if let hottest { history.append(hottest.celsius) }
         if let fastest = fastestFan(snapshot.fans) { fanHistory.append(fastest.rpm) }
+        sampleStamp += 1
         consecutiveFailures = 0
         if status != .ok {
             logger.info("Sensor readings available")

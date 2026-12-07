@@ -28,6 +28,8 @@ public final class BatteryMonitor: Feature {
     public let isAvailable: Bool
     private let settings: SettingsStore
     private var subscription: SamplerSubscription?
+    /// Lets history take each sample once.
+    private var historyFreshness = HistoryFreshness()
 
     /// Creates the feature. Pass a custom `reader` only in tests or previews.
     public convenience init(reader: any BatteryReading = SystemBatteryReader()) {
@@ -81,6 +83,36 @@ public final class BatteryMonitor: Feature {
     /// The popover detail view.
     public var detailView: AnyView {
         AnyView(BatteryDetailView(model: model, temperatureUnit: { [settings] in settings.temperatureUnit }))
+    }
+
+    /// The Charge chart, then the signed Power chart.
+    public var historyCharts: [HistoryChartSpec] {
+        let chargeLabel = LocalizedStringResource("Charge", bundle: .batteryFeature)
+        let powerLabel = LocalizedStringResource("Power", bundle: .batteryFeature)
+        let charge = HistoryLine(seriesKey: "battery.charge", label: chargeLabel, color: GaugeColor.battery)
+        let power = HistoryLine(seriesKey: "battery.power", label: powerLabel, color: GaugeColor.batteryPower)
+        return [
+            HistoryChartSpec(
+                id: "battery.charge", title: chargeLabel, layout: .lines([charge]), scale: .fixed(0...1),
+                format: { Formatters.percent($0) }),
+            HistoryChartSpec(
+                id: "battery.power", title: powerLabel, layout: .lines([power]), scale: .signedPeak(floor: 10),
+                format: { BatteryText.signedPower($0) }),
+        ]
+    }
+
+    /// The latest sample's values, once each, while the feature runs and its data is current.
+    public func historyValues() -> [HistoryValue] {
+        guard subscription != nil, model.status == .ok, let snapshot = model.snapshot,
+            historyFreshness.isFresh(model.sampleStamp)
+        else { return [] }
+        return Self.historyValues(snapshot)
+    }
+
+    /// `battery.charge`, and `battery.power` (signed: + charging, − discharging) when known.
+    static func historyValues(_ snapshot: BatterySnapshot) -> [HistoryValue] {
+        let power = snapshot.batteryWatts.map { [HistoryValue("battery.power", $0)] } ?? []
+        return ([HistoryValue("battery.charge", snapshot.charge)] + power).filter { $0.value.isFinite }
     }
 
     /// No dropdown options.

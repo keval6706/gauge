@@ -84,7 +84,9 @@ struct SensorsDetailView: View {
                 series: [series],
                 range: SensorsMonitor.temperatureRange, stacked: false, label: Self.resource("Temperature history"),
                 format: { [unit] in Formatters.temperature(celsius: $0, unit: unit) },
-                isAvailable: model.loadState != .unavailable)
+                isAvailable: model.loadState != .unavailable
+            )
+            .opensHistory(of: SensorsMonitor.id)
             LegendRow(items: [legendItem])
         }
     }

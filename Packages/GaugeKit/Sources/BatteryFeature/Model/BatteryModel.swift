@@ -20,6 +20,8 @@ public final class BatteryModel {
     /// Health of the data: `.stale` before the first read and after a failed read,
     /// `.unavailable` after repeated failures or if the very first read fails.
     public private(set) var status: SampleStatus = .stale
+    /// Counts successful samples, so history reports each one once.
+    @ObservationIgnored public private(set) var sampleStamp = 0
 
     /// The snapshot views should display: `nil` when data is unavailable, so they show "—".
     var displayedSnapshot: BatterySnapshot? { status == .unavailable ? nil : snapshot }
@@ -54,6 +56,7 @@ public final class BatteryModel {
     private func record(_ snapshot: BatterySnapshot) {
         self.snapshot = snapshot
         history.append(snapshot.charge)
+        sampleStamp += 1
         consecutiveFailures = 0
         if status != .ok {
             logger.info("Battery readings available")

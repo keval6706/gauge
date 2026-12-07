@@ -75,6 +75,14 @@ enum BatteryText {
             ? String(localized: "Power Adapter", bundle: .module) : String(localized: "Battery", bundle: .module)
     }
 
+    /// Signed watts with one decimal, for example "−7.5 W", for the history window.
+    static func signedPower(_ watts: Double) -> String {
+        guard watts.isFinite else { return placeholder }
+        return Measurement(value: watts, unit: UnitPower.watts).formatted(
+            .measurement(
+                width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(1))))
+    }
+
     /// Watts with at most one decimal, for example "12.3 W".
     private static func power(_ watts: Double) -> String {
         Measurement(value: watts, unit: UnitPower.watts).formatted(
