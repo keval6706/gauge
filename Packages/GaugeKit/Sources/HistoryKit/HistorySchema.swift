@@ -48,7 +48,29 @@ enum HistorySchema {
             throw HistoryStoreError.corruption("quick_check: \(check)")
         }
         if stored < version { try migrate(database, from: stored) }
+        try verifyColumns(database)
         return .ready
+    }
+
+    /// Each table's columns in schema v1, in order.
+    static let columns = [
+        "series": ["id", "key"],
+        "sample": ["tier", "series", "t", "min", "avg", "max", "n"],
+        "meta": ["key", "value"],
+    ]
+
+    /// Throws a corruption error when a table is missing or has other columns, such as a file
+    /// that already had its own `sample` table, so the store replaces it instead of failing forever.
+    private static func verifyColumns(_ database: SQLiteDatabase) throws {
+        for (table, expected) in columns {
+            let statement = try database.prepare("SELECT name FROM pragma_table_info(?) ORDER BY cid")
+            try statement.bind(table, at: 1)
+            var found: [String] = []
+            while try statement.step() { found.append(statement.text(at: 0)) }
+            guard found == expected else {
+                throw HistoryStoreError.corruption("table \(table) has columns \(found), expected \(expected)")
+            }
+        }
     }
 
     /// Runs every migration after `stored` in one transaction, then records the version.

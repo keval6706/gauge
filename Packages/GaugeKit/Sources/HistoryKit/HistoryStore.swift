@@ -48,9 +48,14 @@ public actor HistoryStore: HistoryStoring {
     private let fileURL: URL
     private var database: SQLiteDatabase?
     private var seriesIDs: [String: Int64] = [:]
+    /// A failure the next call raises before touching SQLite; set only by tests.
+    private var injectedFault: HistoryStoreError?
 
     /// Opens or creates the store; replaces a corrupt file and moves a newer one aside (logged).
     /// Throws `HistoryStoreError` only if even a fresh store can't be created.
+    ///
+    /// This does disk I/O (opening the file, `quick_check` and any migration), so create the
+    /// store off the main actor.
     public init(directory: URL) throws {
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -58,7 +63,7 @@ public actor HistoryStore: HistoryStoring {
             throw HistoryStoreError.cantOpen(error.localizedDescription)
         }
         fileURL = directory.appendingPathComponent(Self.fileName)
-        database = try Self.openDatabase(at: fileURL)
+        database = try HistoryFiles.openDatabase(at: fileURL)
     }
 
     public func write(_ buckets: [SeriesBucket], flushedThrough: Int64, now: Int64) throws {
@@ -135,6 +140,8 @@ public actor HistoryStore: HistoryStoring {
             try database.transaction {
                 try database.execute("DELETE FROM sample; DELETE FROM series; DELETE FROM meta;")
             }
+            // The ids are gone with the rows; a cached id would point new rows at a missing series.
+            seriesIDs = [:]
         }
     }
 
@@ -148,7 +155,12 @@ public actor HistoryStore: HistoryStoring {
                 min = min(min, excluded.min), max = max(max, excluded.max),
                 avg = (avg * n + excluded.avg * excluded.n) / (n + excluded.n), n = n + excluded.n
             """)
-        for bucket in buckets {
+        let valid = buckets.filter { Self.isStorable($0.point) }
+        if valid.count < buckets.count {
+            Self.logger.error(
+                "Skipped \(buckets.count - valid.count, privacy: .public) non-finite or empty history buckets")
+        }
+        for bucket in valid {
             guard let id = try seriesID(for: bucket.seriesKey, creating: true, in: database) else { continue }
             try Self.bind(bucket.point, series: id, to: upsert)
             try upsert.step()
@@ -223,6 +235,11 @@ public actor HistoryStore: HistoryStoring {
         try upsert.step()
     }
 
+    /// SQLite stores NaN as NULL, and an empty bucket would divide by zero when merged.
+    private static func isStorable(_ point: HistoryPoint) -> Bool {
+        point.count >= 1 && point.min.isFinite && point.average.isFinite && point.max.isFinite
+    }
+
     private static func bind(
         _ point: HistoryPoint, series: Int64, to statement: SQLiteStatement, firstIndex: Int32 = 1
     ) throws {
@@ -247,8 +264,16 @@ public actor HistoryStore: HistoryStoring {
     /// Runs `body` on the open database. Any error drops the series cache, since a rolled-back
     /// transaction may have discarded new ids; a corruption error also replaces the file.
     private func guarded<T>(_ body: (SQLiteDatabase) throws -> T) throws -> T {
+        if self.database == nil {
+            // A recovery failed to recreate the file; try once more on each call until it works.
+            self.database = try HistoryFiles.openDatabase(at: fileURL)
+        }
         guard let database else { throw HistoryStoreError.cantOpen("The history store is closed") }
         do {
+            if let fault = injectedFault {
+                injectedFault = nil
+                throw fault
+            }
             return try body(database)
         } catch {
             seriesIDs = [:]
@@ -257,71 +282,20 @@ public actor HistoryStore: HistoryStoring {
         }
     }
 
+    /// Makes the next call fail with `fault` as if SQLite had reported it, to test recovery.
+    func injectFaultForTesting(_ fault: HistoryStoreError) {
+        injectedFault = fault
+    }
+
     private func replaceCorruptDatabase(after error: HistoryStoreError) {
         Self.logger.error("History database is damaged, starting fresh: \(String(describing: error), privacy: .public)")
         database?.close()
         database = nil
-        Self.removeFiles(of: fileURL)
+        HistoryFiles.removeFiles(of: fileURL)
         do {
-            database = try Self.freshDatabase(at: fileURL)
+            database = try HistoryFiles.freshDatabase(at: fileURL)
         } catch {
             Self.logger.error("Couldn't recreate the history database: \(String(describing: error), privacy: .public)")
-        }
-    }
-
-    private static func openDatabase(at url: URL) throws -> SQLiteDatabase {
-        do {
-            let database = try SQLiteDatabase(url: url)
-            switch try HistorySchema.open(database) {
-            case .ready:
-                return database
-            case .newer(let version):
-                database.close()
-                logger.notice("History schema \(version, privacy: .public) is newer than this Gauge; moving it aside")
-                moveAside(url)
-            }
-        } catch let error as HistoryStoreError where error.isCorruption {
-            logger.error("History database is damaged, starting fresh: \(String(describing: error), privacy: .public)")
-            removeFiles(of: url)
-        }
-        return try freshDatabase(at: url)
-    }
-
-    private static func freshDatabase(at url: URL) throws -> SQLiteDatabase {
-        let database = try SQLiteDatabase(url: url)
-        guard try HistorySchema.open(database) == .ready else {
-            throw HistoryStoreError.cantOpen("A fresh history database reports a newer schema")
-        }
-        return database
-    }
-
-    /// The database file and SQLite's companion files.
-    private static func fileSet(of url: URL) -> [URL] {
-        ["", "-wal", "-shm"].map { URL(fileURLWithPath: url.path + $0) }
-    }
-
-    private static func removeFiles(of url: URL) {
-        for file in fileSet(of: url) where FileManager.default.fileExists(atPath: file.path) {
-            do {
-                try FileManager.default.removeItem(at: file)
-            } catch {
-                logger.error("Couldn't delete \(file.lastPathComponent, privacy: .public): \(error, privacy: .public)")
-            }
-        }
-    }
-
-    /// Moves the file set to `History.unsupported.sqlite`, replacing any earlier one.
-    private static func moveAside(_ url: URL) {
-        let aside = url.deletingLastPathComponent().appendingPathComponent(unsupportedFileName)
-        removeFiles(of: aside)
-        for (source, target) in zip(fileSet(of: url), fileSet(of: aside))
-        where FileManager.default.fileExists(atPath: source.path) {
-            do {
-                try FileManager.default.moveItem(at: source, to: target)
-            } catch {
-                let name = source.lastPathComponent
-                logger.error("Couldn't move \(name, privacy: .public) aside: \(error, privacy: .public)")
-            }
         }
     }
 }
