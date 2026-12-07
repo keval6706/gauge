@@ -20,6 +20,10 @@ public protocol Feature: AnyObject {
     var detailView: AnyView { get }
     /// An optional settings pane.
     var settingsView: AnyView? { get }
+    /// Commands shown below the dropdown's tiles, such as "Open Activity Monitor…".
+    ///
+    /// The app appends its own "Gauge Settings…" item, so don't include one.
+    var menuItems: [DropdownMenuItem] { get }
     /// Begins sampling by subscribing to the shared sampler.
     func start(sampler: Sampler)
     /// Stops sampling and releases subscriptions.
@@ -33,4 +37,7 @@ public protocol Feature: AnyObject {
 extension Feature {
     /// The conforming type's `id`, reachable from an `any Feature` value.
     public var featureID: FeatureID { Self.id }
+
+    /// No extra menu items: the dropdown shows only the app's own "Gauge Settings…".
+    public var menuItems: [DropdownMenuItem] { [] }
 }

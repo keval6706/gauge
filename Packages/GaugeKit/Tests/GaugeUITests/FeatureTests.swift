@@ -22,4 +22,9 @@ import Testing
         let feature: any Feature = StubFeature()
         #expect(feature.featureID == "stub")
     }
+
+    @Test func menuItemsDefaultToNone() {
+        let feature: any Feature = StubFeature()
+        #expect(feature.menuItems.isEmpty)
+    }
 }

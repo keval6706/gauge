@@ -1,0 +1,37 @@
+import SwiftUI
+
+/// The one system colour for each meaning inside a dropdown (spec §5.1).
+///
+/// A colour always means the same thing across every feature, so use these names rather
+/// than picking a colour per chart. They are SwiftUI system colours, so they adapt to
+/// light, dark and Increase Contrast. Never add custom hex colours here.
+public enum GaugeColor {
+    /// CPU time spent in user processes.
+    public static let userLoad = Color.blue
+    /// CPU time spent in the kernel.
+    public static let systemLoad = Color.red
+    /// Efficiency cores, next to performance cores drawn in ``capacity``.
+    public static let efficiencyCores = Color.cyan
+    /// A generic "how full" quantity, such as performance-core load or volume usage.
+    public static let capacity = Color.blue
+    /// Network download.
+    public static let download = Color.blue
+    /// Network upload.
+    public static let upload = Color.red
+    /// Memory used by apps.
+    public static let memoryApp = Color.blue
+    /// Memory pressure in its normal state.
+    public static let memoryPressure = Color.green
+    /// Battery charge.
+    public static let battery = Color.green
+    /// Disk reads.
+    public static let diskRead = Color.green
+    /// Temperatures.
+    public static let temperature = Color.orange
+    /// Disk writes.
+    public static let diskWrite = Color.orange
+    /// Wired memory.
+    public static let memoryWired = Color.orange
+    /// Compressed memory.
+    public static let memoryCompressed = Color.purple
+}
