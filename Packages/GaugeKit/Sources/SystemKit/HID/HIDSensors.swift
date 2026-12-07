@@ -30,11 +30,16 @@ public enum HIDSensors {
             "PrimaryUsage": usageTemperatureSensor,
         ] as CFDictionary
         _ = IOHIDEventSystemClientSetMatching(client, matching)
-        guard let services = IOHIDEventSystemClientCopyServices(client) else { return [] }
-        return (0..<CFArrayGetCount(services)).compactMap { index in
-            guard let pointer = CFArrayGetValueAtIndex(services, index) else { return nil }
-            let service = unsafeBitCast(pointer, to: IOHIDServiceClient.self)
-            return reading(from: service)
+        // Service clients are not documented to retain their parent event-system client,
+        // and `client` has no use after CopyServices, so ARC could otherwise release it
+        // before the loop reads events. Keep it alive until enumeration finishes.
+        return withExtendedLifetime(client) {
+            guard let services = IOHIDEventSystemClientCopyServices(client) else { return [] }
+            return (0..<CFArrayGetCount(services)).compactMap { index in
+                guard let pointer = CFArrayGetValueAtIndex(services, index) else { return nil }
+                let service = unsafeBitCast(pointer, to: IOHIDServiceClient.self)
+                return reading(from: service)
+            }
         }
     }
 
