@@ -28,10 +28,10 @@ public enum HostCPU {
         var cpuCount: natural_t = 0
         var info: processor_info_array_t?
         var infoCount: mach_msg_type_number_t = 0
-        let kr = host_processor_info(
+        let result = host_processor_info(
             mach_host_self(), PROCESSOR_CPU_LOAD_INFO, &cpuCount, &info, &infoCount)
-        guard kr == KERN_SUCCESS, let info else {
-            throw SystemKitError.kernel(operation: "host_processor_info", code: kr)
+        guard result == KERN_SUCCESS, let info else {
+            throw SystemKitError.kernel(operation: "host_processor_info", code: result)
         }
         defer {
             let size = Int(infoCount) * MemoryLayout<integer_t>.stride

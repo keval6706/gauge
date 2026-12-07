@@ -7,7 +7,8 @@ public enum SMCValueDecoder {
     /// Decodes `bytes` of the given SMC `type` and `size`; nil if unsupported or malformed.
     public static func decode(type: SMCKey, bytes: [UInt8], size: Int) -> Double? {
         guard size >= 0, bytes.count >= size else { return nil }
-        let t = Array(type.description.utf8)
+        let chars = Array(type.description.utf8)
+        guard chars.count == 4 else { return nil }
         switch type.description {
         case "flt ":
             guard size == 4 else { return nil }
@@ -19,9 +20,13 @@ public enum SMCValueDecoder {
         case "flag":
             return size == 1 ? Double(bytes[0]) : nil
         default:
-            break
+            return decodeFixedPoint(chars, bytes: bytes, size: size)
         }
-        switch (t[0], t[1]) {
+    }
+
+    /// Decodes the integer and fixed-point families (`ui*`, `si*`, `sp*`, `fp*`).
+    private static func decodeFixedPoint(_ chars: [UInt8], bytes: [UInt8], size: Int) -> Double? {
+        switch (chars[0], chars[1]) {
         case (UInt8(ascii: "u"), UInt8(ascii: "i")):
             guard (1...4).contains(size) else { return nil }
             return Double(bigEndian(bytes, size))
@@ -30,11 +35,11 @@ public enum SMCValueDecoder {
             let shift = UInt32(32 - size * 8)
             return Double(Int32(bitPattern: bigEndian(bytes, size) << shift) >> Int32(shift))
         case (UInt8(ascii: "s"), UInt8(ascii: "p")):
-            guard size == 2, let frac = hexDigit(t[3]) else { return nil }
+            guard size == 2, let frac = hexDigit(chars[3]) else { return nil }
             let value = Int16(bitPattern: UInt16(bigEndian(bytes, 2)))
             return Double(value) / Double(1 << frac)
         case (UInt8(ascii: "f"), UInt8(ascii: "p")):
-            guard size == 2, let frac = hexDigit(t[3]) else { return nil }
+            guard size == 2, let frac = hexDigit(chars[3]) else { return nil }
             return Double(bigEndian(bytes, 2)) / Double(1 << frac)
         default:
             return nil
@@ -49,10 +54,10 @@ public enum SMCValueDecoder {
         (0..<count).reduce(UInt32(0)) { $0 | (UInt32(bytes[$1]) << UInt32(8 * $1)) }
     }
 
-    private static func hexDigit(_ c: UInt8) -> Int? {
-        switch c {
-        case UInt8(ascii: "0")...UInt8(ascii: "9"): return Int(c - UInt8(ascii: "0"))
-        case UInt8(ascii: "a")...UInt8(ascii: "f"): return Int(c - UInt8(ascii: "a")) + 10
+    private static func hexDigit(_ char: UInt8) -> Int? {
+        switch char {
+        case UInt8(ascii: "0")...UInt8(ascii: "9"): return Int(char - UInt8(ascii: "0"))
+        case UInt8(ascii: "a")...UInt8(ascii: "f"): return Int(char - UInt8(ascii: "a")) + 10
         default: return nil
         }
     }

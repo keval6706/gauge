@@ -23,8 +23,8 @@ public final class SettingsStore {
     }
 
     /// Persists whether the item with `itemID` is enabled.
-    public func setEnabled(_ on: Bool, itemID: String) {
-        defaults.set(on, forKey: Self.enabledKey(itemID))
+    public func setEnabled(_ isOn: Bool, itemID: String) {
+        defaults.set(isOn, forKey: Self.enabledKey(itemID))
     }
 
     /// The display style chosen for `itemID`, or `default` if never set or unrecognised.

@@ -68,10 +68,10 @@ private func ratio(_ part: UInt64, _ whole: UInt64) -> Double {
 
 /// Computes CPU load between two tick samples.
 ///
-/// Only the first `min(from.count, to.count)` cores are compared. An interval with no
+/// Only the first `min(from.count, later.count)` cores are compared. An interval with no
 /// elapsed ticks yields zero load.
-func cpuLoad(from: [CPUTicks], to: [CPUTicks]) -> CPULoad {
-    let deltas = zip(from, to).map { TickDelta(from: $0, to: $1) }
+func cpuLoad(from: [CPUTicks], to later: [CPUTicks]) -> CPULoad {
+    let deltas = zip(from, later).map { TickDelta(from: $0, to: $1) }
     let user = deltas.reduce(0) { $0 + $1.user }
     let system = deltas.reduce(0) { $0 + $1.system }
     let all = deltas.reduce(0) { $0 + $1.all }
@@ -88,11 +88,11 @@ func cpuLoad(from: [CPUTicks], to: [CPUTicks]) -> CPULoad {
 /// drops processes that started or exited in between and pids reused by a new process.
 /// A counter that went backwards is skipped. Returns `[]` when `elapsedNanos` is 0.
 func topProcesses(
-    from: [ProcessCPUTime], to: [ProcessCPUTime], elapsedNanos: UInt64, limit: Int
+    from: [ProcessCPUTime], to later: [ProcessCPUTime], elapsedNanos: UInt64, limit: Int
 ) -> [ProcessUsage] {
     guard elapsedNanos > 0, limit > 0 else { return [] }
     let previous = Dictionary(from.map { ($0.pid, $0) }, uniquingKeysWith: { first, _ in first })
-    let usages = to.compactMap { current -> ProcessUsage? in
+    let usages = later.compactMap { current -> ProcessUsage? in
         guard let old = previous[current.pid], old.name == current.name,
             current.cpuTimeNanos >= old.cpuTimeNanos
         else { return nil }

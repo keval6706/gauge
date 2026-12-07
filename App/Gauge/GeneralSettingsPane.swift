@@ -61,9 +61,9 @@ struct GeneralSettingsPane: View {
             set: setLaunchAtLogin)
     }
 
-    private func setLaunchAtLogin(_ on: Bool) {
+    private func setLaunchAtLogin(_ isOn: Bool) {
         do {
-            if on {
+            if isOn {
                 try SMAppService.mainApp.register()
             } else {
                 try SMAppService.mainApp.unregister()

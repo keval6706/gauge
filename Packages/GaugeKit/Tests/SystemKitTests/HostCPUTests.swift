@@ -4,11 +4,11 @@ import Testing
 @testable import SystemKit
 
 @Suite struct HostCPUTests {
-    @Test(.tags(.hardware)) func coreCountMatchesSystem() throws {
+    @Test(.tags(.hardware), .enabled(if: !skipHardware)) func coreCountMatchesSystem() throws {
         #expect(try HostCPU.perCoreTicks().count == ProcessInfo.processInfo.processorCount)
     }
 
-    @Test(.tags(.hardware)) func seesOwnProcess() {
+    @Test(.tags(.hardware), .enabled(if: !skipHardware)) func seesOwnProcess() {
         #expect(Processes.cpuTimes().contains { $0.pid == ProcessInfo.processInfo.processIdentifier })
     }
 }

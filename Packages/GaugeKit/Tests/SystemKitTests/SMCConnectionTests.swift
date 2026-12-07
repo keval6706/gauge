@@ -29,22 +29,22 @@ import Testing
         }
     }
 
-    @Test(.tags(.hardware)) func readsKeyCount() throws {
+    @Test(.tags(.hardware), .enabled(if: !skipHardware)) func readsKeyCount() throws {
         #expect(try SMCConnection().keyCount() > 100)
     }
 
-    @Test(.tags(.hardware)) func keyCountMatchesHashKEY() throws {
+    @Test(.tags(.hardware), .enabled(if: !skipHardware)) func keyCountMatchesHashKEY() throws {
         let smc = try SMCConnection()
         #expect(try smc.read(try #require(SMCKey("#KEY"))).number == Double(try smc.keyCount()))
     }
 
-    @Test(.tags(.hardware)) func keyAtIndexRoundTripsThroughRead() throws {
+    @Test(.tags(.hardware), .enabled(if: !skipHardware)) func keyAtIndexRoundTripsThroughRead() throws {
         let smc = try SMCConnection()
         let first = try smc.key(at: 0)
         #expect(try smc.read(first).key == first)
     }
 
-    @Test(.tags(.hardware)) func unknownKeyThrowsKeyNotFound() throws {
+    @Test(.tags(.hardware), .enabled(if: !skipHardware)) func unknownKeyThrowsKeyNotFound() throws {
         let smc = try SMCConnection()
         #expect(throws: SystemKitError.keyNotFound("zzzz")) {
             try smc.read(try #require(SMCKey("zzzz")))

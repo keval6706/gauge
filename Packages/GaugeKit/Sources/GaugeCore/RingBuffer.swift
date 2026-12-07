@@ -14,8 +14,8 @@ public struct RingBuffer<Element: Sendable>: Sendable {
     }
 
     /// Appends an element, dropping the oldest one if the buffer is full.
-    public mutating func append(_ e: Element) {
-        storage.append(e)
+    public mutating func append(_ element: Element) {
+        storage.append(element)
         if storage.count > capacity {
             storage.removeFirst()
         }

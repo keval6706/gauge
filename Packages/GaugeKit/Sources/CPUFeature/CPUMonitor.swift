@@ -32,14 +32,13 @@ public final class CPUMonitor: Feature {
 
     /// A single "CPU" item, available in every menu bar style.
     public var menuBarItems: [MenuBarItem] {
-        [
-            MenuBarItem(
-                id: "cpu", title: "CPU", defaultEnabled: true,
-                supportedStyles: [.value, .graph, .ring, .bar]
-            ) { [model] style in
-                AnyView(CPUMenuBarLabel(model: model, style: style))
-            }
-        ]
+        let item = MenuBarItem(
+            id: "cpu", title: "CPU", defaultEnabled: true,
+            supportedStyles: [.value, .graph, .ring, .bar]
+        ) { [model] style in
+            AnyView(CPUMenuBarLabel(model: model, style: style))
+        }
+        return [item]
     }
 
     /// The popover detail view.

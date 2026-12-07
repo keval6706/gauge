@@ -5,7 +5,7 @@ import Testing
 @Suite struct RingBufferTests {
     @Test func dropsOldest() {
         var b = RingBuffer<Int>(capacity: 3)
-        [1, 2, 3, 4].forEach { b.append($0) }
+        for value in [1, 2, 3, 4] { b.append(value) }
         #expect(b.elements == [2, 3, 4])
         #expect(b.last == 4)
         #expect(b.count == 3)

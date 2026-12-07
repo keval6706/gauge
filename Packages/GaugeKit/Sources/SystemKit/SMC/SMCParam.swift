@@ -3,6 +3,7 @@
 // Nested C structs are flattened with explicit padding so the layout is exactly the
 // 80-byte C layout (Swift would otherwise pack nested structs by size, not stride).
 
+// swiftlint:disable large_tuple
 /// Fixed 32-byte payload buffer of an SMC call.
 typealias SMCBytes = (
     UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8,
@@ -10,6 +11,7 @@ typealias SMCBytes = (
     UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8,
     UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8
 )
+// swiftlint:enable large_tuple
 
 /// The struct passed in and out of `IOConnectCallStructMethod` for AppleSMC.
 struct SMCParam {

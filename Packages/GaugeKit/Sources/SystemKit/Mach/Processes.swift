@@ -1,5 +1,6 @@
 // Hand-written over libproc calls: no maintained Swift library wraps per-process CPU times.
 import Darwin
+import Foundation
 
 /// Cumulative CPU time consumed by one process.
 public struct ProcessCPUTime: Sendable, Equatable {
@@ -30,12 +31,12 @@ public enum Processes {
     public static func cpuTimes() -> [ProcessCPUTime] {
         allPIDs().compactMap { pid in
             var usage = rusage_info_v4()
-            let rc = withUnsafeMutablePointer(to: &usage) {
+            let status = withUnsafeMutablePointer(to: &usage) {
                 $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) {
                     proc_pid_rusage(pid, RUSAGE_INFO_V4, $0)
                 }
             }
-            guard rc == 0 else { return nil }
+            guard status == 0 else { return nil }
             let ticks = usage.ri_user_time &+ usage.ri_system_time
             let nanos =
                 ticks / timebase.denom * timebase.numer
@@ -58,13 +59,13 @@ public enum Processes {
         var buffer = [UInt8](repeating: 0, count: 256)
         let nameLength = Int(proc_name(pid, &buffer, UInt32(buffer.count)))
         if nameLength > 0 {
-            let name = String(decoding: buffer.prefix(nameLength), as: UTF8.self)
+            let name = String(bytes: buffer.prefix(nameLength), encoding: .utf8) ?? ""
             if !name.isEmpty { return name }
         }
         var path = [UInt8](repeating: 0, count: 4 * Int(MAXPATHLEN))
         let pathLength = Int(proc_pidpath(pid, &path, UInt32(path.count)))
         if pathLength > 0,
-            let last = String(decoding: path.prefix(pathLength), as: UTF8.self)
+            let last = String(bytes: path.prefix(pathLength), encoding: .utf8)?
                 .split(separator: "/").last
         {
             return String(last)

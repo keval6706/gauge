@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v7
+      - name: Test
+        # CI VMs have no SMC, so hardware-tagged tests are skipped.
+        run: GAUGE_SKIP_HARDWARE=1 swift test --package-path Packages/GaugeKit
+
+  build:
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build app
+        run: >
+          xcodebuild -project App/Gauge.xcodeproj -scheme Gauge -configuration Debug
+          -destination 'platform=macOS,arch=arm64' CODE_SIGNING_ALLOWED=NO build
+
+  lint:
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v7
+      - name: Lint
+        run: brew install swiftlint && scripts/lint.sh

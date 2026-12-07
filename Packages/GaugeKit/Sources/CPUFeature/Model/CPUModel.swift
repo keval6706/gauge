@@ -87,7 +87,10 @@ public final class CPUModel {
             neverSucceeded || consecutiveFailures >= Self.failuresUntilUnavailable ? .unavailable : .stale
         if newStatus != status {
             logger.error(
-                "CPU read failed, now \(String(describing: newStatus), privacy: .public): \(String(describing: error), privacy: .public)"
+                """
+                CPU read failed, now \(String(describing: newStatus), privacy: .public): \
+                \(String(describing: error), privacy: .public)
+                """
             )
         }
         status = newStatus

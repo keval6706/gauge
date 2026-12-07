@@ -55,8 +55,8 @@ final class SettingsModel {
     }
 
     /// Shows or hides `item` in the menu bar.
-    func setEnabled(_ on: Bool, _ item: MenuBarItem) {
-        setEnabled(on, items: [item])
+    func setEnabled(_ isOn: Bool, _ item: MenuBarItem) {
+        setEnabled(isOn, items: [item])
     }
 
     /// Whether any of `feature`'s items is shown in the menu bar.
@@ -65,8 +65,8 @@ final class SettingsModel {
     }
 
     /// Shows or hides all of `feature`'s items.
-    func setEnabled(_ on: Bool, _ feature: any Feature) {
-        setEnabled(on, items: feature.menuBarItems)
+    func setEnabled(_ isOn: Bool, _ feature: any Feature) {
+        setEnabled(isOn, items: feature.menuBarItems)
     }
 
     /// The display style of `item`.
@@ -81,10 +81,10 @@ final class SettingsModel {
         controller.reload()
     }
 
-    private func setEnabled(_ on: Bool, items: [MenuBarItem]) {
+    private func setEnabled(_ isOn: Bool, items: [MenuBarItem]) {
         for item in items {
-            settings.setEnabled(on, itemID: item.id)
-            enabled[item.id] = on
+            settings.setEnabled(isOn, itemID: item.id)
+            enabled[item.id] = isOn
         }
         controller.reload()
     }
