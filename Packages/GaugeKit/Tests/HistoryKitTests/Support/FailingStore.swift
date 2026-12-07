@@ -37,4 +37,8 @@ actor FailingStore: HistoryStoring {
     func clear() throws {
         accepted = []
     }
+
+    func deleteFiles() throws {
+        accepted = []
+    }
 }

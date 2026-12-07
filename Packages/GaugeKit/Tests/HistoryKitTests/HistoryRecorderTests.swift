@@ -137,7 +137,8 @@ import Testing
             clock.advance(by: 2)
             await recorder.record(20, source: source, clock: clock)
             await recorder.flush()
-            #expect(try await storedPoints(store).isEmpty)
+            #expect(!FileManager.default.fileExists(atPath: historyFile(in: directory).path))
+            await #expect(throws: HistoryStoreError.self) { try await storedPoints(store) }
             let result = await recorder.points(seriesKeys: [uploadKey], range: .hour)
             #expect(result.failure == .off)
         }

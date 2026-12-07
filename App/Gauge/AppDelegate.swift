@@ -14,14 +14,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let updater: SparkleUpdater
     private let sampler: Sampler
     private let statusBarController: StatusBarController
-    private let settings: SettingsStore
-    private let features: [any Feature]
-    /// Records history in the background. Nil until its store has been opened off the main
-    /// actor shortly after launch; set once and never replaced.
-    private(set) var historyRecorder: HistoryRecorder?
+    /// Records history in the background. It opens its store off the main actor, and only
+    /// while history is on, so it may not be available yet (`isAvailable`).
+    let historyRecorder: HistoryRecorder
+    /// Waits up to 2 s for the last history flush when Gauge quits.
+    private let terminationFlush = TerminationFlush(timeout: .seconds(2))
 
-    /// The longest quitting waits for the last history flush.
-    static let terminationFlushTimeout = Duration.seconds(2)
     private nonisolated static let logger = Log.logger(category: "history")
 
     override init() {
@@ -30,12 +28,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let sampler = Sampler(interval: settings.interval)
         let controller = StatusBarController(
             features: features, settings: settings, sampler: sampler)
+        let historyRecorder = HistoryRecorder(sources: features, isEnabled: settings.keepsHistory) {
+            await Self.openHistoryStore()
+        }
         self.sampler = sampler
-        self.settings = settings
-        self.features = features
         self.statusBarController = controller
+        self.historyRecorder = historyRecorder
         self.settingsModel = SettingsModel(
-            features: features, settings: settings, sampler: sampler, controller: controller)
+            features: features, settings: settings, sampler: sampler, controller: controller,
+            historyRecorder: historyRecorder)
         let updater = SparkleUpdater()
         self.updater = updater
         self.updatesModel = UpdatesModel(
@@ -46,27 +47,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusBarController.reload()
         sampler.start()
-        startHistory()
+        historyRecorder.start(sampler: sampler)
         updater.start()
         observeSleepAndWake()
     }
 
-    /// Opens the history store off the main actor, then creates and starts the recorder.
-    /// Launch doesn't wait for the disk; until the store is open nothing is recorded.
-    private func startHistory() {
-        Task {
-            let store = await Self.openHistoryStore()
-            let recorder = HistoryRecorder(
-                sources: features, store: store, isEnabled: settings.keepsHistory)
-            historyRecorder = recorder
-            settingsModel.attachHistoryRecorder(recorder)
-            recorder.start(sampler: sampler)
-        }
+    /// True when Gauge runs as the host of its unit tests, which must not touch the user's
+    /// Application Support.
+    private nonisolated static var isRunningTests: Bool {
+        ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
     }
 
-    /// The store in Application Support, or nil (logged) if it can't be opened.
-    private nonisolated static func openHistoryStore() async -> HistoryStore? {
-        await Task.detached(priority: .utility) { () -> HistoryStore? in
+    /// Opens the store in Application Support off the main actor, or returns nil (logged) if it
+    /// can't be opened. Nil under unit tests, so they never create or change the user's history.
+    private nonisolated static func openHistoryStore() async -> (any HistoryStoring)? {
+        guard !isRunningTests else { return nil }
+        return await Task.detached(priority: .utility) { () -> HistoryStore? in
             do {
                 let applicationSupport = try FileManager.default.url(
                     for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
@@ -89,24 +85,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func systemWillSleep(_ notification: Notification) {
-        guard let historyRecorder else { return }
         Task { await historyRecorder.systemWillSleep() }
     }
 
     @objc private func systemDidWake(_ notification: Notification) {
-        historyRecorder?.systemDidWake()
+        historyRecorder.systemDidWake()
     }
 
-    /// Writes buffered history before quitting, waiting at most `terminationFlushTimeout`.
+    /// Writes buffered history before quitting, waiting at most 2 s.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard let historyRecorder else { return .terminateNow }
-        Task {
-            if await !runWithTimeout(Self.terminationFlushTimeout, { await historyRecorder.flush() }) {
-                Self.logger.error("History flush didn't finish in time; quitting anyway")
-            }
-            NSApp.reply(toApplicationShouldTerminate: true)
-        }
-        return .terminateLater
+        terminationFlush.begin(
+            flush: { [historyRecorder] in await historyRecorder.flush() },
+            reply: { NSApp.reply(toApplicationShouldTerminate: true) })
     }
 
     /// Opening Gauge again (Finder, Spotlight, the Dock) shows Settings, the app's only
@@ -117,7 +107,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        historyRecorder?.stop()
+        historyRecorder.stop()
         sampler.stop()
     }
 }

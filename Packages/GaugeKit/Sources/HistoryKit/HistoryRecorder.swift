@@ -1,4 +1,5 @@
 import GaugeCore
+import Observation
 import os
 
 /// Why history couldn't be loaded.
@@ -14,7 +15,12 @@ public enum HistoryLoadFailure: Error, Sendable {
 ///
 /// Every store call is an `await`ed call on the store's actor, so the main actor never waits on
 /// SQLite. Store calls run one at a time, in the order they were asked for.
+///
+/// The store is opened only while history is on: when recording starts or history is turned on.
+/// Turning history off deletes the store's files and lets it go (spec §5.8). Observable, so views
+/// follow `isEnabled` and `isAvailable`.
 @MainActor
+@Observable
 public final class HistoryRecorder {
     /// Ticks between flushes: 30 s at the default 2 s interval.
     public static let flushEveryTicks = 15
@@ -23,43 +29,59 @@ public final class HistoryRecorder {
     /// Clock changes up to this many seconds (such as NTP slews) are ignored.
     public static let clockJumpTolerance: Int64 = 60
 
-    private static let logger = Log.logger(category: "history")
+    @ObservationIgnored private static let logger = Log.logger(category: "history")
 
-    private let sources: [any HistorySource]
-    private let store: (any HistoryStoring)?
-    private let clock: HistoryClock
+    @ObservationIgnored private let sources: [any HistorySource]
+    @ObservationIgnored private let clock: HistoryClock
+    /// Opens the store, or returns nil (having logged why) if it can't. It must not do its disk
+    /// I/O on the main actor.
+    @ObservationIgnored private let openStore: @Sendable () async -> (any HistoryStoring)?
+    /// The open store; nil while history is off, before it has been opened, or if opening failed.
+    private var store: (any HistoryStoring)?
 
-    /// Whether history is recorded. Off means nothing is recorded and the store is empty.
+    /// Whether history is recorded. Off means nothing is recorded and no history file exists.
     public private(set) var isEnabled: Bool
-    /// Whether a store exists; false when it couldn't be opened.
+    /// Whether the store is open. False while history is off, until the store has been opened,
+    /// and when it couldn't be opened.
     public var isAvailable: Bool { store != nil }
 
     /// Buckets not written yet.
-    private(set) var pending = PendingBuckets()
-    private var ticksSinceFlush = 0
-    private var previousTick: (wall: Int64, uptime: ContinuousClock.Instant)?
+    @ObservationIgnored private(set) var pending = PendingBuckets()
+    @ObservationIgnored private var ticksSinceFlush = 0
+    @ObservationIgnored private var previousTick: (wall: Int64, uptime: ContinuousClock.Instant)?
     /// The wall time of the last recorded tick; its bucket may still gain readings.
-    private var lastTickTime: Int64?
-    private var skipsNextTick = false
+    @ObservationIgnored private var lastTickTime: Int64?
+    @ObservationIgnored private var skipsNextTick = false
     /// True after a failed write until one succeeds; the buffer is capped on every tick meanwhile.
-    private var isWriteFailing = false
-    /// Bumped by `clear`, so a flush that started before it doesn't put its buckets back.
-    private(set) var generation = 0
-    private var loggedFailures: Set<String> = []
-    private var subscription: SamplerSubscription?
+    @ObservationIgnored private var isWriteFailing = false
+    /// Bumped by `clear` and by turning history off, so a flush that started before doesn't put
+    /// its buckets back.
+    @ObservationIgnored private(set) var generation = 0
+    @ObservationIgnored private var loggedFailures: Set<String> = []
+    @ObservationIgnored private var subscription: SamplerSubscription?
     /// The last queued store operation; each new one waits for it.
-    private var queueTail: Task<Void, Never>?
+    @ObservationIgnored private var queueTail: Task<Void, Never>?
 
-    /// A recorder for `sources`. `store` is nil when it couldn't be opened; create it off the
-    /// main actor, since opening it touches the disk.
+    /// A recorder for `sources` that calls `openStore` whenever it needs a store: when it starts
+    /// with history on and each time history is turned on. Nothing is opened while history is off.
     public init(
+        sources: [any HistorySource], clock: HistoryClock = .system, isEnabled: Bool,
+        openStore: @escaping @Sendable () async -> (any HistoryStoring)?
+    ) {
+        self.sources = sources
+        self.clock = clock
+        self.isEnabled = isEnabled
+        self.openStore = openStore
+    }
+
+    /// A recorder that uses `store`, already open (nil when it couldn't be opened). Turning
+    /// history back on after turning it off hands out the same store again; for tests.
+    convenience init(
         sources: [any HistorySource], store: (any HistoryStoring)?, clock: HistoryClock = .system,
         isEnabled: Bool
     ) {
-        self.sources = sources
+        self.init(sources: sources, clock: clock, isEnabled: isEnabled) { store }
         self.store = store
-        self.clock = clock
-        self.isEnabled = isEnabled
     }
 
     // MARK: - Lifecycle
@@ -68,9 +90,9 @@ public final class HistoryRecorder {
     /// written under a clock that has since moved back while Gauge wasn't running.
     public func start(sampler: Sampler) {
         subscription = sampler.subscribe(phase: .afterSample) { [weak self] in await self?.tick() }
-        guard isEnabled, let store else { return }
+        guard isEnabled else { return }
         let now = clock.now()
-        enqueue { await self.purgeIfWrittenInTheFuture(store, now: now) }
+        enqueue { await self.openIfNeeded(now: now) }
     }
 
     /// Stops recording. Buffered buckets stay until the next flush.
@@ -90,28 +112,62 @@ public final class HistoryRecorder {
         skipsNextTick = true
     }
 
-    /// Turns recording on or off. Off drops the buffer and deletes all history.
+    /// Turns recording on or off. On opens the store; off drops the buffer, deletes the
+    /// history files and lets the store go.
     public func setEnabled(_ isOn: Bool) async {
         guard isOn != isEnabled else { return }
         isEnabled = isOn
         previousTick = nil
-        ticksSinceFlush = 0
-        if !isOn { await clear() }
+        if isOn {
+            ticksSinceFlush = 0
+            let now = clock.now()
+            await serially { await self.openIfNeeded(now: now) }
+        } else {
+            dropBuffer()
+            await serially { await self.closeAndDeleteFiles() }
+        }
     }
 
-    /// Drops the buffer and deletes all history. Wins over a flush already in flight.
+    /// Drops the buffer and replaces the history files with an empty store. Wins over a flush
+    /// already in flight.
     public func clear() async {
-        generation += 1
-        pending.removeAll()
-        lastTickTime = nil
-        ticksSinceFlush = 0
-        guard let store else { return }
+        dropBuffer()
         await serially {
+            guard let store = self.store else { return }
             do {
                 try await store.clear()
             } catch {
                 self.logOnce(error, "Couldn't clear history")
             }
+        }
+    }
+
+    private func dropBuffer() {
+        generation += 1
+        pending.removeAll()
+        lastTickTime = nil
+        ticksSinceFlush = 0
+    }
+
+    /// Opens the store if it isn't open, then purges rows written under a clock that has since
+    /// moved back while history wasn't recorded. If history was turned off meanwhile, its files
+    /// are deleted again, since opening may have created them.
+    private func openIfNeeded(now: Int64) async {
+        if store == nil { store = await openStore() }
+        guard isEnabled else { return await closeAndDeleteFiles() }
+        guard let store else { return }
+        await purgeIfWrittenInTheFuture(store, now: now)
+    }
+
+    /// Deletes the history files, even if history was turned back on after asking: turning it
+    /// off always deletes what was recorded before, and the open queued after this starts afresh.
+    private func closeAndDeleteFiles() async {
+        guard let store else { return }
+        self.store = nil
+        do {
+            try await store.deleteFiles()
+        } catch {
+            logOnce(error, "Couldn't delete the history files")
         }
     }
 
@@ -187,10 +243,10 @@ public final class HistoryRecorder {
         -> Result<[String: [HistoryPoint]], HistoryLoadFailure>
     {
         guard isEnabled else { return .failure(.off) }
-        guard let store else { return .failure(.unavailable) }
         await flush()
         return await serially {
             guard self.isEnabled else { return .failure(.off) }
+            guard let store = self.store else { return .failure(.unavailable) }
             let now = self.clock.now()
             do {
                 let points = try await store.points(
@@ -217,8 +273,10 @@ public final class HistoryRecorder {
         Self.logger.notice("The clock moved back to \(now, privacy: .public); dropping later history")
         pending.dropNewer(than: now)
         lastTickTime = nil
-        guard let store else { return }
-        enqueue { await self.purge(store, after: now) }
+        enqueue {
+            guard let store = self.store else { return }
+            await self.purge(store, after: now)
+        }
     }
 
     private func purgeIfWrittenInTheFuture(_ store: any HistoryStoring, now: Int64) async {

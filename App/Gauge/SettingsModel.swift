@@ -33,11 +33,8 @@ final class SettingsModel {
     @ObservationIgnored private let sampler: Sampler
     @ObservationIgnored private let controller: StatusBarController
 
-    /// Records history; nil until its store has been opened off the main actor.
-    @ObservationIgnored private var historyRecorder: HistoryRecorder?
-    /// True when history was turned off before the recorder was ready, so the history kept
-    /// from earlier runs still has to be deleted.
-    @ObservationIgnored private var clearsHistoryWhenReady = false
+    /// Records history. Observable itself, so `isHistoryAvailable` updates the view.
+    @ObservationIgnored private let historyRecorder: HistoryRecorder
     /// The last queued recorder call; each new one waits for it, so quick toggles apply in order.
     /// Internal so tests can await it.
     @ObservationIgnored private(set) var historyWork: Task<Void, Never>?
@@ -62,26 +59,23 @@ final class SettingsModel {
         }
     }
 
-    /// Whether history is recorded. Turning it off deletes all recorded history.
+    /// Whether history is recorded. Turning it off deletes the history files; turning it on
+    /// opens the store again.
     var keepsHistory: Bool {
         didSet {
             settings.keepsHistory = keepsHistory
-            guard historyRecorder != nil else {
-                if !keepsHistory { clearsHistoryWhenReady = true }
-                return
-            }
             let isOn = keepsHistory
             enqueueHistoryWork { await $0.setEnabled(isOn) }
         }
     }
 
-    /// Whether the history store is open, so history can be cleared. False until the recorder
-    /// is ready, and for good if the store couldn't be opened.
-    private(set) var isHistoryAvailable = false
+    /// Whether the history store is open, so history can be cleared. False while history is off,
+    /// until the store has been opened, and if it couldn't be opened.
+    var isHistoryAvailable: Bool { historyRecorder.isAvailable }
 
     init(
         features: [any Feature], settings: SettingsStore, sampler: Sampler,
-        controller: StatusBarController
+        controller: StatusBarController, historyRecorder: HistoryRecorder
     ) {
         self.entries = features.filter(\.isAvailable).flatMap { feature in
             feature.menuBarItems.map { Entry(item: $0, feature: feature) }
@@ -89,6 +83,7 @@ final class SettingsModel {
         self.settings = settings
         self.sampler = sampler
         self.controller = controller
+        self.historyRecorder = historyRecorder
         self.intervalSeconds = Int(settings.interval.components.seconds)
         self.temperatureUnit = settings.temperatureUnit
         self.keepsHistory = settings.keepsHistory
@@ -146,17 +141,6 @@ final class SettingsModel {
         refreshOptions(item, updatesMenuBar: updatesMenuBar)
     }
 
-    /// Hands over the recorder once its store is open. Create `recorder` with the current
-    /// `keepsHistory`; if history was turned off while it was opening, this deletes it now.
-    func attachHistoryRecorder(_ recorder: HistoryRecorder) {
-        historyRecorder = recorder
-        isHistoryAvailable = recorder.isAvailable
-        if clearsHistoryWhenReady {
-            clearsHistoryWhenReady = false
-            enqueueHistoryWork { await $0.clear() }
-        }
-    }
-
     /// Deletes all recorded history.
     func clearHistory() {
         enqueueHistoryWork { await $0.clear() }
@@ -169,7 +153,7 @@ final class SettingsModel {
 
     /// Runs `work` on the recorder after every recorder call queued before it.
     private func enqueueHistoryWork(_ work: @escaping @MainActor (HistoryRecorder) async -> Void) {
-        guard let historyRecorder else { return }
+        let historyRecorder = historyRecorder
         let previous = historyWork
         historyWork = Task {
             await previous?.value

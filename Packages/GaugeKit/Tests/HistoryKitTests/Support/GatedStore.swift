@@ -72,4 +72,8 @@ actor GatedStore: HistoryStoring {
     func clear() throws {
         accepted = []
     }
+
+    func deleteFiles() throws {
+        accepted = []
+    }
 }

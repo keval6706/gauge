@@ -147,6 +147,40 @@ import Testing
         }
     }
 
+    @Test func clearReplacesTheFilesWithAnEmptyStore() async throws {
+        try await withTemporaryDirectory { directory in
+            let store = try HistoryStore(directory: directory)
+            try await store.write([bucket(0, 1)], flushedThrough: 2, now: 2)
+            let before = try fileNumber(fileURL(directory))
+            try await store.clear()
+            #expect(try fileNumber(fileURL(directory)) != before)
+            #expect(try await all(store, .hour).isEmpty)
+            try await store.write([bucket(4, 1)], flushedThrough: 6, now: 6)
+            #expect(try await all(store, .hour).count == 1)
+        }
+    }
+
+    @Test func deleteFilesRemovesTheFileSetAndClosesTheStore() async throws {
+        try await withTemporaryDirectory { directory in
+            let store = try HistoryStore(directory: directory)
+            try await store.write([bucket(0, 1)], flushedThrough: 2, now: 2)
+            try await store.deleteFiles()
+            for suffix in ["", "-wal", "-shm"] {
+                #expect(!FileManager.default.fileExists(atPath: fileURL(directory).path + suffix))
+            }
+            await #expect(throws: HistoryStoreError.self) {
+                try await store.write([bucket(4, 1)], flushedThrough: 6, now: 6)
+            }
+            #expect(!FileManager.default.fileExists(atPath: fileURL(directory).path))
+        }
+    }
+
+    /// The file's inode, which changes when the file is deleted and created again.
+    private func fileNumber(_ url: URL) throws -> Int {
+        let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+        return try #require(attributes[.systemFileNumber] as? Int)
+    }
+
     @Test func garbageFileIsReplacedWithFreshStore() async throws {
         try await withTemporaryDirectory { directory in
             let garbage = Data((0..<4_096).map { _ in UInt8.random(in: 0...255) })

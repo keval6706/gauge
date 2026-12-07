@@ -1,3 +1,4 @@
+import Foundation
 import GaugeCore
 @testable import HistoryKit
 
@@ -9,6 +10,9 @@ let uploadKey = "network.upload"
 
 /// One upload reading.
 func upload(_ value: Double) -> [HistoryValue] { [HistoryValue(uploadKey, value)] }
+
+/// The history database file in `directory`.
+func historyFile(in directory: URL) -> URL { directory.appendingPathComponent(HistoryStore.fileName) }
 
 /// Every stored point of `key` in `range`'s tier.
 func storedPoints(_ store: any HistoryStoring, _ range: HistoryRange = .hour, key: String = uploadKey)

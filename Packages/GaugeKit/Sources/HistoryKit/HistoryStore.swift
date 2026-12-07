@@ -28,8 +28,11 @@ public protocol HistoryStoring: Actor {
     func purge(after now: Int64) throws
     /// The `now` of the last write, or nil if nothing was written since the store was created or cleared.
     func lastWriteTime() throws -> Int64?
-    /// Deletes all history.
+    /// Deletes all history: deletes the database's files and starts an empty one.
     func clear() throws
+    /// Closes the store and deletes its files (spec §5.8: history turned off). The store can't be
+    /// used afterwards; open a new one to record again.
+    func deleteFiles() throws
 }
 
 /// The SQLite history store (spec §5.2, §5.3 and §5.7).
@@ -48,6 +51,8 @@ public actor HistoryStore: HistoryStoring {
     private let fileURL: URL
     private var database: SQLiteDatabase?
     private var seriesIDs: [String: Int64] = [:]
+    /// True after `deleteFiles`: the store stays closed instead of creating the file again.
+    private var isDeleted = false
     /// A failure the next call raises before touching SQLite; set only by tests.
     private var injectedFault: HistoryStoreError?
 
@@ -136,13 +141,22 @@ public actor HistoryStore: HistoryStoring {
     }
 
     public func clear() throws {
-        try guarded { database in
-            try database.transaction {
-                try database.execute("DELETE FROM sample; DELETE FROM series; DELETE FROM meta;")
-            }
-            // The ids are gone with the rows; a cached id would point new rows at a missing series.
-            seriesIDs = [:]
-        }
+        closeAndRemoveFiles()
+        isDeleted = false
+        database = try HistoryFiles.freshDatabase(at: fileURL)
+    }
+
+    public func deleteFiles() {
+        closeAndRemoveFiles()
+        isDeleted = true
+    }
+
+    private func closeAndRemoveFiles() {
+        database?.close()
+        database = nil
+        // The ids are gone with the rows; a cached id would point new rows at a missing series.
+        seriesIDs = [:]
+        HistoryFiles.removeFiles(of: fileURL)
     }
 
     // MARK: - Writing
@@ -264,6 +278,7 @@ public actor HistoryStore: HistoryStoring {
     /// Runs `body` on the open database. Any error drops the series cache, since a rolled-back
     /// transaction may have discarded new ids; a corruption error also replaces the file.
     private func guarded<T>(_ body: (SQLiteDatabase) throws -> T) throws -> T {
+        guard !isDeleted else { throw HistoryStoreError.cantOpen("The history files were deleted") }
         if self.database == nil {
             // A recovery failed to recreate the file; try once more on each call until it works.
             self.database = try HistoryFiles.openDatabase(at: fileURL)

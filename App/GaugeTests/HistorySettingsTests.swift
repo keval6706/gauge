@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import GaugeCore
 import GaugeUI
@@ -6,8 +7,9 @@ import Testing
 
 @testable import Gauge
 
-/// Pins the History settings: "Keep history" persists and reaches the recorder, Clear History
-/// clears the store, and a change made before the recorder is ready isn't lost.
+/// Pins the History settings: "Keep history" persists and reaches the recorder, which opens the
+/// store only while history is on and deletes its files when it is turned off, and Clear History
+/// clears the store.
 ///
 /// Serialized because every test shares one stable defaults suite (a UUID suite would leave a
 /// new file in ~/Library/Preferences on every run). Each test clears it in `init` and `deinit`.
@@ -16,17 +18,13 @@ import Testing
 final class HistorySettingsTests {
     private let defaults: UserDefaults
     private let settings: SettingsStore
-    private let model: SettingsModel
     private let store = CountingHistoryStore()
+    private let opens = OpenCounter()
 
     init() {
         defaults = UserDefaults(suiteName: Self.suiteName) ?? .standard
         defaults.removePersistentDomain(forName: Self.suiteName)
         settings = SettingsStore(defaults: defaults)
-        let sampler = Sampler()
-        model = SettingsModel(
-            features: [], settings: settings, sampler: sampler,
-            controller: StatusBarController(features: [], settings: settings, sampler: sampler))
     }
 
     isolated deinit {
@@ -35,74 +33,73 @@ final class HistorySettingsTests {
 
     private nonisolated static let suiteName = "test.gauge.HistorySettingsTests"
 
-    private func makeRecorder(store: (any HistoryStoring)?) -> HistoryRecorder {
-        HistoryRecorder(sources: [], store: store, isEnabled: settings.keepsHistory)
+    /// A model whose recorder starts with history `isOn` and opens `store` when asked.
+    private func makeModel(historyOn isOn: Bool) -> SettingsModel {
+        settings.keepsHistory = isOn
+        let sampler = Sampler()
+        let store = store
+        let opens = opens
+        let recorder = HistoryRecorder(sources: [], isEnabled: isOn) {
+            await opens.increment()
+            return store
+        }
+        return SettingsModel(
+            features: [], settings: settings, sampler: sampler,
+            controller: StatusBarController(features: [], settings: settings, sampler: sampler),
+            historyRecorder: recorder)
     }
 
     @Test func keepsHistoryStartsFromTheStore() {
-        #expect(model.keepsHistory)
+        #expect(makeModel(historyOn: true).keepsHistory)
+        #expect(!makeModel(historyOn: false).keepsHistory)
     }
 
-    @Test func historyIsUnavailableUntilARecorderIsAttached() {
+    @Test func historyIsUnavailableWhileOffAndTheStoreIsNeverOpened() async {
+        let model = makeModel(historyOn: false)
+        await model.historyWork?.value
         #expect(!model.isHistoryAvailable)
-        model.attachHistoryRecorder(makeRecorder(store: store))
+        #expect(await opens.value == 0)
+    }
+
+    @Test func turningHistoryOnPersistsAndOpensTheStore() async {
+        let model = makeModel(historyOn: false)
+
+        model.keepsHistory = true
+        await model.historyWork?.value
+
+        #expect(settings.keepsHistory)
         #expect(model.isHistoryAvailable)
+        #expect(await opens.value == 1)
     }
 
-    @Test func recorderWithoutAStoreLeavesHistoryUnavailable() {
-        model.attachHistoryRecorder(makeRecorder(store: nil))
-        #expect(!model.isHistoryAvailable)
-    }
-
-    @Test func turningHistoryOffPersistsAndClearsTheRecorder() async {
-        let recorder = makeRecorder(store: store)
-        model.attachHistoryRecorder(recorder)
+    @Test func turningHistoryOffPersistsAndDeletesTheFiles() async {
+        let model = makeModel(historyOn: false)
+        model.keepsHistory = true
 
         model.keepsHistory = false
         await model.historyWork?.value
 
         #expect(!settings.keepsHistory)
-        #expect(!recorder.isEnabled)
-        #expect(await store.clearCount == 1)
-    }
-
-    @Test func turningHistoryBackOnReenablesTheRecorder() async {
-        let recorder = makeRecorder(store: store)
-        model.attachHistoryRecorder(recorder)
-
-        model.keepsHistory = false
-        model.keepsHistory = true
-        await model.historyWork?.value
-
-        #expect(settings.keepsHistory)
-        #expect(recorder.isEnabled)
+        #expect(!model.isHistoryAvailable)
+        #expect(await store.deleteCount == 1)
     }
 
     @Test func clearHistoryClearsTheStore() async {
-        model.attachHistoryRecorder(makeRecorder(store: store))
+        let model = makeModel(historyOn: false)
+        model.keepsHistory = true
 
         model.clearHistory()
         await model.historyWork?.value
 
         #expect(await store.clearCount == 1)
+        #expect(await store.deleteCount == 0)
     }
+}
 
-    @Test func turningHistoryOffBeforeTheRecorderIsReadyClearsOnceItIs() async {
-        model.keepsHistory = false
-        let recorder = makeRecorder(store: store)
-        model.attachHistoryRecorder(recorder)
-        await model.historyWork?.value
-
-        #expect(!recorder.isEnabled)
-        #expect(await store.clearCount == 1)
-    }
-
-    @Test func historyLeftOnAtLaunchIsNotCleared() async {
-        model.attachHistoryRecorder(makeRecorder(store: store))
-        await model.historyWork?.value
-
-        #expect(await store.clearCount == 0)
-    }
+/// Counts how often the recorder opened its store.
+private actor OpenCounter {
+    private(set) var value = 0
+    func increment() { value += 1 }
 }
 
 /// Pins the quit flow's timeout: Gauge quits even when the final flush hangs.
@@ -126,9 +123,33 @@ struct RunWithTimeoutTests {
     }
 }
 
-/// A store that counts `clear` calls and keeps nothing.
+/// Pins that quitting replies exactly once, even when asked again while the flush is pending.
+@MainActor
+struct TerminationFlushTests {
+    @Test func repliesOnceAfterTheFlush() async {
+        let flush = TerminationFlush(timeout: .seconds(2))
+        var flushes = 0
+        var replies = 0
+        let finished = AsyncStream.makeStream(of: Void.self)
+        let operation: @MainActor () async -> Void = { flushes += 1 }
+        let reply: @MainActor () -> Void = {
+            replies += 1
+            finished.continuation.yield()
+        }
+
+        #expect(flush.begin(flush: operation, reply: reply) == .terminateLater)
+        #expect(flush.begin(flush: operation, reply: reply) == .terminateLater)
+        for await _ in finished.stream { break }
+
+        #expect(flushes == 1)
+        #expect(replies == 1)
+    }
+}
+
+/// A store that counts `clear` and `deleteFiles` calls and keeps nothing.
 private actor CountingHistoryStore: HistoryStoring {
     private(set) var clearCount = 0
+    private(set) var deleteCount = 0
 
     func write(_ buckets: [SeriesBucket], flushedThrough: Int64, now: Int64) {}
     func points(seriesKeys: [String], range: HistoryRange, from start: Int64, to end: Int64)
@@ -137,4 +158,5 @@ private actor CountingHistoryStore: HistoryStoring {
     func purge(after now: Int64) {}
     func lastWriteTime() -> Int64? { nil }
     func clear() { clearCount += 1 }
+    func deleteFiles() { deleteCount += 1 }
 }
