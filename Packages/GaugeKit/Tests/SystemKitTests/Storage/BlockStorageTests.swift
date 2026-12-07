@@ -45,11 +45,19 @@ import Testing
     /// which several drives could share and so produce a rate spike.
     @Test func driveIDIsNilWhenTheRegistryCallFails() {
         #expect(BlockStorage.entryID { _ in KERN_FAILURE } == nil)
-        #expect(BlockStorage.entryID { id in id.pointee = 42; return KERN_INVALID_ARGUMENT } == nil)
+        #expect(
+            BlockStorage.entryID { id in
+                id.pointee = 42
+                return KERN_INVALID_ARGUMENT
+            } == nil)
     }
 
     @Test func driveIDIsReadWhenTheRegistryCallSucceeds() {
-        #expect(BlockStorage.entryID { id in id.pointee = 0x1_0000_02A5; return KERN_SUCCESS } == 0x1_0000_02A5)
+        #expect(
+            BlockStorage.entryID { id in
+                id.pointee = 0x1_0000_02A5
+                return KERN_SUCCESS
+            } == 0x1_0000_02A5)
     }
 
     @Test func locationIsNilForAnUnknownBSDName() {
