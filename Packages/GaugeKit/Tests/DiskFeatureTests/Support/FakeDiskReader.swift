@@ -81,3 +81,16 @@ func volumes(_ list: [Volume], at seconds: Int) -> VolumesSnapshot {
 func startup(used usedFraction: Double = 0.75) -> Volume {
     volume("Macintosh HD", id: "/", startup: true, total: 1000, free: Int64(1000 * (1 - usedFraction)))
 }
+
+/// A settable clock for the model's `now`, starting at the fixed origin.
+final class TestClock: Sendable {
+    private let instant = OSAllocatedUnfairLock(initialState: origin)
+
+    /// The current time.
+    var now: ContinuousClock.Instant { instant.withLock { $0 } }
+
+    /// Moves the clock forward by `duration`.
+    func advance(by duration: Duration) {
+        instant.withLock { $0 += duration }
+    }
+}
