@@ -70,18 +70,20 @@ final class SettingsWindowTrackerView: NSView {
     /// toolbar the Settings scene gets a plain title bar: small corners, a small grey
     /// title and none of the macOS 26+ glass chrome.
     ///
-    /// On macOS 26 and later `GlassSettingsLayout` draws the whole window, including the
-    /// page title, so the content extends under the title bar and the system title is
-    /// hidden; `NSWindow.title` still follows the page for the Window menu and VoiceOver.
+    /// Both layouts draw the page title in the content, so the system title is hidden;
+    /// `NSWindow.title` still follows the page for the Window menu and VoiceOver. On
+    /// macOS 26 and later `GlassSettingsLayout` draws the whole window, so the content
+    /// also extends under the title bar.
     private static func adoptSystemSettingsChrome(_ window: NSWindow) {
         if window.toolbar == nil {
             window.toolbar = NSToolbar(identifier: "io.github.gauge.settings")
             window.toolbarStyle = .unified
         }
+        // Both layouts draw the page title in the content.
+        window.titleVisibility = .hidden
         if #available(macOS 26, *) {
             window.styleMask.insert(.fullSizeContentView)
             window.titlebarAppearsTransparent = true
-            window.titleVisibility = .hidden
             window.titlebarSeparatorStyle = .none
         }
     }

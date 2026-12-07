@@ -18,8 +18,6 @@ struct GlassSettingsLayout<Sidebar: View, Detail: View>: View {
     static var sidebarTopPadding: CGFloat { 31 }
     /// Space above the page title, from the window's top edge.
     static var titleTop: CGFloat { 25 }
-    /// Space between the page title and the first group.
-    static var titleBottom: CGFloat { 16 }
     /// Space between the sidebar panel and the page's groups and title.
     static var contentLeading: CGFloat { 22 }
     /// Space between the page's groups and the window's trailing edge: the content
@@ -49,15 +47,9 @@ struct GlassSettingsLayout<Sidebar: View, Detail: View>: View {
                 .settingsSurface(in: .rect(corners: .concentric, isUniform: true))
                 .padding([.top, .bottom, .leading], Self.sidebarInset)
             VStack(alignment: .leading, spacing: 0) {
-                title
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(Color.primary)
-                    // Near-black like the rows, not the window material's vibrant tone.
-                    .environment(\.backgroundMaterial, nil)
+                SettingsPageTitle(title: title)
                     .padding(.leading, Self.contentLeading)
                     .padding(.top, Self.titleTop)
-                    .padding(.bottom, Self.titleBottom)
-                    .accessibilityAddTraits(.isHeader)
                 detail
                     .scrollEdgeEffectHidden(true, for: .top)
                     .environment(

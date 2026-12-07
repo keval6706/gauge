@@ -37,7 +37,7 @@ struct SettingsView: View {
                     detail
                 }
             } else {
-                ClassicSettingsLayout {
+                ClassicSettingsLayout(title: pageTitle) {
                     sidebar
                 } detail: {
                     detail
@@ -77,8 +77,8 @@ struct SettingsView: View {
         }
     }
 
-    /// The selected page's title: shown in the glass layout's header and, through each
-    /// page's `navigationTitle`, as the window title.
+    /// The selected page's title: shown at the top of the content in both layouts and,
+    /// through each page's `navigationTitle`, as the (hidden) window title.
     private var pageTitle: Text {
         switch selection {
         case .item(let id):
