@@ -79,7 +79,8 @@ public final class DiskMonitor: Feature {
     }
 
     /// Samples on every tick of `sampler`, starting right away from a fresh baseline, and
-    /// re-reads volumes whenever one mounts, unmounts or is renamed. Calling it again
+    /// re-reads the volume list whenever one mounts, unmounts or is renamed while the
+    /// dropdown is open (while closed, the list is only marked stale). Calling it again
     /// replaces the previous subscription and observers.
     public func start(sampler: Sampler) {
         stop()
@@ -91,8 +92,10 @@ public final class DiskMonitor: Feature {
             notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [weak model] _ in
                 MainActor.assumeIsolated {
                     guard let model else { return }
-                    model.invalidateVolumes()
-                    Task { await model.sample() }
+                    model.volumesDidChange()
+                    if model.isDetailOpen {
+                        Task { await model.sample() }
+                    }
                 }
             }
         }
@@ -107,16 +110,15 @@ public final class DiskMonitor: Feature {
         observers = []
     }
 
-    /// Re-reads volumes on every tick while the dropdown is open, starting now.
+    /// Reads the full volume list now, then every 30 seconds while the dropdown is open.
     public func detailDidOpen() {
-        model.refreshesVolumesEveryTick = true
-        model.invalidateVolumes()
+        model.isDetailOpen = true
         sampleNow()
     }
 
-    /// Goes back to re-reading volumes every 30 seconds.
+    /// Goes back to reading only the startup volume, every 30 seconds.
     public func detailDidClose() {
-        model.refreshesVolumesEveryTick = false
+        model.isDetailOpen = false
     }
 
     /// Takes a sample now instead of waiting up to one interval for the next tick.

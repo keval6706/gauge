@@ -13,7 +13,7 @@ struct DiskDetailView: View {
             DropdownHeader(
                 title: DiskMonitor.displayName, context: Self.context(for: startup),
                 value: startup?.usedFraction.map { Formatters.percent($0) }, unit: nil,
-                isLoading: model.volumesLoadState == .loading)
+                isLoading: model.startupLoadState == .loading)
         } content: {
             DiskActivityTile(model: model)
             DiskVolumesTile(volumes: model.volumes, loadState: model.volumesLoadState)

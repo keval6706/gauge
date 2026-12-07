@@ -5,38 +5,57 @@ import os
 /// The error a `FakeDiskReader` throws for a scripted failure or once a script runs out.
 struct ReadFailure: Error {}
 
-/// A reader that returns scripted activity and volume results in order, each script
-/// failing once exhausted, and counts the reads.
+/// A reader that returns scripted activity, volume-list and startup-volume results in
+/// order, each script failing once exhausted, and counts the reads.
 ///
 /// Thread-safe without `@unchecked Sendable`: all mutable state sits behind locks.
 final class FakeDiskReader: DiskReading {
     private let activityScript: OSAllocatedUnfairLock<[Result<DiskActivitySnapshot, any Error>]>
     private let volumesScript: OSAllocatedUnfairLock<[Result<VolumesSnapshot, any Error>]>
-    private let counts = OSAllocatedUnfairLock(initialState: (activity: 0, volumes: 0))
+    private let startupScript: OSAllocatedUnfairLock<[Result<VolumesSnapshot, any Error>]>
+    private let counts = OSAllocatedUnfairLock(initialState: (activity: 0, volumes: 0, startup: 0))
+    private let volumeGate: (@Sendable () -> Void)?
 
+    /// - Parameter volumeGate: Called inside every volume and startup read before it
+    ///   returns, so a test can hold a read in flight.
     init(
         activity: [Result<DiskActivitySnapshot, any Error>] = [],
-        volumes: [Result<VolumesSnapshot, any Error>] = []
+        volumes: [Result<VolumesSnapshot, any Error>] = [],
+        startup: [Result<VolumesSnapshot, any Error>] = [],
+        volumeGate: (@Sendable () -> Void)? = nil
     ) {
         activityScript = OSAllocatedUnfairLock(initialState: activity)
         volumesScript = OSAllocatedUnfairLock(initialState: volumes)
+        startupScript = OSAllocatedUnfairLock(initialState: startup)
+        self.volumeGate = volumeGate
     }
 
     /// How many activity reads have been attempted.
     var activityReadCount: Int { counts.withLock { $0.activity } }
-    /// How many volume reads have been attempted.
+    /// How many full volume-list reads have been attempted.
     var volumesReadCount: Int { counts.withLock { $0.volumes } }
+    /// How many startup-volume reads have been attempted.
+    var startupReadCount: Int { counts.withLock { $0.startup } }
 
     func readActivity() throws -> DiskActivitySnapshot {
         counts.withLock { $0.activity += 1 }
-        let next = activityScript.withLock { $0.isEmpty ? nil : $0.removeFirst() }
-        guard let next else { throw ReadFailure() }
-        return try next.get()
+        return try Self.next(from: activityScript)
     }
 
     func readVolumes() throws -> VolumesSnapshot {
         counts.withLock { $0.volumes += 1 }
-        let next = volumesScript.withLock { $0.isEmpty ? nil : $0.removeFirst() }
+        volumeGate?()
+        return try Self.next(from: volumesScript)
+    }
+
+    func readStartupVolume() throws -> VolumesSnapshot {
+        counts.withLock { $0.startup += 1 }
+        volumeGate?()
+        return try Self.next(from: startupScript)
+    }
+
+    private static func next<T: Sendable>(from script: OSAllocatedUnfairLock<[Result<T, any Error>]>) throws -> T {
+        let next = script.withLock { $0.isEmpty ? nil : $0.removeFirst() }
         guard let next else { throw ReadFailure() }
         return try next.get()
     }

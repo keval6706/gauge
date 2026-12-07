@@ -44,6 +44,8 @@ public struct MountedFileSystem: Sendable, Equatable {
 /// Reads the kernel's mount table.
 public enum MountedFileSystems {
     /// Spare entries allocated beyond the counted ones, in case a volume mounts in between.
+    /// If even more mount in between, `getfsstat` fills only the buffer and the extras
+    /// appear on the next call.
     private static let spareEntries = 4
 
     /// Every mounted file system.

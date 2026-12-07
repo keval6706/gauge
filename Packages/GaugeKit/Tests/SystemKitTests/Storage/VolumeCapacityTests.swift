@@ -16,8 +16,15 @@ import Testing
     }
 
     @Test func missingMountPointThrows() {
-        #expect(throws: StorageError.capacityUnavailable(mountPoint: "/Volumes/gauge-missing")) {
+        let error = #expect(throws: StorageError.self) {
             try VolumeCapacityReader.read(mountPoint: "/Volumes/gauge-missing")
         }
+        guard case .capacityUnavailable(let mountPoint, let reason) = error else {
+            Issue.record("unexpected error \(String(describing: error))")
+            return
+        }
+        // The underlying Foundation error is kept, not replaced by a generic message.
+        #expect(mountPoint == "/Volumes/gauge-missing")
+        #expect(reason.contains("NSCocoaErrorDomain") || reason.contains("NSPOSIXErrorDomain"))
     }
 }

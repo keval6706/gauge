@@ -37,8 +37,15 @@ public enum VolumeCapacityReader {
     ///   total is missing.
     public static func read(mountPoint: String) throws -> VolumeCapacity {
         let url = URL(fileURLWithPath: mountPoint, isDirectory: true)
-        guard let values = try? url.resourceValues(forKeys: keys), let total = values.volumeTotalCapacity
-        else { throw StorageError.capacityUnavailable(mountPoint: mountPoint) }
+        let values: URLResourceValues
+        do {
+            values = try url.resourceValues(forKeys: keys)
+        } catch {
+            throw StorageError.capacityUnavailable(mountPoint: mountPoint, reason: String(describing: error))
+        }
+        guard let total = values.volumeTotalCapacity else {
+            throw StorageError.capacityUnavailable(mountPoint: mountPoint, reason: "total capacity missing")
+        }
         let totalBytes = Int64(total)
         let free =
             available(

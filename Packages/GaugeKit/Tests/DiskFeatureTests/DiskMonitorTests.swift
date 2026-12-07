@@ -23,9 +23,11 @@ import Testing
     return true
 }
 
-/// A reader whose volume reads always succeed, each one timestamped after the last.
+/// A reader whose volume and startup reads always succeed, each one timestamped after the last.
 private func succeedingVolumes(_ count: Int = 20) -> FakeDiskReader {
-    FakeDiskReader(volumes: (0..<count).map { .success(volumes([startup()], at: $0)) })
+    FakeDiskReader(
+        volumes: (0..<count).map { .success(volumes([startup()], at: $0)) },
+        startup: (0..<count).map { .success(volumes([startup()], at: $0)) })
 }
 
 @Suite @MainActor struct DiskMonitorTests {
@@ -47,7 +49,7 @@ private func succeedingVolumes(_ count: Int = 20) -> FakeDiskReader {
     }
 
     @Test func menuBarReadingShowsStartupUsedPercent() async throws {
-        let m = DiskMonitor(reader: FakeDiskReader(volumes: [.success(volumes([startup(used: 0.75)], at: 0))]))
+        let m = DiskMonitor(reader: FakeDiskReader(startup: [.success(volumes([startup(used: 0.75)], at: 0))]))
         let item = try #require(m.menuBarItems.first)
         #expect(item.reading() == MenuBarReading(valueText: nil, fraction: nil, history: [], warningValue: nil))
         await m.model.sample()
@@ -64,47 +66,63 @@ private func succeedingVolumes(_ count: Int = 20) -> FakeDiskReader {
         #expect(DiskMonitor.diskUtilityBundleID == "com.apple.DiskUtility")
     }
 
-    @Test func detailOpenRefreshesVolumesEveryTickAndSamplesAtOnce() async {
+    @Test func detailOpenReadsTheVolumeListAtOnce() async {
         let reader = succeedingVolumes()
         let m = DiskMonitor(reader: reader)
         await m.model.sample()
-        #expect(reader.volumesReadCount == 1)
+        #expect(reader.startupReadCount == 1 && reader.volumesReadCount == 0)
         m.detailDidOpen()
-        #expect(m.model.refreshesVolumesEveryTick)
-        #expect(await waitUntil { reader.volumesReadCount == 2 })
+        #expect(m.model.isDetailOpen)
+        #expect(await waitUntil { reader.volumesReadCount == 1 })
         m.detailDidClose()
-        #expect(!m.model.refreshesVolumesEveryTick)
+        #expect(!m.model.isDetailOpen)
     }
 
-    @Test func mountNotificationRereadsVolumes() async {
+    @Test func mountNotificationWhileClosedReadsNothing() async throws {
         let reader = succeedingVolumes()
         let center = NotificationCenter()
         let m = DiskMonitor(reader: reader, notificationCenter: center)
         m.start(sampler: Sampler(interval: .seconds(10)))
-        #expect(await waitUntil { reader.volumesReadCount == 1 && m.model.volumesStatus == .ok })
+        #expect(await waitUntil { reader.startupReadCount == 1 && m.model.volumesStatus == .ok })
+        center.post(name: NSWorkspace.didMountNotification, object: nil)
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(reader.activityReadCount == 1 && reader.startupReadCount == 1 && reader.volumesReadCount == 0)
+        m.stop()
+    }
+
+    @Test func mountNotificationWhileOpenRereadsVolumes() async {
+        let reader = succeedingVolumes()
+        let center = NotificationCenter()
+        let m = DiskMonitor(reader: reader, notificationCenter: center)
+        m.start(sampler: Sampler(interval: .seconds(10)))
+        #expect(await waitUntil { reader.startupReadCount == 1 && m.model.volumesStatus == .ok })
+        m.detailDidOpen()
+        #expect(await waitUntil { reader.volumesReadCount == 1 && !m.model.isReadingVolumes })
         for (index, name) in [
             NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification,
             NSWorkspace.didRenameVolumeNotification,
         ].enumerated() {
             center.post(name: name, object: nil)
-            #expect(await waitUntil { reader.volumesReadCount == index + 2 })
+            #expect(await waitUntil { reader.volumesReadCount == index + 2 && !m.model.isReadingVolumes })
         }
         m.stop()
     }
 
-    @Test func startingTwiceDoesNotStackObservers() async {
+    @Test func startingTwiceDoesNotStackObservers() async throws {
         let reader = succeedingVolumes()
         let center = NotificationCenter()
         let m = DiskMonitor(reader: reader, notificationCenter: center)
         let sampler = Sampler(interval: .seconds(10))
         m.start(sampler: sampler)
         m.start(sampler: sampler)
-        #expect(await waitUntil { reader.activityReadCount == 2 && m.model.volumesStatus == .ok })
-        let reads = reader.activityReadCount
+        #expect(await waitUntil { reader.activityReadCount == 2 && !m.model.isReadingVolumes })
+        m.detailDidOpen()
+        #expect(await waitUntil { reader.activityReadCount == 3 && reader.volumesReadCount == 1 })
+        #expect(await waitUntil { !m.model.isReadingVolumes })
         center.post(name: NSWorkspace.didMountNotification, object: nil)
-        #expect(await waitUntil { reader.activityReadCount == reads + 1 })
-        try? await Task.sleep(for: .milliseconds(50))
-        #expect(reader.activityReadCount == reads + 1)
+        #expect(await waitUntil { reader.activityReadCount == 4 })
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(reader.activityReadCount == 4 && reader.volumesReadCount == 2)
         m.stop()
     }
 
@@ -124,6 +142,8 @@ private func succeedingVolumes(_ count: Int = 20) -> FakeDiskReader {
         var ticks = counter.ticks
         #expect(await waitUntil { counter.ticks >= ticks + 3 })
         let reads = (reader.activityReadCount, reader.volumesReadCount)
+        // Open, so a live mount observer would read the list.
+        m.model.isDetailOpen = true
         center.post(name: NSWorkspace.didMountNotification, object: nil)
         ticks = counter.ticks
         #expect(await waitUntil { counter.ticks >= ticks + 3 })

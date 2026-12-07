@@ -1,3 +1,4 @@
+import GaugeCore
 import SystemKit
 
 /// Cumulative I/O counters of every drive, captured at one instant.
@@ -86,10 +87,14 @@ public protocol DiskReading: Sendable {
     func readActivity() throws -> DiskActivitySnapshot
     /// Captures the listed volumes and their capacity.
     func readVolumes() throws -> VolumesSnapshot
+    /// Captures only the startup volume, for the menu bar while the dropdown is closed.
+    func readStartupVolume() throws -> VolumesSnapshot
 }
 
 /// Reads live disk counters and volumes via `SystemKit`.
 public struct SystemDiskReader: DiskReading {
+    private static let logger = Log.logger(category: "disk")
+
     private let mounts: @Sendable () throws -> [MountedFileSystem]
     private let capacity: @Sendable (String) throws -> VolumeCapacity
     private let location: @Sendable (String) -> DiskLocation?
@@ -133,12 +138,30 @@ public struct SystemDiskReader: DiskReading {
         return VolumesSnapshot(volumes: VolumeList.sorted(volumes), timestamp: .now)
     }
 
+    /// Captures the startup volume alone: one capacity read and one IOKit lookup.
+    /// - Throws: `StorageError.capacityUnavailable` when there is no root mount, or the
+    ///   capacity read's error.
+    public func readStartupVolume() throws -> VolumesSnapshot {
+        guard let root = try mounts().first(where: \.isRoot) else {
+            throw StorageError.capacityUnavailable(mountPoint: "/", reason: "no root file system mounted")
+        }
+        let volumes = try localVolume(root).map { [$0] } ?? []
+        return VolumesSnapshot(volumes: volumes, timestamp: .now)
+    }
+
     private func localVolume(_ fileSystem: MountedFileSystem) throws -> Volume? {
         let values: VolumeCapacity
         do {
             values = try capacity(fileSystem.mountPoint)
         } catch {
             if fileSystem.isRoot { throw error }
+            // The mount point is a path the system created; the error stays private.
+            Self.logger.info(
+                """
+                Skipped volume at \(fileSystem.mountPoint, privacy: .public): \
+                \(String(describing: error), privacy: .private)
+                """
+            )
             return nil
         }
         let diskLocation = VolumeList.bsdName(fromDevice: fileSystem.device).flatMap(location)

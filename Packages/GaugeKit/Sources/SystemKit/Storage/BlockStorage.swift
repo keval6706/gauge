@@ -103,7 +103,8 @@ public enum BlockStorage {
             let bytes = byteCounts(statistics: statistics)
         else { return nil }
         var id: UInt64 = 0
-        IORegistryEntryGetRegistryEntryID(entry, &id)
+        // Without its own ID the drive can't be matched between samples; skip it.
+        guard IORegistryEntryGetRegistryEntryID(entry, &id) == KERN_SUCCESS else { return nil }
         return BlockDriveCounters(
             id: id, bytesRead: bytes.read, bytesWritten: bytes.written, location: location(of: entry))
     }

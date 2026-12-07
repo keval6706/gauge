@@ -68,6 +68,17 @@ private func reader(
         #expect(root.isStartup && root.name == "Macintosh HD" && root.kind == .internal)
     }
 
+    @Test func readStartupVolumeQueriesOnlyTheRoot() throws {
+        let log = CallLog()
+        let result = try reader(mounts: [usbFS, rootFS, shareFS], log: log).readStartupVolume()
+        #expect(log.all == ["capacity /", "location disk3s1s1"])
+        #expect(result.volumes.map(\.id) == ["/"] && result.volumes.first?.isStartup == true)
+    }
+
+    @Test func readStartupVolumeFailsWithoutARootMount() {
+        #expect(throws: StorageError.self) { try reader(mounts: [usbFS]).readStartupVolume() }
+    }
+
     @Test func realReaderFindsOneStartupVolume() throws {  // untagged: works on CI VMs
         let v = try SystemDiskReader().readVolumes().volumes
         #expect(v.filter(\.isStartup).count == 1 && v.first?.isStartup == true)

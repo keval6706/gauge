@@ -1,3 +1,4 @@
+import Dispatch
 import GaugeCore
 import SystemKit
 import Testing
@@ -24,48 +25,94 @@ private let busy = [drive(1, read: 6_000_000, written: 1_000_000)]
         #expect(model.activityStatus == .ok)
     }
 
-    @Test func volumesAreReadOnTheFirstSampleThenEvery30Seconds() async {
-        let reader = FakeDiskReader(volumes: [
-            .success(volumes([startup()], at: 0)), .success(volumes([startup()], at: 31)),
-        ])
+    @Test func closedReadsOnlyTheStartupVolumeEvery30Seconds() async {
+        let reader = FakeDiskReader(
+            startup: [.success(volumes([startup()], at: 0)), .success(volumes([startup()], at: 31))])
         let model = model(reader)
         await model.sample()
+        clock.advance(by: .seconds(2))
+        await model.sample()
+        #expect(reader.startupReadCount == 1)
+        clock.advance(by: .seconds(29))
+        await model.sample()
+        #expect(reader.startupReadCount == 2)
+        #expect(reader.volumesReadCount == 0)
+        #expect(model.displayedStartupVolume == startup())
+        #expect(model.volumes.isEmpty)
+    }
+
+    @Test func openReadsTheFullListAtOnceThenEvery30Seconds() async {
+        let list = [startup(), volume("USB", kind: .external)]
+        let reader = FakeDiskReader(
+            volumes: [.success(volumes(list, at: 0)), .success(volumes(list, at: 31))],
+            startup: [.success(volumes([startup()], at: 0))])
+        let model = model(reader)
+        await model.sample()
+        #expect(reader.startupReadCount == 1)
+
+        model.isDetailOpen = true
+        await model.sample()
+        #expect(reader.volumesReadCount == 1)
+        #expect(model.volumes == list && model.volumesLoadState == .ready)
         clock.advance(by: .seconds(2))
         await model.sample()
         #expect(reader.volumesReadCount == 1)
         clock.advance(by: .seconds(29))
         await model.sample()
         #expect(reader.volumesReadCount == 2)
+        #expect(reader.startupReadCount == 1)
     }
 
     @Test func volumesAreDueRules() {
         let t0 = origin
-        #expect(DiskModel.volumesAreDue(lastRead: nil, now: t0, everyTick: false, invalidated: false))
-        #expect(!DiskModel.volumesAreDue(lastRead: t0, now: t0 + .seconds(29), everyTick: false, invalidated: false))
-        #expect(DiskModel.volumesAreDue(lastRead: t0, now: t0 + .seconds(30), everyTick: false, invalidated: false))
-        #expect(DiskModel.volumesAreDue(lastRead: t0, now: t0 + .seconds(1), everyTick: true, invalidated: false))
-        #expect(DiskModel.volumesAreDue(lastRead: t0, now: t0 + .seconds(1), everyTick: false, invalidated: true))
+        #expect(DiskModel.volumesAreDue(lastRead: nil, now: t0, invalidated: false))
+        #expect(!DiskModel.volumesAreDue(lastRead: t0, now: t0 + .seconds(29), invalidated: false))
+        #expect(DiskModel.volumesAreDue(lastRead: t0, now: t0 + .seconds(30), invalidated: false))
+        #expect(DiskModel.volumesAreDue(lastRead: t0, now: t0 + .seconds(1), invalidated: true))
     }
 
-    @Test func invalidateVolumesReadsThemOnTheNextSample() async {
-        let reader = FakeDiskReader(volumes: [
-            .success(volumes([startup()], at: 0)), .success(volumes([startup()], at: 2)),
-        ])
+    @Test func volumeChangeWhileOpenRereadsTheList() async {
+        let list = [startup()]
+        let reader = FakeDiskReader(volumes: [.success(volumes(list, at: 0)), .success(volumes(list, at: 2))])
         let model = model(reader)
+        model.isDetailOpen = true
         await model.sample()
-        model.invalidateVolumes()
+        model.volumesDidChange()
         clock.advance(by: .seconds(2))
         await model.sample()
         #expect(reader.volumesReadCount == 2)
         clock.advance(by: .seconds(2))
         await model.sample()
         #expect(reader.volumesReadCount == 2)
+    }
+
+    @Test func volumeChangeWhileClosedOnlyMarksTheListStale() async {
+        let list = [startup(), volume("USB", kind: .external)]
+        let reader = FakeDiskReader(
+            volumes: [.success(volumes(list, at: 0)), .success(volumes([startup()], at: 4))],
+            startup: [.success(volumes([startup()], at: 2))])
+        let model = model(reader)
+        model.isDetailOpen = true
+        await model.sample()
+        model.isDetailOpen = false
+
+        model.volumesDidChange()
+        clock.advance(by: .seconds(2))
+        await model.sample()
+        #expect(reader.volumesReadCount == 1 && reader.startupReadCount == 0)
+        // The old list (with a volume that may be gone) is not shown as current on the next open.
+        model.isDetailOpen = true
+        #expect(model.volumesLoadState == .loading)
+        clock.advance(by: .seconds(2))
+        await model.sample()
+        #expect(reader.volumesReadCount == 2 && model.volumes == [startup()])
+        #expect(model.volumesLoadState == .ready)
     }
 
     @Test func activityFailureMarksStaleThenUnavailableWhileVolumesStayOK() async {
         let reader = FakeDiskReader(
             activity: [.success(activity(idle, at: 0)), .failure(ReadFailure())],
-            volumes: [.success(volumes([startup()], at: 0))])
+            startup: [.success(volumes([startup()], at: 0))])
         let model = model(reader)
         await model.sample()
         await model.sample()
@@ -79,29 +126,56 @@ private let busy = [drive(1, read: 6_000_000, written: 1_000_000)]
         #expect(model.displayedStartupVolume == startup())
     }
 
-    @Test func volumeFailureKeepsTheLastVolumesAsStale() async {
-        let reader = FakeDiskReader(volumes: [.success(volumes([startup()], at: 0))])
-        let model = model(reader)
-        model.refreshesVolumesEveryTick = true
+    @Test func volumeFailureKeepsTheLastStartupVolumeAsStale() async {
+        let model = model(FakeDiskReader(startup: [.success(volumes([startup()], at: 0))]))
         await model.sample()
+        clock.advance(by: .seconds(30))
         await model.sample()
-        #expect(model.volumes == [startup()])
         #expect(model.volumesStatus == .stale)
         #expect(model.displayedStartupVolume == startup())
+        clock.advance(by: .seconds(30))
         await model.sample()
+        clock.advance(by: .seconds(30))
         await model.sample()
         #expect(model.volumesStatus == .unavailable)
         #expect(model.displayedStartupVolume == nil)
     }
 
-    @Test func failedVolumeReadIsRetriedOnTheNextSample() async {
-        let reader = FakeDiskReader(volumes: [.failure(ReadFailure()), .success(volumes([startup()], at: 1))])
+    @Test func failedVolumeReadBacksOffInsteadOfRetryingEveryTick() async {
+        let reader = FakeDiskReader()
         let model = model(reader)
+        model.isDetailOpen = true
         await model.sample()
-        clock.advance(by: .seconds(1))
+        for _ in 0..<5 {
+            clock.advance(by: .seconds(2))
+            await model.sample()
+        }
+        #expect(reader.volumesReadCount == 1)
+        clock.advance(by: .seconds(20))
         await model.sample()
         #expect(reader.volumesReadCount == 2)
-        #expect(model.volumesStatus == .ok)
+    }
+
+    @Test func noVolumeReadStartsWhileOneIsInFlight() async {
+        let release = DispatchSemaphore(value: 0)
+        let reader = FakeDiskReader(
+            startup: [.success(volumes([startup()], at: 0))], volumeGate: { release.wait() })
+        let model = model(reader)
+        let first = Task { await model.sample() }
+        #expect(await waitUntil { reader.startupReadCount == 1 })
+
+        model.isDetailOpen = true
+        await model.sample()
+        await model.sample()
+        #expect(reader.startupReadCount == 1 && reader.volumesReadCount == 0)
+        #expect(await waitUntil { reader.activityReadCount == 3 })
+
+        release.signal()
+        await first.value
+        // Still invalidated by the open, so the list is read once the first read is done.
+        release.signal()
+        await model.sample()
+        #expect(reader.volumesReadCount == 1)
     }
 
     @Test func failureBeforeAnySuccessIsUnavailable() async {
@@ -116,9 +190,11 @@ private let busy = [drive(1, read: 6_000_000, written: 1_000_000)]
         let reader = FakeDiskReader(
             volumes: [.success(volumes(newer, at: 5)), .success(volumes([startup(used: 0.9)], at: 1))])
         let model = model(reader)
-        model.refreshesVolumesEveryTick = true
+        model.isDetailOpen = true
         await model.sample()
+        clock.advance(by: .seconds(30))
         await model.sample()
+        #expect(reader.volumesReadCount == 2)
         #expect(model.volumes == newer)
     }
 
@@ -132,8 +208,21 @@ private let busy = [drive(1, read: 6_000_000, written: 1_000_000)]
         #expect(model.rates == nil)
     }
 
+    @Test func goodReadRightAfterAFailureRecoversEvenWhenTooSoonToMeasure() async {
+        let model = model(
+            FakeDiskReader(activity: [
+                .success(activity(idle, at: 0)), .failure(ReadFailure()),
+                .success(activity(busy, at: .milliseconds(100))),
+            ]))
+        await model.sample()
+        await model.sample()
+        #expect(model.activityStatus == .stale)
+        await model.sample()
+        #expect(model.activityStatus == .ok)
+    }
+
     @Test func usedHistoryFollowsTheStartupVolume() async {
-        let model = model(FakeDiskReader(volumes: [.success(volumes([startup(used: 0.75)], at: 0))]))
+        let model = model(FakeDiskReader(startup: [.success(volumes([startup(used: 0.75)], at: 0))]))
         await model.sample()
         await model.sample()
         #expect(model.usedHistory.elements == [0.75, 0.75])
@@ -144,30 +233,46 @@ private let busy = [drive(1, read: 6_000_000, written: 1_000_000)]
             activity: [
                 .success(activity(idle, at: 0)), .success(activity(busy, at: 2)), .success(activity(idle, at: 4)),
             ],
-            volumes: [.success(volumes([startup()], at: 0)), .success(volumes([startup()], at: 4))])
+            startup: [.success(volumes([startup()], at: 0)), .success(volumes([startup()], at: 4))])
         let model = model(reader)
         await model.sample()
         await model.sample()
         #expect(model.rateHistory.count == 1)
         model.reset()
+        #expect(model.rates == nil)
         await model.sample()
         #expect(model.rateHistory.count == 1)
-        #expect(reader.volumesReadCount == 2)
+        #expect(model.rates == nil)
+        #expect(reader.startupReadCount == 2)
     }
 
     @Test func loadStatesDistinguishLoadingFromUnavailable() async {
         let loading = model(FakeDiskReader())
-        #expect(loading.activityLoadState == .loading && loading.volumesLoadState == .loading)
+        #expect(loading.activityLoadState == .loading && loading.startupLoadState == .loading)
         await loading.sample()
-        #expect(loading.activityLoadState == .unavailable && loading.volumesLoadState == .unavailable)
+        #expect(loading.activityLoadState == .unavailable && loading.startupLoadState == .unavailable)
 
         let ready = model(
             FakeDiskReader(
                 activity: [.success(activity(idle, at: 0)), .success(activity(busy, at: 2))],
-                volumes: [.success(volumes([startup()], at: 0))]))
+                startup: [.success(volumes([startup()], at: 0))]))
         await ready.sample()
-        #expect(ready.activityLoadState == .loading && ready.volumesLoadState == .ready)
+        #expect(ready.activityLoadState == .loading && ready.startupLoadState == .ready)
+        // Closed: only the startup volume was read, so the list is still loading.
+        #expect(ready.volumesLoadState == .loading)
         await ready.sample()
         #expect(ready.activityLoadState == .ready)
     }
+}
+
+/// Polls `condition` on the main actor until it holds or `timeout` passes.
+@MainActor private func waitUntil(
+    timeout: Duration = .seconds(2), _ condition: @MainActor () -> Bool
+) async -> Bool {
+    let deadline = ContinuousClock.now + timeout
+    while !condition() {
+        guard ContinuousClock.now < deadline else { return false }
+        try? await Task.sleep(for: .milliseconds(5))
+    }
+    return true
 }

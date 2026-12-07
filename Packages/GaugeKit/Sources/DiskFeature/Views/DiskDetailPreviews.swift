@@ -37,6 +37,11 @@ private final class PreviewDiskReader: DiskReading {
         guard !fails else { throw PreviewError() }
         return VolumesSnapshot(volumes: volumes, timestamp: Self.origin)
     }
+
+    func readStartupVolume() throws -> VolumesSnapshot {
+        guard !fails else { throw PreviewError() }
+        return VolumesSnapshot(volumes: volumes.filter(\.isStartup), timestamp: Self.origin)
+    }
 }
 
 private let gigabyte: Int64 = 1_000_000_000
@@ -72,6 +77,7 @@ private struct DiskDetailPreview: View {
     init(volumes: [Volume] = typicalVolumes, fails: Bool = false, sampleCount: Int = 60) {
         self.sampleCount = sampleCount
         model = DiskModel(reader: PreviewDiskReader(volumes: volumes, fails: fails))
+        model.isDetailOpen = true
     }
 
     var body: some View {
