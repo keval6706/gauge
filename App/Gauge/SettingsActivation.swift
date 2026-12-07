@@ -69,10 +69,21 @@ final class SettingsWindowTrackerView: NSView {
     /// Gives the window an (empty) unified toolbar, as System Settings has. Without a
     /// toolbar the Settings scene gets a plain title bar: small corners, a small grey
     /// title and none of the macOS 26+ glass chrome.
+    ///
+    /// On macOS 26 and later `GlassSettingsLayout` draws the whole window, including the
+    /// page title, so the content extends under the title bar and the system title is
+    /// hidden; `NSWindow.title` still follows the page for the Window menu and VoiceOver.
     private static func adoptSystemSettingsChrome(_ window: NSWindow) {
-        guard window.toolbar == nil else { return }
-        window.toolbar = NSToolbar(identifier: "io.github.gauge.settings")
-        window.toolbarStyle = .unified
+        if window.toolbar == nil {
+            window.toolbar = NSToolbar(identifier: "io.github.gauge.settings")
+            window.toolbarStyle = .unified
+        }
+        if #available(macOS 26, *) {
+            window.styleMask.insert(.fullSizeContentView)
+            window.titlebarAppearsTransparent = true
+            window.titleVisibility = .hidden
+            window.titlebarSeparatorStyle = .none
+        }
     }
 
     override func viewDidMoveToWindow() {

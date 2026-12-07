@@ -5,8 +5,10 @@ import SwiftUI
 /// The Settings window, laid out like macOS System Settings: a sidebar with General, one
 /// row per menu bar item and About, and a grouped form for the selected page.
 ///
-/// The sidebar list takes keyboard focus when the window opens, so its selection shows in
-/// the accent colour (an unfocused sidebar draws its selection in grey).
+/// On macOS 26 and later the window is Liquid Glass with a floating glass sidebar panel
+/// (`GlassSettingsLayout`); earlier versions get the classic flush sidebar of a
+/// `NavigationSplitView`. The sidebar list takes keyboard focus when the window opens, so
+/// its selection shows in the accent colour (an unfocused sidebar draws it in grey).
 struct SettingsView: View {
     /// A sidebar destination.
     enum Pane: Hashable {
@@ -16,36 +18,80 @@ struct SettingsView: View {
         case about
     }
 
+    /// Added to the grouped `Form`'s own top inset (20 pt on macOS 27), cancelling it so a
+    /// page's first group starts about 24 pt below the page title, as in the mockups.
+    static let formTopMargin: CGFloat = -20
+
     let model: SettingsModel
     @State private var selection: Pane? = .general
     @FocusState private var isSidebarFocused: Bool
+    @Environment(\.appearsActive) private var appearsActive
 
     var body: some View {
-        NavigationSplitView {
-            List(selection: $selection) {
-                row("General", symbolName: "gearshape", tint: .gray)
-                    .tag(Pane.general)
-                Section("Menu Bar Items") {
-                    ForEach(model.entries) { entry in
-                        itemRow(entry.item)
-                            .tag(Pane.item(entry.id))
-                    }
+        Group {
+            if #available(macOS 26, *) {
+                GlassSettingsLayout(title: pageTitle) {
+                    sidebar
+                } detail: {
+                    detail
                 }
-                Section("Gauge") {
-                    row("About", symbolName: "info.circle", tint: .gray)
-                        .tag(Pane.about)
-                }
+            } else {
+                classicLayout
             }
-            .focused($isSidebarFocused)
-            .onAppear { isSidebarFocused = true }
-            .navigationSplitViewColumnWidth(min: 200, ideal: 215)
-            // System Settings has no sidebar toggle; neither does this window.
-            .toolbar(removing: .sidebarToggle)
-        } detail: {
-            detail
         }
         .background(SettingsWindowTracker())
         .frame(minWidth: 680, minHeight: 460)
+    }
+
+    /// macOS 14–15: the system split view, its flush sidebar and its toolbar title.
+    private var classicLayout: some View {
+        NavigationSplitView {
+            sidebar
+                .navigationSplitViewColumnWidth(min: 200, ideal: 215)
+                // System Settings has no sidebar toggle; neither does this window.
+                .toolbar(removing: .sidebarToggle)
+        } detail: {
+            detail
+                .contentMargins(.top, Self.formTopMargin, for: .scrollContent)
+        }
+    }
+
+    private var sidebar: some View {
+        List(selection: $selection) {
+            row("General", symbolName: "gearshape", tint: .gray)
+                .tag(Pane.general)
+            Section("Menu Bar Items") {
+                ForEach(model.entries) { entry in
+                    itemRow(entry.item)
+                        .tag(Pane.item(entry.id))
+                }
+            }
+            Section("Gauge") {
+                row("About", symbolName: "info.circle", tint: .gray)
+                    .tag(Pane.about)
+            }
+        }
+        .listStyle(.sidebar)
+        .focused($isSidebarFocused)
+        .onAppear { isSidebarFocused = true }
+        // The list loses focus when the app is deactivated; take it back on return so the
+        // selection doesn't turn grey.
+        .onChange(of: appearsActive) { _, isActive in
+            if isActive { isSidebarFocused = true }
+        }
+    }
+
+    /// The selected page's title: shown in the glass layout's header and, through each
+    /// page's `navigationTitle`, as the window title.
+    private var pageTitle: Text {
+        switch selection {
+        case .item(let id):
+            model.entry(id: id).map { Text($0.item.title) } ?? Text(verbatim: "")
+        case .about:
+            Text("About")
+        case .general, nil:
+            Text("General")
+        }
     }
 
     private func row(_ title: LocalizedStringKey, symbolName: String, tint: Color) -> some View {
