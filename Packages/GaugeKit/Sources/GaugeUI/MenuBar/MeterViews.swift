@@ -7,7 +7,7 @@ private func clampedFraction(_ fraction: Double) -> Double {
 }
 
 /// A small circular capacity gauge for the menu bar, sized to match SF Symbol
-/// icons in the status bar (about 13 pt across, like the neighbouring icons).
+/// icons in the status bar (about 15 pt across, like the neighbouring icons).
 public struct MeterRing: View {
     private let fraction: Double
     private let isWarning: Bool
@@ -37,8 +37,8 @@ public struct MeterRing: View {
     }
 
     /// Outer diameter, matching the cap height of neighbouring status-bar icons.
-    private static let diameter: CGFloat = 13
-    private static let lineWidth: CGFloat = 2.2
+    private static let diameter: CGFloat = 15
+    private static let lineWidth: CGFloat = 2.5
     private static let trackOpacity: Double = 0.3
 }
 
