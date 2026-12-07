@@ -1,3 +1,4 @@
+import GaugeCore
 import SystemKit
 import os
 
@@ -9,7 +10,8 @@ public struct NetworkSnapshot: Sendable, Equatable {
     public let interfaces: [InterfaceRecord]
     /// The hardware ports, which say which interfaces are Wi-Fi or Ethernet.
     public let ports: [HardwarePort]
-    /// The BSD name of the interface the system routes through by default, if any.
+    /// The BSD name of the interface the system routes through by default, if any. Read
+    /// only with the Wi-Fi state (while the dropdown is open), since only the dropdown uses it.
     public let primaryInterface: String?
     /// The Wi-Fi state; `nil` when not requested or when there is no Wi-Fi interface.
     public let wifi: WiFiState?
@@ -48,6 +50,8 @@ public final class SystemNetworkReader: NetworkReading {
         var knownNames: Set<String>
     }
 
+    private static let logger = Log.logger(category: "network")
+
     /// Hardware ports change only when an adapter is plugged in, so they are cached.
     private let cache = OSAllocatedUnfairLock<PortCache?>(initialState: nil)
 
@@ -62,7 +66,7 @@ public final class SystemNetworkReader: NetworkReading {
         let interfaces = try NetworkInterfaces.current()
         return NetworkSnapshot(
             interfaces: interfaces, ports: ports(for: interfaces, refresh: includeWiFi),
-            primaryInterface: HardwarePorts.primaryInterfaceName(),
+            primaryInterface: includeWiFi ? HardwarePorts.primaryInterfaceName() : nil,
             wifi: includeWiFi ? WiFi.current() : nil, timestamp: .now)
     }
 
@@ -76,6 +80,9 @@ public final class SystemNetworkReader: NetworkReading {
             return cached.ports
         }
         let fresh = PortCache(ports: HardwarePorts.all(), knownNames: names)
+        if fresh.ports.isEmpty {
+            Self.logger.error("SystemConfiguration listed no network ports; no traffic will be counted")
+        }
         cache.withLock { $0 = fresh }
         return fresh.ports
     }

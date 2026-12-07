@@ -66,6 +66,21 @@ private func en0(in bytesIn: UInt32, out bytesOut: UInt32, at seconds: Int) -> R
         #expect(model.sessionReceived == 2_000_000)
     }
 
+    @Test func tooSoonSnapshotStillRefreshesTheLatestState() async {
+        let wifi = WiFiState(
+            interfaceName: "en0", isPoweredOn: false, ssid: nil, rssi: nil, transmitRateMbps: nil, channel: nil,
+            band: nil)
+        let model = NetworkModel(
+            reader: FakeNetworkReader([
+                en0(in: 0, out: 0, at: 0), en0(in: 2_000_000, out: 0, at: 2),
+                .success(
+                    snapshot([record("en0", in: 2_100_000, out: 0)], wifi: wifi, at: .milliseconds(2_100))),
+            ]))
+        for _ in 0..<3 { await model.sample() }
+        #expect(model.latest?.wifi == wifi)
+        #expect(model.downloadHistory.count == 1)
+    }
+
     @Test func historyIsBoundedByCapacity() async {
         let results = (0..<5).map { en0(in: UInt32($0) * 1_000, out: 0, at: $0) }
         let model = NetworkModel(reader: FakeNetworkReader(results), historyCapacity: 2)

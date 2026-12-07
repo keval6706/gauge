@@ -42,14 +42,31 @@ public struct NetworkUsage: Sendable, Equatable {
     }
 }
 
+/// A wrapped delta larger than this is a counter restart, not a wrap: crossing 2^31 bytes
+/// in one tick would take well over 10 Gb/s, where a 32-bit counter is meaningless anyway.
+let largestPlausibleWrap: UInt32 = 1 << 31
+
+/// The fastest rate believed, 100 Gb/s in bytes per second; anything faster is a reset.
+let fastestPlausibleRate: Double = 12_500_000_000
+
 /// The bytes a 32-bit interface counter advanced from `old` to `new`.
 ///
 /// The counters wrap at 2^32, so a smaller `new` normally means a wrap. When the link
 /// changed in between (the adapter reattached) and `new` is smaller, the counter restarted
-/// at zero instead, so all of `new` is new traffic.
+/// at zero instead, so all of `new` is new traffic. A smaller `new` that would mean a wrap
+/// of more than ``largestPlausibleWrap`` is a restart the link time missed, and counts 0
+/// rather than about 4 GB.
 func counterDelta(old: UInt32, new: UInt32, linkChanged: Bool) -> UInt64 {
-    if linkChanged && new < old { return UInt64(new) }
-    return UInt64(new &- old)
+    guard new < old else { return UInt64(new - old) }
+    if linkChanged { return UInt64(new) }
+    let wrapped = new &- old
+    return wrapped > largestPlausibleWrap ? 0 : UInt64(wrapped)
+}
+
+/// `bytes` over `seconds`, or 0 when that is faster than ``fastestPlausibleRate``, which
+/// only a counter reset can produce.
+func plausibleDelta(_ bytes: UInt64, over seconds: Double) -> UInt64 {
+    Double(bytes) / seconds > fastestPlausibleRate ? 0 : bytes
 }
 
 /// Whether traffic on `name` counts towards the totals: only hardware Wi-Fi and Ethernet
@@ -72,8 +89,10 @@ func networkUsage(from old: NetworkSnapshot, to new: NetworkSnapshot) -> Network
     for current in new.interfaces where isCounted(current.name, ports: new.ports) {
         guard let before = previous[current.name] else { continue }
         let linkChanged = before.lastChange != current.lastChange
-        let inBytes = counterDelta(old: before.bytesIn, new: current.bytesIn, linkChanged: linkChanged)
-        let outBytes = counterDelta(old: before.bytesOut, new: current.bytesOut, linkChanged: linkChanged)
+        let inBytes = plausibleDelta(
+            counterDelta(old: before.bytesIn, new: current.bytesIn, linkChanged: linkChanged), over: seconds)
+        let outBytes = plausibleDelta(
+            counterDelta(old: before.bytesOut, new: current.bytesOut, linkChanged: linkChanged), over: seconds)
         received += inBytes
         sent += outBytes
         rates.append(

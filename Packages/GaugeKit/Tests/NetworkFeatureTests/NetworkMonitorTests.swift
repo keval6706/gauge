@@ -57,7 +57,7 @@ private func twoSamples() -> [Result<NetworkSnapshot, any Error>] {
         #expect(item.id == "network")
         #expect(item.supportedStyles == MenuBarStyle.allCases)
         #expect(item.warningRule == nil)
-        #expect(item.defaultEnabled == false)
+        #expect(item.defaultEnabled)
         #expect(item.widestValueText == RateFormat.rate(999_400_000))
         #expect(String(localized: item.summary) == "Download and upload rates across Wi-Fi and Ethernet.")
     }
@@ -78,6 +78,19 @@ private func twoSamples() -> [Result<NetworkSnapshot, any Error>] {
         #expect(reading.history == [1_000_000])
         #expect(reading.historyRange == 0...1_000_000)
         #expect(reading.warningValue == nil)
+    }
+
+    @Test func singleValueShowsTheLargerRate() async throws {
+        let reader = FakeNetworkReader([
+            .success(snapshot([record("en0", in: 0, out: 0)], at: 0)),
+            .success(snapshot([record("en0", in: 100_000, out: 2_000_000)], at: 1)),
+        ])
+        let (monitor, _) = try makeMonitor(reader: reader)
+        await monitor.model.sample()
+        await monitor.model.sample()
+        let reading = NetworkMonitor.menuBarReading(monitor.model)
+        #expect(reading.valueText == RateFormat.rate(2_000_000))
+        #expect(reading.pair?.top.valueText == RateFormat.rate(100_000))
     }
 
     @Test func menuBarReadingIsUnavailableUntilRatesAreKnown() throws {

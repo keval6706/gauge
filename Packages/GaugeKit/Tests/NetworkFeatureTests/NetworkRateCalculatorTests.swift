@@ -25,6 +25,39 @@ import Testing
         #expect(counterDelta(old: 1_000, new: 3_000, linkChanged: true) == 2_000)
     }
 
+    @Test func restartWithoutALinkChangeCountsNothing() {
+        // A drop from 1 MB to 3 kB would be a "wrap" of about 4.29 GB: really a restart.
+        #expect(counterDelta(old: 1_000_000, new: 3_000, linkChanged: false) == 0)
+        // A drop near the top of the range is a genuine wrap of about 1.3 GB.
+        #expect(counterDelta(old: 3_000_000_000, new: 1_000, linkChanged: false) == 1_294_968_296)
+    }
+
+    @Test func restartBetweenSnapshotsAddsNoPhantomGigabytes() throws {
+        let old = snapshot([record("en0", in: 2_000_000_000, out: 7)], at: 0)
+        let new = snapshot([record("en0", in: 5_000, out: 9)], at: 1)
+        let usage = try #require(networkUsage(from: old, to: new))
+        #expect(usage.receivedBytes == 0)
+        #expect(usage.sentBytes == 2)
+    }
+
+    @Test func absurdRateIsTreatedAsAReset() throws {
+        // 3.9 GB in 250 ms is about 125 Gb/s: faster than any interface, so a reset.
+        let old = snapshot([record("en0", in: 0, out: 0)], at: .zero)
+        let new = snapshot([record("en0", in: 3_900_000_000, out: 1_000)], at: .milliseconds(250))
+        let usage = try #require(networkUsage(from: old, to: new))
+        #expect(usage.receivedBytes == 0)
+        #expect(usage.sentBytes == 1_000)
+        #expect(plausibleDelta(1_000_000_000, over: 1) == 1_000_000_000)
+    }
+
+    @Test func sleepLengthIntervalAveragesLow() throws {
+        let old = snapshot([record("en0", in: 0, out: 0)], at: 0)
+        let new = snapshot([record("en0", in: 3_600_000, out: 0)], at: 3_600)
+        let usage = try #require(networkUsage(from: old, to: new))
+        #expect(usage.download == 1_000)
+        #expect(usage.receivedBytes == 3_600_000)
+    }
+
     @Test func linkChangeIsReadFromLastChange() throws {
         let old = snapshot([record("en0", in: 1_000_000, out: 0, lastChange: 1)], at: 0)
         let new = snapshot([record("en0", in: 3_000, out: 0, lastChange: 2)], at: 1)

@@ -98,10 +98,13 @@ public final class NetworkModel {
 
     private func record(_ snapshot: NetworkSnapshot) {
         if let previous {
-            // Out of order, simultaneous or too soon: no interval worth measuring.
-            guard snapshot.timestamp - previous.timestamp >= Self.minimumInterval,
-                let usage = networkUsage(from: previous, to: snapshot)
-            else { return }
+            // Out of order, simultaneous or too soon: no interval worth measuring. A
+            // too-soon snapshot still carries fresh Wi-Fi state for the dropdown.
+            let interval = snapshot.timestamp - previous.timestamp
+            guard interval >= Self.minimumInterval, let usage = networkUsage(from: previous, to: snapshot) else {
+                if interval >= .zero { latest = snapshot }
+                return
+            }
             self.usage = usage
             downloadHistory.append(usage.download)
             uploadHistory.append(usage.upload)
