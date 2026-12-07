@@ -4,6 +4,9 @@ import SwiftUI
 
 /// The Settings window, laid out like macOS System Settings: a sidebar with General, one
 /// row per menu bar item and About, and a grouped form for the selected page.
+///
+/// The sidebar list takes keyboard focus when the window opens, so its selection shows in
+/// the accent colour (an unfocused sidebar draws its selection in grey).
 struct SettingsView: View {
     /// A sidebar destination.
     enum Pane: Hashable {
@@ -15,6 +18,7 @@ struct SettingsView: View {
 
     let model: SettingsModel
     @State private var selection: Pane? = .general
+    @FocusState private var isSidebarFocused: Bool
 
     var body: some View {
         NavigationSplitView {
@@ -27,11 +31,13 @@ struct SettingsView: View {
                             .tag(Pane.item(entry.id))
                     }
                 }
-                Section("About") {
-                    row("About Gauge", symbolName: "info", tint: .gray)
+                Section("Gauge") {
+                    row("About", symbolName: "info.circle", tint: .gray)
                         .tag(Pane.about)
                 }
             }
+            .focused($isSidebarFocused)
+            .onAppear { isSidebarFocused = true }
             .navigationSplitViewColumnWidth(min: 200, ideal: 215)
             // System Settings has no sidebar toggle; neither does this window.
             .toolbar(removing: .sidebarToggle)
@@ -77,7 +83,7 @@ struct SettingsView: View {
             }
         case .about:
             AboutPane()
-                .navigationTitle("About Gauge")
+                .navigationTitle("About")
         case .general, nil:
             GeneralSettingsPane(model: model)
                 .navigationTitle("General")
