@@ -45,8 +45,7 @@ final class SettingsModel {
         self.temperatureUnit = settings.temperatureUnit
         for item in self.features.flatMap(\.menuBarItems) {
             enabled[item.id] = settings.isEnabled(itemID: item.id, default: item.defaultEnabled)
-            styles[item.id] = item.resolvedStyle(
-                settings.style(itemID: item.id, default: item.supportedStyles[0]))
+            styles[item.id] = item.storedStyle(in: settings)
         }
     }
 
@@ -72,7 +71,7 @@ final class SettingsModel {
 
     /// The display style of `item`.
     func style(_ item: MenuBarItem) -> MenuBarStyle {
-        styles[item.id] ?? item.supportedStyles[0]
+        styles[item.id] ?? item.resolvedStyle(nil)
     }
 
     /// Changes the display style of `item`.

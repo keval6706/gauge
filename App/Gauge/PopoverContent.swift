@@ -15,10 +15,7 @@ struct PopoverContent: View {
             HStack {
                 Button("Settings…", systemImage: "gearshape") {
                     dismiss()
-                    // An LSUIElement app is never frontmost on its own; bring the
-                    // Settings window forward instead of opening it behind other apps.
-                    NSApp.activate()
-                    openSettings()
+                    SettingsActivation.open(with: openSettings)
                 }
                 Spacer()
                 Button("Quit Gauge") {

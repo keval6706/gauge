@@ -32,7 +32,15 @@ public struct MenuBarItem: Identifiable {
 
     /// Returns `stored` if this item supports it, otherwise the item's default style.
     public func resolvedStyle(_ stored: MenuBarStyle?) -> MenuBarStyle {
-        guard let stored, supportedStyles.contains(stored) else { return supportedStyles[0] }
+        guard let stored, supportedStyles.contains(stored) else { return defaultStyle }
         return stored
     }
+
+    /// The style saved in `settings` for this item, resolved with `resolvedStyle(_:)`.
+    public func storedStyle(in settings: SettingsStore) -> MenuBarStyle {
+        resolvedStyle(settings.style(itemID: id, default: defaultStyle))
+    }
+
+    /// The first supported style (`init` guarantees there is one).
+    private var defaultStyle: MenuBarStyle { supportedStyles.first ?? .value }
 }

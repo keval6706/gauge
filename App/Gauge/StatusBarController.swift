@@ -45,9 +45,8 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
             setRunning(!shown.isEmpty, feature)
         }
         for (id, entry) in entries where !wanted.contains(id) {
-            entry.popover.performClose(nil)
-            NSStatusBar.system.removeStatusItem(entry.statusItem)
             entries[id] = nil
+            remove(entry)
         }
         Self.logger.info("Menu bar shows \(self.entries.count, privacy: .public) item(s)")
     }
@@ -57,8 +56,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
     // MARK: - Status items
 
     private func show(_ item: MenuBarItem, of feature: any Feature) {
-        let stored = settings.style(itemID: item.id, default: item.supportedStyles[0])
-        let style = item.resolvedStyle(stored)
+        let style = item.storedStyle(in: settings)
         if let entry = entries[item.id] {
             entry.hostingView.rootView = label(for: item, style: style, in: entry.statusItem)
             return
@@ -80,6 +78,19 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
             popover: makePopover(for: feature))
     }
 
+    /// Tears down a status item that is no longer shown. The entry must already be out of
+    /// `entries`; an open popover is closed here and its feature told directly, since the
+    /// delegate callback can no longer find the entry.
+    private func remove(_ entry: Entry) {
+        if entry.popover.isShown {
+            entry.popover.delegate = nil
+            entry.popover.close()
+            entry.feature.detailDidClose()
+        }
+        entry.hostingView.removeFromSuperview()
+        NSStatusBar.system.removeStatusItem(entry.statusItem)
+    }
+
     /// The item's label, resizing the status item to fit whenever its width changes.
     private func label(for item: MenuBarItem, style: MenuBarStyle, in statusItem: NSStatusItem)
         -> AnyView
@@ -89,8 +100,10 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
                 .fixedSize()
                 .padding(.horizontal, Self.labelPadding)
                 .frame(maxHeight: .infinity)
-                .onGeometryChange(for: CGFloat.self, of: \.size.width) { width in
-                    statusItem.length = width
+                // Weak: the status item owns this view through its button, so a strong
+                // capture would keep removed items (and their SwiftUI graphs) alive.
+                .onGeometryChange(for: CGFloat.self, of: \.size.width) { [weak statusItem] width in
+                    statusItem?.length = width
                 })
     }
 

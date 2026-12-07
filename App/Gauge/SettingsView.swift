@@ -26,9 +26,12 @@ struct SettingsView: View {
                 }
             }
             .navigationSplitViewColumnWidth(min: 200, ideal: 215)
+            // System Settings has no sidebar toggle; neither does this window.
+            .toolbar(removing: .sidebarToggle)
         } detail: {
             detail
         }
+        .background(SettingsWindowTracker())
         .navigationTitle("Gauge Settings")
         .frame(minWidth: 680, minHeight: 460)
     }

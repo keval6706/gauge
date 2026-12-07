@@ -1,3 +1,4 @@
+import Foundation
 import GaugeCore
 import SwiftUI
 import Testing
@@ -27,5 +28,21 @@ import Testing
         #expect(MeterRing.clamped(.nan) == 0)
         #expect(MeterRing.clamped(.infinity) == 0)
         #expect(MeterBar.clamped(0.25) == 0.25)
+    }
+
+    @Test func storedStyleReadsSettingsAndFallsBackToDefault() throws {
+        let suite = "MenuBarItemTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = SettingsStore(defaults: defaults)
+        let item = MenuBarItem(
+            id: "x", title: "X", defaultEnabled: true, supportedStyles: [.graph, .ring]
+        ) { _ in AnyView(EmptyView()) }
+
+        #expect(item.storedStyle(in: settings) == .graph)
+        settings.setStyle(.ring, itemID: "x")
+        #expect(item.storedStyle(in: settings) == .ring)
+        settings.setStyle(.bar, itemID: "x")
+        #expect(item.storedStyle(in: settings) == .graph)
     }
 }

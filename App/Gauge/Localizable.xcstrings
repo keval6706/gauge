@@ -1,6 +1,9 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Approve Gauge in System Settings → General → Login Items." : {
+
+    },
     "Bar" : {
 
     },
@@ -23,6 +26,9 @@
 
     },
     "Menu Bar" : {
+
+    },
+    "Open Login Items…" : {
 
     },
     "Quit Gauge" : {

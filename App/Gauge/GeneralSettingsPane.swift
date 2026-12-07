@@ -7,7 +7,7 @@ import SwiftUI
 struct GeneralSettingsPane: View {
     @Bindable var model: SettingsModel
 
-    @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
+    @State private var loginItemStatus = SMAppService.mainApp.status
     @State private var launchAtLoginError: String?
 
     private static let logger = Log.logger(category: "app")
@@ -16,11 +16,7 @@ struct GeneralSettingsPane: View {
         Form {
             Section {
                 Toggle("Launch at login", isOn: launchAtLoginBinding)
-                if let launchAtLoginError {
-                    Label(launchAtLoginError, systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.secondary)
-                        .font(.callout)
-                }
+                launchAtLoginNote
             }
             Section {
                 Picker("Update interval", selection: $model.intervalSeconds) {
@@ -36,10 +32,33 @@ struct GeneralSettingsPane: View {
             }
         }
         .formStyle(.grouped)
+        // The user may have changed Login Items in System Settings while we were away.
+        .onAppear { loginItemStatus = SMAppService.mainApp.status }
     }
 
+    @ViewBuilder private var launchAtLoginNote: some View {
+        if let launchAtLoginError {
+            Label(launchAtLoginError, systemImage: "exclamationmark.triangle.fill")
+                .foregroundStyle(.secondary)
+                .font(.callout)
+        } else if loginItemStatus == .requiresApproval {
+            LabeledContent {
+                Button("Open Login Items…") {
+                    SMAppService.openSystemSettingsLoginItems()
+                }
+            } label: {
+                Text("Approve Gauge in System Settings → General → Login Items.")
+                    .foregroundStyle(.secondary)
+                    .font(.callout)
+            }
+        }
+    }
+
+    /// On once registered, including while macOS waits for the user's approval.
     private var launchAtLoginBinding: Binding<Bool> {
-        Binding(get: { launchAtLogin }, set: setLaunchAtLogin)
+        Binding(
+            get: { loginItemStatus == .enabled || loginItemStatus == .requiresApproval },
+            set: setLaunchAtLogin)
     }
 
     private func setLaunchAtLogin(_ on: Bool) {
@@ -55,6 +74,6 @@ struct GeneralSettingsPane: View {
                 "Launch at login change failed: \(error.localizedDescription, privacy: .public)")
             launchAtLoginError = error.localizedDescription
         }
-        launchAtLogin = SMAppService.mainApp.status == .enabled
+        loginItemStatus = SMAppService.mainApp.status
     }
 }
