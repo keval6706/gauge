@@ -23,4 +23,18 @@ import Testing
     func rate(_ v: Double, _ s: String) {
         #expect(Formatters.bytesPerSecond(v) == s)
     }
+
+    @Test func extremeValuesShowDash() {
+        #expect(Formatters.temperature(celsius: 1e30, unit: .celsius) == "—")
+        #expect(Formatters.temperature(celsius: 1e30, unit: .fahrenheit) == "—")
+        #expect(Formatters.bytesPerSecond(1e30) == "—")
+    }
+
+    @Test(arguments: [
+        (9_960.0, "10 KB/s"), (999_999.0, "1.0 MB/s"), (999.6, "1.0 KB/s"),
+        (-5.0, "0 B/s"),
+    ])
+    func rateBoundaries(_ v: Double, _ s: String) {
+        #expect(Formatters.bytesPerSecond(v) == s)
+    }
 }
