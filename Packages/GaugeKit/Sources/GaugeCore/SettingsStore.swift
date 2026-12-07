@@ -27,6 +27,17 @@ public final class SettingsStore {
         defaults.set(on, forKey: Self.enabledKey(itemID))
     }
 
+    /// The display style chosen for `itemID`, or `default` if never set or unrecognised.
+    public func style(itemID: String, default fallback: MenuBarStyle) -> MenuBarStyle {
+        defaults.string(forKey: Self.styleKey(itemID)).flatMap(MenuBarStyle.init(rawValue:))
+            ?? fallback
+    }
+
+    /// Persists the display style for `itemID`.
+    public func setStyle(_ style: MenuBarStyle, itemID: String) {
+        defaults.set(style.rawValue, forKey: Self.styleKey(itemID))
+    }
+
     /// Sampling interval. Only 1, 2 and 5 seconds are valid; a missing or any
     /// other stored value reads as 2 seconds. Assigning an invalid value is
     /// ignored: nothing is stored and the current value is kept.
@@ -54,6 +65,8 @@ public final class SettingsStore {
         }
         set { defaults.set(newValue.rawValue, forKey: Self.temperatureUnitKey) }
     }
+
+    private static func styleKey(_ itemID: String) -> String { "item.\(itemID).style" }
 
     private static func enabledKey(_ itemID: String) -> String { "item.\(itemID).enabled" }
 }

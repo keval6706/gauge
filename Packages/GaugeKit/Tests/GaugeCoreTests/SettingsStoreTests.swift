@@ -53,3 +53,16 @@ import Testing
         #expect(d.object(forKey: "item.gpu.enabled") as? Bool == true)
     }
 }
+
+extension SettingsStoreTests {
+    @Test func styleRoundTripsAndDefaults() throws {
+        let (d, name) = try makeDefaults()
+        defer { d.removePersistentDomain(forName: name) }
+        let s = SettingsStore(defaults: d)
+        #expect(s.style(itemID: "cpu", default: .value) == .value)
+        s.setStyle(.ring, itemID: "cpu")
+        #expect(s.style(itemID: "cpu", default: .value) == .ring)
+        d.set("bogus", forKey: "item.cpu.style")
+        #expect(s.style(itemID: "cpu", default: .graph) == .graph)
+    }
+}

@@ -1,3 +1,4 @@
+import GaugeCore
 import SwiftUI
 
 /// A single item a feature can show in the menu bar.
@@ -9,19 +10,29 @@ public struct MenuBarItem: Identifiable {
     public let title: LocalizedStringResource
     /// Whether the item is shown before the user customises anything.
     public let defaultEnabled: Bool
-    /// Builds the item's menu bar label.
-    public let label: @MainActor () -> AnyView
+    /// Display styles the item can render; never empty, and the first is the default.
+    public let supportedStyles: [MenuBarStyle]
+    /// Builds the item's menu bar label for the given style.
+    public let label: @MainActor (MenuBarStyle) -> AnyView
 
-    /// Creates a menu bar item.
+    /// Creates a menu bar item. An empty `supportedStyles` falls back to `[.value]`.
     public init(
         id: String,
         title: LocalizedStringResource,
         defaultEnabled: Bool,
-        label: @escaping @MainActor () -> AnyView
+        supportedStyles: [MenuBarStyle],
+        label: @escaping @MainActor (MenuBarStyle) -> AnyView
     ) {
         self.id = id
         self.title = title
         self.defaultEnabled = defaultEnabled
+        self.supportedStyles = supportedStyles.isEmpty ? [.value] : supportedStyles
         self.label = label
+    }
+
+    /// Returns `stored` if this item supports it, otherwise the item's default style.
+    public func resolvedStyle(_ stored: MenuBarStyle?) -> MenuBarStyle {
+        guard let stored, supportedStyles.contains(stored) else { return supportedStyles[0] }
+        return stored
     }
 }
