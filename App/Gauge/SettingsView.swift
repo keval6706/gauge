@@ -18,9 +18,10 @@ struct SettingsView: View {
         case about
     }
 
-    /// Added to the grouped `Form`'s own top inset (20 pt on macOS 27), cancelling it so a
-    /// page's first group starts about 24 pt below the page title, as in the mockups.
-    static let formTopMargin: CGFloat = -20
+    /// Extra inset of a sidebar section title, lining it up with the rows' icons.
+    private static let sectionHeaderLeading: CGFloat = 4
+    /// Moves a sidebar section title up, closer to the row above, as in the mockups.
+    private static let sectionHeaderLift: CGFloat = -3
 
     let model: SettingsModel
     @State private var selection: Pane? = .general
@@ -36,39 +37,34 @@ struct SettingsView: View {
                     detail
                 }
             } else {
-                classicLayout
+                ClassicSettingsLayout {
+                    sidebar
+                } detail: {
+                    detail
+                }
             }
         }
         .background(SettingsWindowTracker())
         .frame(minWidth: 680, minHeight: 460)
     }
 
-    /// macOS 14–15: the system split view, its flush sidebar and its toolbar title.
-    private var classicLayout: some View {
-        NavigationSplitView {
-            sidebar
-                .navigationSplitViewColumnWidth(min: 200, ideal: 215)
-                // System Settings has no sidebar toggle; neither does this window.
-                .toolbar(removing: .sidebarToggle)
-        } detail: {
-            detail
-                .contentMargins(.top, Self.formTopMargin, for: .scrollContent)
-        }
-    }
-
     private var sidebar: some View {
         List(selection: $selection) {
             row("General", symbolName: "gearshape", tint: .gray)
                 .tag(Pane.general)
-            Section("Menu Bar Items") {
+            Section {
                 ForEach(model.entries) { entry in
                     itemRow(entry.item)
                         .tag(Pane.item(entry.id))
                 }
+            } header: {
+                sectionHeader("Menu Bar Items")
             }
-            Section("Gauge") {
+            Section {
                 row("About", symbolName: "info.circle", tint: .gray)
                     .tag(Pane.about)
+            } header: {
+                sectionHeader("Gauge")
             }
         }
         .listStyle(.sidebar)
@@ -94,6 +90,14 @@ struct SettingsView: View {
         }
     }
 
+    /// A sidebar section title, aligned with the rows' icons as in System Settings.
+    private func sectionHeader(_ title: LocalizedStringKey) -> some View {
+        Text(title)
+            .foregroundStyle(.secondary)
+            .padding(.leading, Self.sectionHeaderLeading)
+            .padding(.top, Self.sectionHeaderLift)
+    }
+
     private func row(_ title: LocalizedStringKey, symbolName: String, tint: Color) -> some View {
         Label {
             Text(title)
@@ -112,7 +116,7 @@ struct SettingsView: View {
             Spacer()
             if !model.isEnabled(item) {
                 Text("Off")
-                    .font(.callout)
+                    .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
         }

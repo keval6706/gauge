@@ -14,8 +14,8 @@ struct AboutPane: View {
     private static let blockVerticalPadding: CGFloat = 12
 
     var body: some View {
-        Form {
-            Section {
+        SettingsPage {
+            SettingsGroup {
                 VStack(spacing: Self.lineSpacing) {
                     Image(nsImage: NSApp.applicationIconImage)
                         .resizable()
@@ -33,9 +33,11 @@ struct AboutPane: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, Self.blockVerticalPadding)
             }
-            Section {
+            SettingsGroup {
                 if let sourceURL = Self.sourceURL {
                     Link("Source code on GitHub", destination: sourceURL)
+                        // Keeps the link colour under the group's primary text colour.
+                        .foregroundStyle(.tint)
                 }
                 LabeledContent {
                     Button("Quit Gauge") {
@@ -46,7 +48,6 @@ struct AboutPane: View {
                 }
             }
         }
-        .formStyle(.grouped)
     }
 
     private static var version: String { infoString("CFBundleShortVersionString") }

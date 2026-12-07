@@ -17,8 +17,6 @@ struct ItemSettingsPane: View {
     let model: SettingsModel
     let entry: SettingsModel.Entry
 
-    /// The padding the Form adds around the style row, measured on screen.
-    @State private var rowInset = FormRowInsetReader.fallback
     /// Whether the threshold slider is being dragged; the menu bar updates when it ends.
     @State private var isEditingThreshold = false
 
@@ -26,11 +24,11 @@ struct ItemSettingsPane: View {
     private var options: MenuBarOptions { model.options(item) }
 
     var body: some View {
-        Form {
-            Section {
+        SettingsPage {
+            SettingsGroup {
                 header
             }
-            Section("Menu Bar Style") {
+            SettingsGroup("Menu Bar Style") {
                 styleRow
                 if options.style.showsOptionalValue {
                     Toggle(showValueTitle(options.style), isOn: showValueBinding)
@@ -40,12 +38,11 @@ struct ItemSettingsPane: View {
                 }
             }
             if let settingsView = entry.feature.settingsView {
-                Section("Dropdown") {
+                SettingsGroup("Dropdown") {
                     settingsView
                 }
             }
         }
-        .formStyle(.grouped)
     }
 
     private var header: some View {
@@ -63,30 +60,21 @@ struct ItemSettingsPane: View {
                 }
             }
         }
-        .toggleStyle(.switch)
         .accessibilityLabel(Text("Show \(Text(item.title)) in Menu Bar"))
         .accessibilityHint(Text(item.summary))
     }
 
-    /// The preview strip and the style tiles in one row. Their margins inside the group
-    /// are exact on every page and macOS version: the Form's own row padding is measured
-    /// and only the difference is added.
+    /// The preview strip and the style tiles in one row, with their own margins inside
+    /// the group (14 pt around, 16 pt between strip and tiles).
     private var styleRow: some View {
-        VStack(spacing: 0) {
+        VStack(spacing: StylePicker.topSpacing) {
             MenuBarPreview(item: item, options: options)
-                .padding(.top, margin(MenuBarPreview.topMargin))
-                .padding(.horizontal, margin(MenuBarPreview.horizontalMargin))
             StylePicker(item: item, options: options) { model.setStyle($0, item) }
-                .padding(.top, StylePicker.topSpacing)
-                .padding(.horizontal, margin(StylePicker.horizontalMargin))
-                .padding(.bottom, margin(StylePicker.bottomMargin))
         }
-        .background(FormRowInsetReader { rowInset = $0 })
-    }
-
-    /// The padding that puts content `target` points from the group's edge.
-    private func margin(_ target: CGFloat) -> CGFloat {
-        max(0, target - rowInset)
+        .settingsRowInsets(
+            EdgeInsets(
+                top: MenuBarPreview.topMargin, leading: MenuBarPreview.horizontalMargin,
+                bottom: StylePicker.bottomMargin, trailing: MenuBarPreview.horizontalMargin))
     }
 
     /// "Highlight in red above" with its switch first, then the threshold slider and
@@ -112,8 +100,8 @@ struct ItemSettingsPane: View {
         } label: {
             HStack(spacing: Self.warningSpacing) {
                 Toggle(isOn: warningEnabledBinding) { title }
-                    .toggleStyle(.switch)
                     .labelsHidden()
+                    .fixedSize()
                 title
                     .accessibilityHidden(true)
             }

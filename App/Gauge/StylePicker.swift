@@ -8,8 +8,6 @@ import SwiftUI
 struct StylePicker: View {
     /// Space between the preview strip and the tiles.
     static let topSpacing: CGFloat = 16
-    /// Space left and right of the tile row, from the sides of the Menu Bar Style group.
-    static let horizontalMargin: CGFloat = 14
     /// Space below the tile row, before the group's next row.
     static let bottomMargin: CGFloat = 14
     private static let tileSpacing: CGFloat = 10
