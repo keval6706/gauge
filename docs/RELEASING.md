@@ -1,0 +1,96 @@
+# Releasing Gauge
+
+Releases are built by `.github/workflows/release.yml` when a `v*` tag is pushed. Each
+release has two assets:
+
+- `Gauge-X.Y.Z.dmg`: the app, ad-hoc signed ("unsigned": no Developer ID, not notarized).
+- `appcast.xml`: the Sparkle feed. The feed and the `.dmg` are both signed with the
+  project's EdDSA (Ed25519) key.
+
+## 1. One-time setup
+
+Do these once, before the first release. The workflow refuses to run until they are done.
+
+1. **Make a signing key.** Download `Sparkle-2.10.1.tar.xz` from
+   [Sparkle's releases](https://github.com/sparkle-project/Sparkle/releases/tag/2.10.1)
+   and run `bin/generate_keys`. It stores the private key in your login Keychain and
+   prints the public key.
+2. **Give the private key to GitHub Actions**, without leaving a copy on disk:
+
+   ```sh
+   bin/generate_keys -x private.key
+   gh secret set SPARKLE_ED_PRIVATE_KEY < private.key
+   rm -P private.key
+   ```
+
+3. **Put the public key in the app.** Paste it into `SUPublicEDKey` in
+   `App/Gauge/Info.plist`, replacing `REPLACE_WITH_SPARKLE_PUBLIC_ED_KEY`.
+4. **Replace `OWNER`** with the GitHub account that hosts the repository in:
+   - `UpdateConfiguration.feedURLString` (`App/Gauge/Updates/UpdateConfiguration.swift`),
+   - `PRODUCT_BUNDLE_IDENTIFIER` (both configurations of the `Gauge` and `GaugeTests`
+     targets in `App/Gauge.xcodeproj`),
+   - `AboutPane.sourceURL` (`App/Gauge/AboutPane.swift`).
+
+Until steps 3 and 4 are done, a build never starts Sparkle: it makes no update requests,
+and Settings → General → Updates says "Updates aren't set up in this build."
+
+## 2. Making a release
+
+1. Move the `[Unreleased]` entries in `CHANGELOG.md` under the new version and commit.
+2. Tag and push:
+
+   ```sh
+   git tag vX.Y.Z && git push --tags
+   ```
+
+A tag with a suffix (`v1.2.0-beta.1`) is published as a GitHub prerelease. Prereleases
+never become the "latest" release, so the update feed doesn't offer them.
+
+The workflow sets `CFBundleShortVersionString` from the tag and `CFBundleVersion` from
+`github.run_number`. Sparkle compares `CFBundleVersion`.
+
+**Never rename or recreate `release.yml`.** `github.run_number` restarts at 1 for a new
+workflow file, and Sparkle would then treat every later release as older than the
+installed one.
+
+## 3. The signing key
+
+- The private key never enters the repository. It lives in your Keychain and in the
+  `SPARKLE_ED_PRIVATE_KEY` secret only.
+- **Back up the Keychain item** (`generate_keys -x` to an encrypted backup). If the key is
+  lost, existing installs can never be updated again: they accept only updates signed by
+  the key whose public half they ship with.
+- If the key leaks, generate a new one and publish a release signed with the old key that
+  carries the new public key, then rotate the secret.
+
+## 4. The update feed
+
+The app reads `https://github.com/OWNER/gauge/releases/latest/download/appcast.xml`. GitHub
+redirects `releases/latest/download/` to the newest non-prerelease, so each release only
+uploads its own `appcast.xml`, which lists that release alone.
+
+Info.plist sets `SURequireSignedFeed`, so Sparkle rejects an appcast without a valid
+signature, and `SUVerifyUpdateBeforeExtraction`, so it checks the archive's signature
+before unpacking it. It does not set `SUFeedURL` (the feed is
+`UpdateConfiguration.feedURLString`, in one place), `SUEnableAutomaticChecks` (Sparkle asks
+for consent on the second launch) or `SUEnableSystemProfiling` (a check sends nothing beyond
+the appcast request).
+
+## 5. Library validation (temporary)
+
+The app is ad-hoc signed with the hardened runtime, so neither it nor the embedded
+`Sparkle.framework` has a Team ID, and library validation refuses to load the framework
+("mapping process and mapped file (non-platform) have different Team IDs").
+`App/Gauge/Gauge.entitlements` therefore sets
+`com.apple.security.cs.disable-library-validation`. **Remove that entitlement when
+Developer ID signing arrives**: app and framework will then share a Team ID.
+
+The workflow's smoke launch (step "Check the bundle") fails the release if Sparkle stops
+loading.
+
+## 6. Later: Developer ID and notarization
+
+Signing with a Developer ID certificate and notarizing the `.dmg` is a later, additive
+change (spec §12.2): add the certificate and notarization credentials as secrets, sign in
+the Build step, notarize and staple the `.dmg`, and remove the library-validation
+entitlement above. The Sparkle key and feed stay as they are.

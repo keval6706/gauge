@@ -1,0 +1,138 @@
+# Builds an unsigned (ad-hoc signed) Gauge .dmg and an EdDSA-signed Sparkle appcast for
+# each version tag, and publishes both to a GitHub release. See docs/RELEASING.md.
+#
+# Never rename this file: CFBundleVersion comes from github.run_number, which restarts at 1
+# for a renamed or recreated workflow, and Sparkle would then see every later build as older.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+env:
+  SPARKLE_VERSION: 2.10.1
+  SPARKLE_SHA256: 1a856d2a9edb8e628de88121d7be04cf0e2167f8641650b78fca00b14244cf27
+  APP: build/Build/Products/Release/Gauge.app
+
+jobs:
+  release:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Version
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME is not vMAJOR.MINOR.PATCH[-PRERELEASE]"
+            exit 1
+          fi
+          # CFBundleVersion: monotonic, and what Sparkle compares.
+          BUILD="${{ github.run_number }}"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "BUILD=$BUILD" >> "$GITHUB_ENV"
+
+      - name: Placeholder guard
+        run: |
+          set -euo pipefail
+          if grep -q 'github.com/OWNER/' App/Gauge/Updates/UpdateConfiguration.swift; then
+            echo "::error::Replace OWNER in UpdateConfiguration.feedURLString (docs/RELEASING.md)"
+            exit 1
+          fi
+          KEY="$(/usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' App/Gauge/Info.plist)"
+          if [[ "$KEY" == "REPLACE_WITH_SPARKLE_PUBLIC_ED_KEY" ]]; then
+            echo "::error::Set SUPublicEDKey in App/Gauge/Info.plist (docs/RELEASING.md)"
+            exit 1
+          fi
+
+      - name: Secret guard
+        env:
+          SPARKLE_ED_PRIVATE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$SPARKLE_ED_PRIVATE_KEY" ]]; then
+            echo "::error::The SPARKLE_ED_PRIVATE_KEY repository secret is not set (docs/RELEASING.md)"
+            exit 1
+          fi
+
+      - name: Build
+        # ARCHS=arm64: a generic destination would also build x86_64, which GaugeKit rejects.
+        # CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO keeps get-task-allow out of the release.
+        run: |
+          set -euo pipefail
+          xcodebuild -project App/Gauge.xcodeproj -scheme Gauge -configuration Release \
+            -destination 'generic/platform=macOS' -derivedDataPath build \
+            -onlyUsePackageVersionsFromResolvedFile \
+            ARCHS=arm64 MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD" \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= \
+            CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO \
+            build
+
+      - name: Check the bundle
+        run: |
+          set -euo pipefail
+          codesign --verify --deep --strict "$APP"
+          test -d "$APP/Contents/Frameworks/Sparkle.framework"
+          # Smoke launch: catches Sparkle failing to load under the hardened runtime.
+          "$APP/Contents/MacOS/Gauge" &
+          PID=$!
+          sleep 5
+          if ! kill -0 "$PID"; then
+            echo "::error::Gauge exited within 5 seconds of launch"
+            exit 1
+          fi
+          kill "$PID"
+
+      - name: DMG
+        run: |
+          set -euo pipefail
+          mkdir -p dmg dist
+          cp -R "$APP" dmg/
+          ln -s /Applications dmg/Applications
+          hdiutil create -volname Gauge -srcfolder dmg -fs HFS+ -format UDZO "dist/Gauge-$VERSION.dmg"
+
+      - name: Sparkle tools
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/sparkle"
+          cd "$RUNNER_TEMP/sparkle"
+          gh release download "$SPARKLE_VERSION" --repo sparkle-project/Sparkle \
+            --pattern "Sparkle-$SPARKLE_VERSION.tar.xz" --dir .
+          echo "$SPARKLE_SHA256  Sparkle-$SPARKLE_VERSION.tar.xz" | shasum -a 256 -c
+          tar -xJf "Sparkle-$SPARKLE_VERSION.tar.xz"
+
+      - name: Appcast
+        env:
+          SPARKLE_ED_PRIVATE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$SPARKLE_ED_PRIVATE_KEY" | "$RUNNER_TEMP/sparkle/bin/generate_appcast" --ed-key-file - \
+            --download-url-prefix "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/" \
+            --full-release-notes-url "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${GITHUB_REF_NAME}" \
+            --maximum-deltas 0 -o dist/appcast.xml dist
+          # Patterns pinned against generate_appcast 2.10.1 output.
+          grep -q 'sparkle:edSignature=' dist/appcast.xml
+          grep -q "<sparkle:shortVersionString>$VERSION</sparkle:shortVersionString>" dist/appcast.xml
+          grep -q "<sparkle:version>$BUILD</sparkle:version>" dist/appcast.xml
+          # The feed itself is signed because Info.plist sets SURequireSignedFeed.
+          grep -q '<!-- sparkle-signatures:' dist/appcast.xml
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          PRERELEASE=()
+          if [[ "$VERSION" == *-* ]]; then
+            # Prereleases never become "latest", so the feed doesn't offer them.
+            PRERELEASE=(--prerelease)
+          fi
+          gh release create "$GITHUB_REF_NAME" "dist/Gauge-$VERSION.dmg" dist/appcast.xml \
+            --title "Gauge $VERSION" --generate-notes ${PRERELEASE[@]+"${PRERELEASE[@]}"}
