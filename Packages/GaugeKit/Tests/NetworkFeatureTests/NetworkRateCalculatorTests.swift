@@ -26,18 +26,56 @@ import Testing
     }
 
     @Test func restartWithoutALinkChangeCountsNothing() {
-        // A drop from 1 MB to 3 kB would be a "wrap" of about 4.29 GB: really a restart.
+        // A drop from 1 MB to 3 kB in 1 s would be a "wrap" of about 4.29 GB, about 34 Gb/s:
+        // faster than the 25 Gb/s allowed when the link speed is unknown, so a restart.
         #expect(counterDelta(old: 1_000_000, new: 3_000, linkChanged: false) == 0)
-        // A drop near the top of the range is a genuine wrap of about 1.3 GB.
+        // A drop near the top of the range is a genuine wrap of about 1.3 GB (10.4 Gb/s).
         #expect(counterDelta(old: 3_000_000_000, new: 1_000, linkChanged: false) == 1_294_968_296)
     }
 
     @Test func restartBetweenSnapshotsAddsNoPhantomGigabytes() throws {
-        let old = snapshot([record("en0", in: 2_000_000_000, out: 7)], at: 0)
-        let new = snapshot([record("en0", in: 5_000, out: 9)], at: 1)
+        // On a 1 Gb/s link the ceiling is 12.5 Gb/s; this "wrap" of 2.29 GB in 1 s implies 18 Gb/s.
+        let old = snapshot([record("en0", in: 2_000_000_000, out: 7, baudRate: 1_000_000_000)], at: 0)
+        let new = snapshot([record("en0", in: 5_000, out: 9, baudRate: 1_000_000_000)], at: 1)
         let usage = try #require(networkUsage(from: old, to: new))
         #expect(usage.receivedBytes == 0)
         #expect(usage.sentBytes == 2)
+    }
+
+    @Test func realWrapAtTenGigabitsOverATwoSecondTickIsCounted() throws {
+        // 10 Gb/s for 2 s is 2.5 GB, which crosses 2^32 from 3 GB. The driver reports 1 Gb/s
+        // (the 32-bit field saturates), so the ceiling is the 10 Gb/s floor plus 25%.
+        let bytes: UInt64 = 2_500_000_000
+        let start: UInt32 = 3_000_000_000
+        let end = UInt32(truncatingIfNeeded: UInt64(start) + bytes)
+        let old = snapshot([record("en0", in: start, out: 0, baudRate: 1_000_000_000)], at: 0)
+        let new = snapshot([record("en0", in: end, out: 0, baudRate: 1_000_000_000)], at: 2)
+        let usage = try #require(networkUsage(from: old, to: new))
+        #expect(usage.receivedBytes == bytes)
+        #expect(usage.download == 1_250_000_000)
+    }
+
+    @Test func realWrapOverATwentySecondIntervalIsCounted() throws {
+        // About 1.5 Gb/s for 20 s is 3.75 GB: a wrap larger than 2^31 that is still plausible.
+        let bytes: UInt64 = 3_750_000_000
+        let start: UInt32 = 2_000_000_000
+        let end = UInt32(truncatingIfNeeded: UInt64(start) + bytes)
+        let old = snapshot([record("en0", in: start, out: 0)], at: 0)
+        let new = snapshot([record("en0", in: end, out: 0)], at: 20)
+        let usage = try #require(networkUsage(from: old, to: new))
+        #expect(usage.receivedBytes == bytes)
+    }
+
+    @Test func counterRestartOnAShortTickStillCountsNothing() throws {
+        let old = snapshot([record("en0", in: 900_000, out: 0, baudRate: 1_000_000_000)], at: 0)
+        let new = snapshot([record("en0", in: 4_000, out: 0, baudRate: 1_000_000_000)], at: 1)
+        #expect(try #require(networkUsage(from: old, to: new)).receivedBytes == 0)
+    }
+
+    @Test func wrapCeilingFollowsTheLinkSpeed() {
+        #expect(wrapCeiling(baudRate: nil) == 25_000_000_000)
+        #expect(wrapCeiling(baudRate: 1_000_000_000) == 12_500_000_000)
+        #expect(wrapCeiling(baudRate: 40_000_000_000) == 50_000_000_000)
     }
 
     @Test func absurdRateIsTreatedAsAReset() throws {

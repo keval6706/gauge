@@ -20,3 +20,11 @@ import Testing
         }
     }
 }
+
+@Suite struct InterfaceBaudRateTests {
+    @Test func baudRateIsNilOrPositive() throws {
+        for record in try NetworkInterfaces.current() {
+            if let baud = record.baudRate { #expect(baud > 0) }
+        }
+    }
+}

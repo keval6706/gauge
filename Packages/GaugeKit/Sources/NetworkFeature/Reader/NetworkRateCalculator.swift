@@ -42,25 +42,42 @@ public struct NetworkUsage: Sendable, Equatable {
     }
 }
 
-/// A wrapped delta larger than this is a counter restart, not a wrap: crossing 2^31 bytes
-/// in one tick would take well over 10 Gb/s, where a 32-bit counter is meaningless anyway.
-let largestPlausibleWrap: UInt32 = 1 << 31
+/// Bits per byte, for comparing byte counts with link speeds.
+let bitsPerByte = 8.0
+/// The lowest link speed a wrap is judged against, 10 Gb/s: the 32-bit baud field
+/// under-reports fast links, so slower reported speeds are lifted to this.
+let minimumWrapCeilingBitsPerSecond = 10_000_000_000.0
+/// Headroom over the link speed before an implied rate is called impossible.
+let wrapCeilingHeadroom = 1.25
+/// The ceiling when the interface reports no link speed, 25 Gb/s.
+let unknownLinkWrapCeilingBitsPerSecond = 25_000_000_000.0
 
 /// The fastest rate believed, 100 Gb/s in bytes per second; anything faster is a reset.
 let fastestPlausibleRate: Double = 12_500_000_000
 
-/// The bytes a 32-bit interface counter advanced from `old` to `new`.
+/// The fastest rate, in bits per second, a counter wrap on a link of `baudRate` can imply:
+/// the link speed (at least 10 Gb/s) plus 25%, or 25 Gb/s when the speed is unknown.
+func wrapCeiling(baudRate: UInt64?) -> Double {
+    guard let baudRate else { return unknownLinkWrapCeilingBitsPerSecond }
+    return max(Double(baudRate), minimumWrapCeilingBitsPerSecond) * wrapCeilingHeadroom
+}
+
+/// The bytes a 32-bit interface counter advanced from `old` to `new` over `seconds`.
 ///
 /// The counters wrap at 2^32, so a smaller `new` normally means a wrap. When the link
 /// changed in between (the adapter reattached) and `new` is smaller, the counter restarted
-/// at zero instead, so all of `new` is new traffic. A smaller `new` that would mean a wrap
-/// of more than ``largestPlausibleWrap`` is a restart the link time missed, and counts 0
-/// rather than about 4 GB.
-func counterDelta(old: UInt32, new: UInt32, linkChanged: Bool) -> UInt64 {
+/// at zero instead, so all of `new` is new traffic. A smaller `new` with no link change is
+/// judged by the rate the wrap implies: at or below `ceiling` (bits per second, see
+/// ``wrapCeiling(baudRate:)``) it is a wrap; faster, it is a restart the link time missed,
+/// and counts 0 rather than up to 4 GB.
+func counterDelta(
+    old: UInt32, new: UInt32, linkChanged: Bool, seconds: Double = 1,
+    ceiling: Double = unknownLinkWrapCeilingBitsPerSecond
+) -> UInt64 {
     guard new < old else { return UInt64(new - old) }
     if linkChanged { return UInt64(new) }
-    let wrapped = new &- old
-    return wrapped > largestPlausibleWrap ? 0 : UInt64(wrapped)
+    let wrapped = UInt64(new &- old)
+    return Double(wrapped) * bitsPerByte / seconds <= ceiling ? wrapped : 0
 }
 
 /// `bytes` over `seconds`, or 0 when that is faster than ``fastestPlausibleRate``, which
@@ -89,10 +106,15 @@ func networkUsage(from old: NetworkSnapshot, to new: NetworkSnapshot) -> Network
     for current in new.interfaces where isCounted(current.name, ports: new.ports) {
         guard let before = previous[current.name] else { continue }
         let linkChanged = before.lastChange != current.lastChange
+        let ceiling = wrapCeiling(baudRate: current.baudRate ?? before.baudRate)
         let inBytes = plausibleDelta(
-            counterDelta(old: before.bytesIn, new: current.bytesIn, linkChanged: linkChanged), over: seconds)
+            counterDelta(
+                old: before.bytesIn, new: current.bytesIn, linkChanged: linkChanged, seconds: seconds,
+                ceiling: ceiling), over: seconds)
         let outBytes = plausibleDelta(
-            counterDelta(old: before.bytesOut, new: current.bytesOut, linkChanged: linkChanged), over: seconds)
+            counterDelta(
+                old: before.bytesOut, new: current.bytesOut, linkChanged: linkChanged, seconds: seconds,
+                ceiling: ceiling), over: seconds)
         received += inBytes
         sent += outBytes
         rates.append(

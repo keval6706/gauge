@@ -20,6 +20,9 @@ public struct InterfaceRecord: Sendable, Equatable {
     public var bytesOut: UInt32
     /// When the interface last changed state (`if_data.ifi_lastchange`), in microseconds.
     public var lastChange: Int64
+    /// The link speed in bits per second (`if_data.ifi_baudrate`), or `nil` when the driver
+    /// reports none. The field is 32-bit, so links of 4.3 Gb/s and faster saturate it.
+    public var baudRate: UInt64?
     /// Numeric IPv4 addresses, in the order the kernel lists them.
     public var ipv4: [String]
     /// Numeric IPv6 addresses (link-local ones carry a `%` zone suffix).
@@ -28,7 +31,7 @@ public struct InterfaceRecord: Sendable, Equatable {
     /// Creates a record.
     public init(
         name: String, isUp: Bool, isRunning: Bool, isLoopback: Bool, bytesIn: UInt32, bytesOut: UInt32,
-        lastChange: Int64, ipv4: [String], ipv6: [String]
+        lastChange: Int64, baudRate: UInt64? = nil, ipv4: [String], ipv6: [String]
     ) {
         self.name = name
         self.isUp = isUp
@@ -37,6 +40,7 @@ public struct InterfaceRecord: Sendable, Equatable {
         self.bytesIn = bytesIn
         self.bytesOut = bytesOut
         self.lastChange = lastChange
+        self.baudRate = baudRate
         self.ipv4 = ipv4
         self.ipv6 = ipv6
     }
@@ -94,6 +98,7 @@ public enum NetworkInterfaces {
             if let data = entry.ifa_data?.assumingMemoryBound(to: if_data.self).pointee {
                 updated.bytesIn = data.ifi_ibytes
                 updated.bytesOut = data.ifi_obytes
+                updated.baudRate = data.ifi_baudrate > 0 ? UInt64(data.ifi_baudrate) : nil
                 updated.lastChange =
                     Int64(data.ifi_lastchange.tv_sec) * microsecondsPerSecond + Int64(data.ifi_lastchange.tv_usec)
             }

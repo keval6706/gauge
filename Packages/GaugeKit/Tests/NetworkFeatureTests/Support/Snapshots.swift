@@ -36,9 +36,9 @@ func snapshot(
 /// An up, running interface named `name` with the given counters and addresses.
 func record(
     _ name: String, in bytesIn: UInt32, out bytesOut: UInt32, lastChange: Int64 = 0, isRunning: Bool = true,
-    ipv4: [String] = [], ipv6: [String] = []
+    baudRate: UInt64? = nil, ipv4: [String] = [], ipv6: [String] = []
 ) -> InterfaceRecord {
     InterfaceRecord(
         name: name, isUp: true, isRunning: isRunning, isLoopback: name.hasPrefix("lo"), bytesIn: bytesIn,
-        bytesOut: bytesOut, lastChange: lastChange, ipv4: ipv4, ipv6: ipv6)
+        bytesOut: bytesOut, lastChange: lastChange, baudRate: baudRate, ipv4: ipv4, ipv6: ipv6)
 }
