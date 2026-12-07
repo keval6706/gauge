@@ -117,8 +117,8 @@ public protocol Feature: AnyObject {
 ### 5.3 Registration
 `App/FeatureRegistry.swift` holds the only list of features:
 ```swift
-let allFeatures: [any Feature] = [CPUFeature(), MemoryFeature(), SensorsFeature(),
-                                  NetworkFeature(), DiskFeature(), BatteryFeature()]
+let allFeatures: [any Feature] = [CPUMonitor(), MemoryMonitor(), SensorsMonitor(),
+                                  NetworkMonitor(), DiskMonitor(), BatteryMonitor()]
 ```
 Adding a feature = new folder in `Packages/GaugeKit/Sources/<Name>Feature`, a target entry in `Package.swift`, and one line here.
 
