@@ -48,14 +48,14 @@ Today each dropdown graph shows about the last 10 minutes, held in memory, and s
   Expected total: a few MB. Low CPU, because Gauge already reads these values for the menu bar.
 - **Settings:** a "Keep history" toggle in General, on by default, plus a Clear History button.
 - **Series per item:**
-  - Network: upload drawn above the zero line and download below it, mirrored.
+  - Network: download drawn above the zero line and upload below it, mirrored, as in the dropdown.
   - CPU: total usage.
   - Memory: used and pressure.
   - Temperature: the user-selected sensors.
   - Fans: speed per fan.
   - Disk: read and write throughput.
   - Battery: charge level and power.
-- **Viewing:** clicking the small graph already in each dropdown opens a larger history window beside it, with a 1 Hour / 24 Hours / 7 Days / 30 Days picker.
+- **Viewing:** resting the pointer on the small graph already in each dropdown opens a larger history popover beside it, with a 1 Hour / 24 Hours / 7 Days / 30 Days picker.
   - Draw it with Swift Charts in Gauge's own native style. It must not imitate any other app's look.
   - Hovering over the chart shows the time and value.
 - **Delivery:** two stages. Stage 1: recorder, store, settings and the Network chart. Stage 2: the other six items.
@@ -100,8 +100,9 @@ GaugeCore   HistoryRange (the four tiers), HistoryValue, HistoryPoint, HistorySo
 HistoryKit  HistoryStore (actor, SQLite), HistoryRecorder (@MainActor), Bucket maths,
             Downsampler, HistoryClock, HistoryLocation
 GaugeUI     Feature gains historyCharts; HistoryChartSpec, HistoryChartView, HistoryWindowView,
-            OpenHistoryAction + .opensHistory(of:) on dropdown graphs, panel placement maths
-App         HistoryPanelController (NSPanel), wiring in AppDelegate, General settings rows
+            ShowHistoryOnHoverAction + .showsHistoryOnHover(of:) on dropdown graphs, the shared
+            HoverPopoverController
+App         per-dropdown hover action and session range, wiring in AppDelegate, General settings rows
 ```
 
 - `HistorySource` (`GaugeCore`, `@MainActor`) has `historySourceID: FeatureID` and `historyValues() -> [HistoryValue]`. `Feature` refines it, with a default that returns `[]`, so a feature without history needs no code.
@@ -178,10 +179,10 @@ Recording uses only values the running features already read every tick. Nothing
 
 ### 5.9 The history window
 
-- **Container: an `NSPanel`, not a popover.** A popover anchored to a transient popover closes with it and can't be resized. The panel is titled ("Network History"), closable and resizable, uses the standard window material, and has `hidesOnDeactivate = false`. One panel is reused: opening another item's history replaces its content.
-- **Placement:** beside the dropdown, top edges aligned, 8 pt gap, on the left if it fits in the screen's visible frame, else on the right, else clamped inside the visible frame. The dropdown stays open when the panel appears (the panel is ordered front without stealing key). Clicking into the panel closes the transient dropdown as usual, and the panel stays.
-- **Size:** default 600 pt wide; 320 pt tall for one chart plus 200 pt for each extra chart (Sensors and Battery have two); minimum 480 × 300. The size is kept for the session.
-- **Dismissal:** close button, Esc, ⌘W. It stays open when the dropdown closes.
+- **Container: a popover beside the dropdown, opened on hover** (it replaced the planned click-opened `NSPanel`). Resting the pointer on the dropdown's graph for 0.3 s opens an `NSPopover` (`behavior = .applicationDefined`), so it has the dropdown's own background. Its content takes the first click, and range clicks keep both the history popover and the dropdown open.
+- **Placement:** on the left of the dropdown if it fits in the screen's visible frame, else on the right, else on the side with more room. Its arrow sits on the dropdown's edge, level with the graph's centre.
+- **Size:** 460 pt wide; 300 pt tall for one chart plus 200 pt for each extra chart (Sensors and Battery have two), no taller than the screen's visible height allows.
+- **Dismissal:** 0.25 s after the pointer has left both the graph and the popover; the first Esc (the next one closes the dropdown); and whenever the dropdown closes. Its content is dropped on close.
 - **Content:** a segmented `Picker` ("1 Hour", "24 Hours", "7 Days", "30 Days", default 24 Hours, remembered for the session) at the top, then one section per chart (no boxes or cards): a `.headline` title and a Swift Charts chart.
   - **Marks:** the average as a `LineMark` (1.5 pt) in the series' `GaugeColor`, and the min–max band as an `AreaMark` at 0.2 opacity of the same colour, so spikes show as the band's top edge. Network and Disk use the mirrored layout with a zero `RuleMark` in `separatorColor`. Battery power is signed with a zero rule.
   - **Colours:** the existing `GaugeColor` meanings (upload red, download blue, disk read green and write orange, memory used blue and pressure green, battery charge green, hottest temperature orange). The history window adds a few lines the dropdowns never draw, so `GaugeColor` gains system colours for them: CPU, GPU and SoC temperature groups `.blue`, `.purple` and `.teal`; fans `.cyan`, `.mint` and `.indigo` in turn; battery power `.yellow`.
@@ -189,13 +190,13 @@ Recording uses only values the running features already read every tick. Nothing
   - **Legend:** the existing `LegendRow` beneath each chart, showing each series' value at the hovered time, or the latest value.
   - **Hover:** `chartOverlay` plus `onContinuousHover` finds the nearest bucket (binary search), only within the gap threshold. It draws a vertical `RuleMark` and a small annotation with the time (hour and minute; weekday and day added for 7 and 30 days) and each series' average, adding "min–max" for buckets coarser than 2 s.
   - **Empty state:** `ContentUnavailableView` "No History Yet" when the range has no points; "History Is Off" with a button to General when history is off.
-  - **Refresh:** every 10 s for 1 Hour, every 60 s otherwise, while the panel is visible.
+  - **Refresh:** every 10 s for 1 Hour, every 60 s otherwise, while the popover is open.
 - **Accessibility:**
-  - Each chart is one element: label "Network history, last 24 hours", value a summary per series ("Upload: average 120 KB/s, peak 8.4 MB/s at 14:05").
+  - Each chart is one element: label "Network history, last 24 hours", value a summary per series ("Download: average 120 KB/s, peak 8.4 MB/s at 14:05").
   - Each chart supplies `accessibilityChartDescriptor` (`AXChartDescriptorRepresentable`): a date x-axis, a value y-axis and one `AXDataSeriesDescriptor` per series of averages. This gives VoiceOver's Audio Graph for little code, so it is in.
-  - The picker is a standard control; the panel title names the item.
+  - The picker is a standard control; each chart's title names what it shows.
   - Range changes animate only when Reduce Motion is off.
-- **Opening it:** the dropdown's graph view gets `.opensHistory(of: FeatureID)`. When the app provides an `OpenHistoryAction` in the environment (history on and the store open), the graph becomes a plain button with `.help("Show History")`, the accessibility hint "Shows history", the button trait, and a small `arrow.up.left.and.arrow.down.right` glyph in `.secondary` at its top-right corner while hovered. Otherwise the graph is unchanged.
+- **Opening it:** the dropdown's graph view gets `.showsHistoryOnHover(of: FeatureID)`. The app puts a `ShowHistoryOnHoverAction` in each dropdown's environment while that feature's history can be shown (history on, the store open, the feature has charts), checked again each time the dropdown opens. Otherwise the graph is unchanged.
 
 ### 5.10 Tests
 
@@ -213,7 +214,7 @@ Recording uses only values the running features already read every tick. Nothing
 
 **Decided by the user:** everything in §3.
 
-**Designer calls (this document):** SQLite (§4.1); pull after tick (§4.2); `HistoryKit` (§4.3); the schema, flush cadence and rollup-from-finer-tier (§5.2, §5.3); the background series table (§5.4); gap threshold and skipping the first tick after wake (§5.5); backward-jump purge (§5.6); rename-aside on newer schema and delete-on-corruption (§5.7); "off" deletes the file (§5.8); `NSPanel` placement and dismissal (§5.9).
+**Designer calls (this document):** SQLite (§4.1); pull after tick (§4.2); `HistoryKit` (§4.3); the schema, flush cadence and rollup-from-finer-tier (§5.2, §5.3); the background series table (§5.4); gap threshold and skipping the first tick after wake (§5.5); backward-jump purge (§5.6); rename-aside on newer schema and delete-on-corruption (§5.7); "off" deletes the file (§5.8); the hover popover's placement and dismissal (§5.9).
 
 **Left to the builder:** exact paddings and annotation layout inside the ranges above; axis tick counts; the empty-state symbols.
 
@@ -222,4 +223,4 @@ Recording uses only values the running features already read every tick. Nothing
 1. **Hidden items don't record.** "Every item records all the time" is read as every *shown* item (§5.4). The alternative keeps every available feature running while history is on, at the cost of background reads for items the user hid (Disk and Fans are hidden by default).
 2. **"Keep history" off deletes the file** (§5.8). The alternative keeps old data until Clear History or until it ages out, with no new recording.
 3. **"The user-selected sensors"** is read as the hottest sensor plus the CPU, GPU and SoC groups the user shows in the Sensors settings (§5.4). Gauge has no per-sensor picker; recording other groups would mean reading their SMC keys in the background.
-4. **Network orientation differs from the dropdown.** The approved history puts upload above and download below; the dropdown's graph (native-ui §5.2) puts download above. The plan follows the approval. Disk keeps the dropdown's read-above, write-below.
+4. **Network orientation matches the dropdown.** History puts download above and upload below, as the dropdown's graph (native-ui §5.2) and the approved hover prototype do. Disk keeps the dropdown's read-above, write-below.
