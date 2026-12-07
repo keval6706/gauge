@@ -15,6 +15,8 @@ public final class CPUMonitor: Feature {
     public static let id: FeatureID = "cpu"
     /// User-visible name.
     public static let displayName: LocalizedStringResource = "CPU"
+    /// SF Symbol shown in Settings, `"cpu"`.
+    public static let symbolName = "cpu"
 
     /// The feature's observable state.
     let model: CPUModel

@@ -10,6 +10,8 @@ public protocol Feature: AnyObject {
     static var id: FeatureID { get }
     /// User-visible name of the feature.
     static var displayName: LocalizedStringResource { get }
+    /// SF Symbol name representing the feature, shown beside its name in Settings.
+    static var symbolName: String { get }
     /// Whether the feature can run on this machine.
     var isAvailable: Bool { get }
     /// Items this feature contributes to the menu bar.

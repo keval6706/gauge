@@ -1,0 +1,54 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Bar" : {
+
+    },
+    "Celsius" : {
+
+    },
+    "Fahrenheit" : {
+
+    },
+    "Gauge Settings" : {
+
+    },
+    "General" : {
+
+    },
+    "Graph" : {
+
+    },
+    "Launch at login" : {
+
+    },
+    "Menu Bar" : {
+
+    },
+    "Quit Gauge" : {
+
+    },
+    "Ring" : {
+
+    },
+    "Settings…" : {
+
+    },
+    "Show %@ in the menu bar" : {
+
+    },
+    "Style" : {
+
+    },
+    "Temperature unit" : {
+
+    },
+    "Update interval" : {
+
+    },
+    "Value" : {
+
+    }
+  },
+  "version" : "1.0"
+}

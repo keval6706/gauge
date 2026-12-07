@@ -33,6 +33,7 @@ import Testing
     @Test func contributesOneCPUItemInEveryStyle() {
         let monitor = CPUMonitor(reader: FakeCPUReader([]))
         #expect(CPUMonitor.id == "cpu")
+        #expect(CPUMonitor.symbolName == "cpu")
         #expect(monitor.menuBarItems.map(\.id) == ["cpu"])
         #expect(monitor.menuBarItems.first?.supportedStyles == [.value, .graph, .ring, .bar])
     }
