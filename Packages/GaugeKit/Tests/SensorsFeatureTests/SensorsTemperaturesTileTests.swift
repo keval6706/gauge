@@ -35,12 +35,10 @@ import Testing
         #expect(SensorsTemperaturesTile.accessibilityState(isExpanded: true) == "Expanded")
     }
 
-    /// The list is revealed with an animation. It collapses at once: the popover shrinks in
-    /// one step, so an animated collapse would be cut off at the bottom while it runs.
-    @Test func onlyExpandingAnimatesAndReduceMotionNeverDoes() {
-        #expect(SensorsTemperaturesTile.listAnimation(expanding: true, reduceMotion: false) != nil)
-        #expect(SensorsTemperaturesTile.listAnimation(expanding: false, reduceMotion: false) == nil)
-        #expect(SensorsTemperaturesTile.listAnimation(expanding: true, reduceMotion: true) == nil)
+    /// The list slides in and out the same way, and Reduce Motion makes both instant.
+    @Test func expandingAndCollapsingAnimateUnlessReduceMotion() {
+        #expect(SensorsTemperaturesTile.listAnimation(reduceMotion: false) != nil)
+        #expect(SensorsTemperaturesTile.listAnimation(reduceMotion: true) == nil)
         #expect(SensorsTemperaturesTile.chevronAnimation(reduceMotion: false) != nil)
         #expect(SensorsTemperaturesTile.chevronAnimation(reduceMotion: true) == nil)
     }

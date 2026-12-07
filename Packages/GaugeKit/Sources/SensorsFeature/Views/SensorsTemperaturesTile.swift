@@ -52,22 +52,22 @@ struct SensorsTemperaturesTile: View {
             : String(localized: "Collapsed", bundle: .module)
     }
 
-    /// How the list appears or goes. Expanding reveals it from the top. Collapsing is
-    /// instant: the popover shrinks in one step, so an animated collapse would be cut off
-    /// at the bottom while it ran. `nil` (instant) with Reduce Motion on.
-    static func listAnimation(expanding: Bool, reduceMotion: Bool) -> Animation? {
-        expanding && !reduceMotion ? .snappy(duration: 0.25) : nil
+    /// How the list slides down into view and back up out of it: as long as, and with the
+    /// same curve as, the dropdown's own resize, so the two move together. `nil` (instant)
+    /// with Reduce Motion on.
+    static func listAnimation(reduceMotion: Bool) -> Animation? {
+        reduceMotion ? nil : .easeInOut(duration: 0.25)
     }
 
     /// The chevron's quarter turn, both ways; `nil` (instant) with Reduce Motion on.
     static func chevronAnimation(reduceMotion: Bool) -> Animation? {
-        reduceMotion ? nil : .snappy(duration: 0.2)
+        reduceMotion ? nil : .easeInOut(duration: 0.2)
     }
 
     /// The whole row, chevron and title across the tile's width, toggles the list.
     private var showAllRow: some View {
         Button {
-            withAnimation(Self.listAnimation(expanding: !isShowingAll, reduceMotion: reduceMotion)) {
+            withAnimation(Self.listAnimation(reduceMotion: reduceMotion)) {
                 isShowingAll.toggle()
             }
         } label: {
@@ -88,9 +88,9 @@ struct SensorsTemperaturesTile: View {
         .accessibilityValue(Text(verbatim: Self.accessibilityState(isExpanded: isShowingAll)))
     }
 
-    /// Every sensor while expanded. The list's frame grows and shrinks with the animation
-    /// and clips the rows, so they are revealed from the top rather than drawn over the
-    /// tile below.
+    /// Every sensor while expanded. The rows slide down from the top edge of their area
+    /// and back up out of it; the area grows and shrinks with them and clips them, so they
+    /// never draw over the tile below.
     private var sensorList: some View {
         VStack(alignment: .leading, spacing: 0) {
             if isShowingAll {
@@ -101,7 +101,7 @@ struct SensorsTemperaturesTile: View {
                     }
                 }
                 .padding(.top, Self.listTopPadding)
-                .transition(.opacity)
+                .transition(.move(edge: .top))
             }
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)

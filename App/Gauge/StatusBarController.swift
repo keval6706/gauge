@@ -16,7 +16,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         let hostingView: StatusItemHostingView
         let popover: NSPopover
         /// The popover's content controller; its root view is refreshed before each show.
-        let popoverContent: NSHostingController<PopoverContent>
+        let popoverContent: DropdownPopoverController
     }
 
     private let features: [any Feature]
@@ -200,10 +200,10 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
 
     // MARK: - Popovers
 
-    /// A transient popover sized to its SwiftUI content (`.preferredContentSize`), so it is
-    /// never taller than the dropdown.
+    /// A transient popover sized to its SwiftUI content, so it is never taller than the
+    /// dropdown; ``DropdownPopoverController`` animates size changes while it is shown.
     private func makePopover(for feature: any Feature)
-        -> (NSPopover, NSHostingController<PopoverContent>)
+        -> (NSPopover, DropdownPopoverController)
     {
         let popover = NSPopover()
         popover.behavior = .transient
@@ -214,9 +214,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         ) { [weak popover] in
             popover?.performClose(nil)
         }
-        let controller = NSHostingController(rootView: content)
-        controller.sizingOptions = .preferredContentSize
-        popover.contentViewController = controller
+        let controller = DropdownPopoverController(content: NSHostingController(rootView: content), popover: popover)
         return (popover, controller)
     }
 
@@ -230,9 +228,10 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
             // Cap the dropdown for the screen this status item is on, not the main screen.
             // Set synchronously on the root view so the popover opens at its final size.
             // History is checked again on every open: the store opens after launch.
-            entry.popoverContent.rootView = entry.popoverContent.rootView
-                .onScreen(ofVisibleHeight: sender.window?.screen?.visibleFrame.height)
-                .showingHistory(historyHoverAction(for: entry.feature))
+            entry.popoverContent.setRootView(
+                entry.popoverContent.content.rootView
+                    .onScreen(ofVisibleHeight: sender.window?.screen?.visibleFrame.height)
+                    .showingHistory(historyHoverAction(for: entry.feature)))
             DropdownActivation.open(with: activator) {
                 entry.popover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
             } window: {
@@ -279,8 +278,8 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
 
     /// Re-reads whether `entry`'s graph shows history, after history was turned on or off.
     private func refreshHistoryHover(_ entry: Entry) {
-        entry.popoverContent.rootView = entry.popoverContent.rootView.showingHistory(
-            historyHoverAction(for: entry.feature))
+        entry.popoverContent.setRootView(
+            entry.popoverContent.content.rootView.showingHistory(historyHoverAction(for: entry.feature)))
     }
 
     private func feature(for popover: NSPopover) -> (any Feature)? {

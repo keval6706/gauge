@@ -14,6 +14,8 @@ struct PopoverContent: View {
     let visibleHeight: CGFloat?
     /// Shows the feature's history on hover over its graph; nil while it can't be shown.
     let historyHover: ShowHistoryOnHoverAction?
+    /// Told the content's height whenever it changes, so the popover can follow it.
+    var heightChanged: (@MainActor (CGFloat) -> Void)?
     /// Closes the popover after a menu item's action runs.
     let dismiss: @MainActor () -> Void
 
@@ -28,7 +30,7 @@ struct PopoverContent: View {
     func onScreen(ofVisibleHeight visibleHeight: CGFloat?) -> PopoverContent {
         PopoverContent(
             detail: detail, menuItems: menuItems, visibleHeight: visibleHeight, historyHover: historyHover,
-            dismiss: dismiss)
+            heightChanged: heightChanged, dismiss: dismiss)
     }
 
     /// A copy of this content whose graph shows history on hover with `historyHover`, or
@@ -36,7 +38,14 @@ struct PopoverContent: View {
     func showingHistory(_ historyHover: ShowHistoryOnHoverAction?) -> PopoverContent {
         PopoverContent(
             detail: detail, menuItems: menuItems, visibleHeight: visibleHeight, historyHover: historyHover,
-            dismiss: dismiss)
+            heightChanged: heightChanged, dismiss: dismiss)
+    }
+
+    /// A copy of this content that tells `heightChanged` its height whenever it changes.
+    func reportingHeight(to heightChanged: @escaping @MainActor (CGFloat) -> Void) -> PopoverContent {
+        PopoverContent(
+            detail: detail, menuItems: menuItems, visibleHeight: visibleHeight, historyHover: historyHover,
+            heightChanged: heightChanged, dismiss: dismiss)
     }
 
     var body: some View {
@@ -51,8 +60,11 @@ struct PopoverContent: View {
         }
         .padding(.bottom, Self.bottomPadding)
         .frame(width: DropdownContainer<EmptyView, EmptyView>.width)
-        // Keep the content at the top while the popover resizes to it, instead of centred
-        // in the old, taller window (which made a shrinking dropdown jump).
+        // Lay out at the content's own height, not the popover's, and keep it at the top
+        // while the popover follows that height (DropdownPopoverController). Laid out
+        // at the popover's height mid-animation, a dropdown would switch to scrolling.
+        .fixedSize(horizontal: false, vertical: true)
+        .onGeometryChange(for: CGFloat.self, of: \.size.height) { height in heightChanged?(height) }
         .frame(maxHeight: .infinity, alignment: .top)
         .environment(\.dropdownVisibleHeight, visibleHeight)
         .environment(\.dropdownMenuItemCount, menuItems.count + 1)
