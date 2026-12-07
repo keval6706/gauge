@@ -22,16 +22,29 @@ final class DropdownPopoverController: NSViewController {
     /// The resize in progress, if any.
     private var resize: DropdownResize?
     private var displayLink: CADisplayLink?
+    /// The heights of the connected screens.
+    private let screenHeights: @MainActor () -> [CGFloat]
 
     /// Holds `content` in `popover`, which this controller becomes the content of.
-    init(content: NSHostingController<PopoverContent>, popover: NSPopover) {
+    ///
+    /// - Parameter screenHeights: The heights of the connected screens; tests pass their own.
+    init(
+        content: NSHostingController<PopoverContent>, popover: NSPopover,
+        screenHeights: @escaping @MainActor () -> [CGFloat] = { NSScreen.screens.map(\.frame.height) }
+    ) {
         self.content = content
         self.popover = popover
+        self.screenHeights = screenHeights
         super.init(nibName: nil, bundle: nil)
         content.sizingOptions = []
         addChild(content)
         reportHeights()
         popover.contentViewController = self
+        // A taller screen connected later needs a taller hosting view. The center drops this
+        // selector-based observer by itself when the controller goes away.
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(screensChanged), name: NSApplication.didChangeScreenParametersNotification,
+            object: nil)
     }
 
     @available(*, unavailable)
@@ -53,15 +66,21 @@ final class DropdownPopoverController: NSViewController {
         let container = TopAnchoredView(frame: NSRect(origin: .zero, size: fittingSize()))
         // One height for good: resizing the hosting view, even once per resize, makes
         // SwiftUI move the content while it animates. The popover's edge clips it instead.
-        content.view.frame = NSRect(x: 0, y: 0, width: container.bounds.width, height: Self.contentHeight)
+        content.view.frame = NSRect(x: 0, y: 0, width: container.bounds.width, height: contentHeight)
         content.view.autoresizingMask = [.width]
         container.addSubview(content.view)
         view = container
     }
 
     /// The hosting view's height: as tall as the tallest screen, so no dropdown outgrows it.
-    private static var contentHeight: CGFloat {
-        NSScreen.screens.map(\.frame.height).max() ?? 2_000
+    private var contentHeight: CGFloat {
+        screenHeights().max() ?? 2_000
+    }
+
+    /// Follows the tallest screen when displays are connected, removed or rearranged.
+    @objc private func screensChanged(_ notification: Notification) {
+        guard isViewLoaded else { return }
+        content.view.frame.size.height = contentHeight
     }
 
     override func viewWillAppear() {
