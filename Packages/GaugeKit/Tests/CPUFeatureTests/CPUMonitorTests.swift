@@ -191,10 +191,12 @@ import Testing
     @Test func changingProcessesWhileClosedDoesNotSample() async throws {
         let reader = FakeCPUReader([])
         let preferences = try preferences(topProcessCount: 0)
-        _ = CPUMonitor(reader: reader, preferences: preferences)
+        // Kept alive to the end: a released monitor never sees the change.
+        let monitor = CPUMonitor(reader: reader, preferences: preferences)
         preferences.topProcessCount = 10
         try await Task.sleep(for: .milliseconds(50))
         #expect(reader.readCount == 0)
+        withExtendedLifetime(monitor) {}
     }
 
     @Test func offersActivityMonitorMenuItem() throws {
