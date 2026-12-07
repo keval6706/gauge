@@ -1,4 +1,5 @@
 import Foundation
+import GaugeCore
 import Observation
 
 /// The Network dropdown's options, stored in `UserDefaults`.
@@ -50,8 +51,8 @@ final class NetworkPreferences {
     /// Loads the options from `defaults`, falling back to the defaults for missing values.
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        self.showWiFiName = defaults.object(forKey: Key.showWiFiName) as? Bool ?? false
-        self.showInactiveAdapters = defaults.object(forKey: Key.showInactiveAdapters) as? Bool ?? true
-        self.showPublicAddress = defaults.object(forKey: Key.showPublicAddress) as? Bool ?? false
+        self.showWiFiName = defaults.flag(forKey: Key.showWiFiName, default: false)
+        self.showInactiveAdapters = defaults.flag(forKey: Key.showInactiveAdapters, default: true)
+        self.showPublicAddress = defaults.flag(forKey: Key.showPublicAddress, default: false)
     }
 }

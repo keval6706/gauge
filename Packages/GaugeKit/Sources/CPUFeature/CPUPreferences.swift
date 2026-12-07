@@ -1,4 +1,5 @@
 import Foundation
+import GaugeCore
 import Observation
 
 /// The CPU dropdown's options, stored in `UserDefaults`.
@@ -52,7 +53,7 @@ final class CPUPreferences {
     /// Loads the options from `defaults`, falling back to the defaults for missing or invalid values.
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        self.showCores = defaults.object(forKey: Key.showCores) as? Bool ?? true
+        self.showCores = defaults.flag(forKey: Key.showCores, default: true)
         let storedCount = defaults.object(forKey: Key.topProcessCount) as? Int
         self.storedTopProcessCount =
             storedCount.flatMap { Self.topProcessCountChoices.contains($0) ? $0 : nil }

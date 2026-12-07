@@ -1,4 +1,5 @@
 import Foundation
+import GaugeCore
 import Observation
 
 /// The Sensors dropdown's options, stored in `UserDefaults`.
@@ -40,6 +41,6 @@ final class SensorsPreferences {
         self.defaults = defaults
         let stored = defaults.stringArray(forKey: Key.hiddenGroups) ?? []
         self.hiddenGroups = Set(stored.compactMap(SensorCategory.init(rawValue:)))
-        self.showFans = defaults.object(forKey: Key.showFans) as? Bool ?? true
+        self.showFans = defaults.flag(forKey: Key.showFans, default: true)
     }
 }
