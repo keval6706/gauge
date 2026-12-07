@@ -1,6 +1,6 @@
 /// A four-character SMC key or type code, stored as a big-endian `UInt32`.
 public struct SMCKey: Hashable, Sendable, CustomStringConvertible {
-    /// The four ASCII bytes packed big-endian.
+    /// The four raw bytes packed big-endian.
     public let rawValue: UInt32
 
     /// Creates a key from its packed representation.

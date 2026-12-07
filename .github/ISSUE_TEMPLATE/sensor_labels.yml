@@ -1,0 +1,32 @@
+name: Sensor labels for my Mac
+description: Help label the temperature and fan sensors of a Mac model
+labels: ["sensor-labels", "good first issue"]
+body:
+  - type: input
+    id: mac-model
+    attributes:
+      label: Mac model (sysctl -n hw.model)
+      placeholder: Mac16,5
+    validations:
+      required: true
+  - type: input
+    id: macos-version
+    attributes:
+      label: macOS version
+    validations:
+      required: true
+  - type: textarea
+    id: probe-output
+    attributes:
+      label: sensor-probe output
+      description: Output of `swift run --package-path Packages/GaugeKit sensor-probe --hid` and `... sensor-probe --prefix T`.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: observations
+    attributes:
+      label: What you know about the sensors
+      description: For example which sensor rises under CPU load, GPU load, or when the fans spin up.
+    validations:
+      required: false

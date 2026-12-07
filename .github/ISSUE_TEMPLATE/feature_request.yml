@@ -1,0 +1,24 @@
+name: Feature request
+description: Suggest a new stat or an improvement
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you want to monitor or change?
+      description: Describe the use case rather than only the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: data-source
+    attributes:
+      label: Where does the data come from?
+      description: If you know the API or command that exposes it (public API preferred), mention it. Private APIs need a documented justification (see docs/PRIVATE_APIS.md).
+    validations:
+      required: false
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contribution
+      options:
+        - label: I would like to implement this myself (see docs/ADDING_A_FEATURE.md)

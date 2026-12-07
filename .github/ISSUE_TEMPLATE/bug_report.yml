@@ -1,0 +1,48 @@
+name: Bug report
+description: Something in Gauge does not work as expected
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you expect, and what did you see instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. Open Settings\n2. ..."
+    validations:
+      required: true
+  - type: input
+    id: mac-model
+    attributes:
+      label: Mac model (sysctl -n hw.model)
+      description: Run `sysctl -n hw.model` in Terminal and paste the output.
+      placeholder: Mac16,5
+    validations:
+      required: true
+  - type: input
+    id: macos-version
+    attributes:
+      label: macOS version
+      description: Run `sw_vers -productVersion` or see Apple menu > About This Mac.
+      placeholder: "14.7"
+    validations:
+      required: true
+  - type: input
+    id: gauge-version
+    attributes:
+      label: Gauge version or commit
+    validations:
+      required: false
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs (optional)
+      description: "Output of `log show --last 5m --predicate 'subsystem == \"io.github.OWNER.gauge\"'` (replace OWNER with the owner in the app's bundle identifier)."
+      render: shell
+    validations:
+      required: false
