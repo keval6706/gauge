@@ -157,6 +157,22 @@ import os
         #expect(!monitor.model.includeAll)
     }
 
+    /// Temperature and Fans each open the same dropdown from their own popover. Closing one
+    /// while the other is open must keep the full read running.
+    @Test func includeAllStaysOnWhileEitherDropdownIsOpen() throws {
+        let monitor = try makeMonitor(FakeSensorReader())
+        monitor.detailDidOpen()
+        monitor.detailDidOpen()
+        monitor.detailDidClose()
+        #expect(monitor.model.includeAll)
+        monitor.detailDidClose()
+        #expect(!monitor.model.includeAll)
+        // An unmatched close (for example after a status item is removed) doesn't go below zero.
+        monitor.detailDidClose()
+        monitor.detailDidOpen()
+        #expect(monitor.model.includeAll)
+    }
+
     @Test func startSamplesOnTicksAndStopUnsubscribes() async throws {
         let reader = FakeSensorReader()
         let monitor = try makeMonitor(reader)

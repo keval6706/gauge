@@ -33,6 +33,9 @@ public final class SensorsMonitor: Feature {
     private let temperatureUnit: @Sendable () -> TemperatureUnit
     private var cachedInventory: SensorInventory?
     private var subscription: SamplerSubscription?
+    /// How many of the dropdowns (Temperature's and Fans') are open; the full read runs
+    /// while it is above 0.
+    private var openDetailCount = 0
 
     /// Creates the feature. Pass a custom `reader` only in tests or previews.
     public convenience init(reader: any SensorReading = SystemSensorReader()) {
@@ -139,15 +142,18 @@ public final class SensorsMonitor: Feature {
         subscription = nil
     }
 
-    /// Reads every sensor while the dropdown is open, starting with a sample right away.
+    /// Reads every sensor while a dropdown is open, starting with a sample right away.
+    /// Opens are counted, because the Temperature and Fans items each have one.
     public func detailDidOpen() {
+        openDetailCount += 1
         model.includeAll = true
         sampleNow()
     }
 
-    /// Goes back to reading only the sensors the menu bar needs.
+    /// Goes back to reading only the sensors the menu bar needs once no dropdown is open.
     public func detailDidClose() {
-        model.includeAll = false
+        openDetailCount = max(openDetailCount - 1, 0)
+        model.includeAll = openDetailCount > 0
     }
 
     /// Takes a sample now instead of waiting up to one interval for the next tick.
