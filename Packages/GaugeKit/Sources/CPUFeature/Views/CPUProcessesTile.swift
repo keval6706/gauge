@@ -8,8 +8,14 @@ struct CPUProcessesTile: View {
     /// `false` shows "—" instead of stale rows.
     let isAvailable: Bool
 
+    /// The unit of the rows' values, shown beside the title.
+    static var qualifier: String { String(localized: "% CPU", bundle: .module) }
+
     var body: some View {
-        Tile(title: LocalizedStringResource("Top Processes", bundle: .cpuFeature)) {
+        Tile(
+            title: LocalizedStringResource("Top Processes", bundle: .cpuFeature),
+            qualifier: Self.qualifier
+        ) {
             if processes.isEmpty || !isAvailable {
                 Text(verbatim: "—")
                     .foregroundStyle(.secondary)

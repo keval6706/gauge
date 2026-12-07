@@ -66,7 +66,7 @@ struct CPUCoresTile: View {
         let bars = CPUCoreBar.bars(perCore: perCore, topology: topology)
         Tile(
             title: LocalizedStringResource("Cores", bundle: .cpuFeature),
-            qualifier: isGrouped ? String(localized: "Performance · Efficiency", bundle: .module) : nil
+            qualifier: Self.qualifier(for: topology)
         ) {
             Chart(bars) { bar in
                 BarMark(
@@ -87,6 +87,15 @@ struct CPUCoresTile: View {
             .frame(height: 40)
             .dimmedWhenUnavailable(!isAvailable)
         }
+    }
+
+    /// "10 Performance · 4 Efficiency"; `nil` when the cores aren't grouped, since the
+    /// header already gives the core count.
+    static func qualifier(for topology: CPUTopology) -> String? {
+        guard topology.efficiencyCores > 0 else { return nil }
+        return String(
+            localized: "\(topology.performanceCores) Performance · \(topology.efficiencyCores) Efficiency",
+            bundle: .module)
     }
 
     private func color(for kind: CoreKind) -> Color {

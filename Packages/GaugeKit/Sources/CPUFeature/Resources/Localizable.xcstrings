@@ -1,6 +1,7 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "% CPU" : {},
     "%@ · %lld cores" : {
       "localizations" : {
         "en" : {
@@ -23,6 +24,58 @@
         }
       }
     },
+    "%lld Performance · %lld Efficiency" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@performance@ · %#@efficiency@"
+          },
+          "substitutions" : {
+            "performance" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg Performance"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg Performance"
+                    }
+                  }
+                }
+              }
+            },
+            "efficiency" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg Efficiency"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg Efficiency"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "CPU" : {},
     "CPU history" : {},
     "Core %lld" : {},
@@ -34,7 +87,6 @@
     "None" : {},
     "Open Activity Monitor…" : {},
     "Performance core %lld" : {},
-    "Performance · Efficiency" : {},
     "Processes of other users and the system aren't shown." : {},
     "Show cores" : {},
     "System" : {},

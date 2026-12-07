@@ -40,6 +40,16 @@ import Testing
         #expect(defaults.object(forKey: "cpu.topProcessCount") as? Int == 10)
     }
 
+    @Test func reportsEveryStoredChangeButNotRejectedOnes() throws {
+        let preferences = CPUPreferences(defaults: try freshDefaults())
+        var changes = 0
+        preferences.onChange = { changes += 1 }
+        preferences.topProcessCount = 3
+        preferences.showCores = false
+        preferences.topProcessCount = 7
+        #expect(changes == 2)
+    }
+
     @Test func offersNoneThreeFiveAndTen() {
         #expect(CPUPreferences.topProcessCountChoices == [0, 3, 5, 10])
     }

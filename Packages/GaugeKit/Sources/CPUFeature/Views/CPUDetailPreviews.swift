@@ -46,7 +46,8 @@ private final class PreviewCPUReader: CPUReading {
 /// The CPU dropdown fed by a ``PreviewCPUReader`` until it has some history.
 private struct CPUDetailPreview: View {
     let model: CPUModel
-    let preferences = CPUPreferences()
+    /// A throwaway suite, so previews never read or write the real settings.
+    let preferences = CPUPreferences(defaults: UserDefaults(suiteName: "preview.cpu.\(UUID())") ?? .standard)
 
     init(topology: CPUTopology, fails: Bool = false) {
         model = CPUModel(reader: PreviewCPUReader(coreCount: topology.coreCount, fails: fails), topology: topology)

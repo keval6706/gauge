@@ -15,7 +15,7 @@ public final class CPUMonitor: Feature {
     /// Stable identifier, `"cpu"`.
     public static let id: FeatureID = "cpu"
     /// User-visible name.
-    public static let displayName = LocalizedStringResource("CPU", bundle: .atURL(Bundle.module.bundleURL))
+    public static let displayName = LocalizedStringResource("CPU", bundle: .cpuFeature)
     /// SF Symbol shown in Settings, `"cpu"`.
     public static let symbolName = "cpu"
 
@@ -40,7 +40,11 @@ public final class CPUMonitor: Feature {
         self.model = CPUModel(reader: reader)
         self.preferences = preferences
         applyPreferences()
-        observePreferences()
+        // The pattern for Plan 2 features: the monitor owns the preferences and reacts to
+        // changes that affect sampling through `onChange`; views observe them directly.
+        preferences.onChange = { [weak self] in
+            self?.preferencesDidChange()
+        }
     }
 
     /// CPU counters exist on every supported Mac.
@@ -139,17 +143,14 @@ public final class CPUMonitor: Feature {
         model.includeProcesses = isDetailOpen && preferences.topProcessCount > 0
     }
 
-    /// Re-applies the options whenever the top-process count changes, even while the
-    /// dropdown is open.
-    private func observePreferences() {
-        withObservationTracking {
-            _ = preferences.topProcessCount
-        } onChange: { [weak self] in
-            // Fires before the new value is stored; apply it on the next main-actor turn.
-            Task { @MainActor [weak self] in
-                self?.applyPreferences()
-                self?.observePreferences()
-            }
+    /// Applies changed options; samples right away when the open dropdown now needs more
+    /// process rows than the last sample gathered, so they fill without waiting a tick.
+    private func preferencesDidChange() {
+        let wasSampling = model.includeProcesses
+        let oldLimit = model.processLimit
+        applyPreferences()
+        if model.includeProcesses, !wasSampling || model.processLimit > oldLimit {
+            sampleNow()
         }
     }
 

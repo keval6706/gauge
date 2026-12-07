@@ -4,6 +4,10 @@ import Observation
 /// The CPU dropdown's options, stored in `UserDefaults`.
 ///
 /// Keys never change once shipped: `cpu.showCores` and `cpu.topProcessCount`.
+///
+/// This is the pattern Plan 2 features copy: a `@MainActor @Observable` class with
+/// injected `UserDefaults`, owned by the monitor, passed to the detail and settings views.
+/// Views observe it directly; the monitor reacts to changes through ``onChange``.
 @MainActor
 @Observable
 final class CPUPreferences {
@@ -19,21 +23,30 @@ final class CPUPreferences {
 
     /// Whether the dropdown shows the Cores tile.
     var showCores: Bool {
-        didSet { defaults.set(showCores, forKey: Key.showCores) }
+        didSet {
+            defaults.set(showCores, forKey: Key.showCores)
+            onChange?()
+        }
     }
 
     /// How many processes the Top Processes tile lists; 0 hides the tile and stops
     /// process sampling. Values outside ``topProcessCountChoices`` are ignored.
     var topProcessCount: Int {
-        didSet {
-            guard Self.topProcessCountChoices.contains(topProcessCount) else {
-                topProcessCount = oldValue
-                return
-            }
-            defaults.set(topProcessCount, forKey: Key.topProcessCount)
+        get { storedTopProcessCount }
+        set {
+            guard Self.topProcessCountChoices.contains(newValue) else { return }
+            storedTopProcessCount = newValue
+            defaults.set(newValue, forKey: Key.topProcessCount)
+            onChange?()
         }
     }
 
+    /// Called after every stored change, once the new value is readable. The owning
+    /// monitor sets it to apply options that affect sampling; views just observe.
+    @ObservationIgnored var onChange: (@MainActor () -> Void)?
+
+    /// Backing storage, so `topProcessCount` validates before anything is stored.
+    private var storedTopProcessCount: Int
     @ObservationIgnored private let defaults: UserDefaults
 
     /// Loads the options from `defaults`, falling back to the defaults for missing or invalid values.
@@ -41,7 +54,7 @@ final class CPUPreferences {
         self.defaults = defaults
         self.showCores = defaults.object(forKey: Key.showCores) as? Bool ?? true
         let storedCount = defaults.object(forKey: Key.topProcessCount) as? Int
-        self.topProcessCount =
+        self.storedTopProcessCount =
             storedCount.flatMap { Self.topProcessCountChoices.contains($0) ? $0 : nil }
             ?? Self.defaultTopProcessCount
     }

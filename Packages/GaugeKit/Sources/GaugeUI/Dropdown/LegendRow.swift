@@ -2,15 +2,16 @@ import SwiftUI
 
 /// One entry in a ``LegendRow``: a coloured dot, a label and the live value.
 public struct LegendItem: Sendable {
-    /// The series colour; use a ``GaugeColor`` member.
-    public let color: Color
+    /// The series colour; use a ``GaugeColor`` member. `nil` draws no dot and shows the
+    /// entry in secondary text, for a figure with no series in the graph (such as CPU idle).
+    public let color: Color?
     /// The series name, for example "User".
     public let label: LocalizedStringResource
     /// The formatted live value, for example "27%".
     public let value: String
 
     /// Creates a legend entry.
-    public init(color: Color, label: LocalizedStringResource, value: String) {
+    public init(color: Color?, label: LocalizedStringResource, value: String) {
         self.color = color
         self.label = label
         self.value = value
@@ -39,10 +40,13 @@ public struct LegendRow: View {
 
     private func entry(_ item: LegendItem) -> some View {
         HStack(spacing: 4) {
-            Circle().fill(item.color).frame(width: 7, height: 7)
+            if let color = item.color {
+                Circle().fill(color).frame(width: 7, height: 7)
+            }
             Text(item.label)
             Text(verbatim: item.value).monospacedDigit().foregroundStyle(.secondary)
         }
+        .foregroundStyle(item.color == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
         .lineLimit(1)
         .accessibilityElement(children: .combine)
     }

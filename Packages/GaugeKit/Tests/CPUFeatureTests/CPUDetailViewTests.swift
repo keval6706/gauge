@@ -10,4 +10,22 @@ import Testing
         let single = CPUTopology(chipName: "Apple Silicon", performanceCores: 1, efficiencyCores: 0)
         #expect(CPUDetailView.context(for: single) == "Apple Silicon · 1 core")
     }
+
+    @Test func visibleTilesFollowThePreferences() {
+        #expect(CPUDetailView.visibleTiles(showCores: true, topProcessCount: 5) == [.history, .cores, .processes])
+        #expect(CPUDetailView.visibleTiles(showCores: false, topProcessCount: 3) == [.history, .processes])
+        #expect(CPUDetailView.visibleTiles(showCores: true, topProcessCount: 0) == [.history, .cores])
+        #expect(CPUDetailView.visibleTiles(showCores: false, topProcessCount: 0) == [.history])
+    }
+
+    @Test func coresQualifierCountsEachGroup() {
+        let grouped = CPUTopology(chipName: "Apple M4 Max", performanceCores: 10, efficiencyCores: 4)
+        #expect(CPUCoresTile.qualifier(for: grouped) == "10 Performance · 4 Efficiency")
+        let ungrouped = CPUTopology(chipName: "VM", performanceCores: 8, efficiencyCores: 0)
+        #expect(CPUCoresTile.qualifier(for: ungrouped) == nil)
+    }
+
+    @Test func processesQualifierNamesTheUnit() {
+        #expect(CPUProcessesTile.qualifier == "% CPU")
+    }
 }

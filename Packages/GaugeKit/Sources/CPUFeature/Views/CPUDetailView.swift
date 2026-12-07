@@ -8,6 +8,11 @@ import SystemKit
 ///
 /// This is the reference dropdown: other features copy its structure.
 struct CPUDetailView: View {
+    /// The tiles the dropdown can show, top to bottom.
+    enum TileKind: Equatable {
+        case history, cores, processes
+    }
+
     let model: CPUModel
     let preferences: CPUPreferences
     /// How many menu items the app shows below the dropdown, including "Gauge Settings…".
@@ -21,16 +26,28 @@ struct CPUDetailView: View {
                 title: CPUMonitor.displayName, context: Self.context(for: model.topology),
                 value: load.map { Formatters.percent($0.total) }, unit: nil)
         } content: {
-            historyTile
-            if preferences.showCores {
-                CPUCoresTile(perCore: load?.perCore, topology: model.topology)
-            }
-            if preferences.topProcessCount > 0 {
-                CPUProcessesTile(
-                    processes: Array(model.topProcesses.prefix(preferences.topProcessCount)),
-                    isAvailable: load != nil)
+            ForEach(
+                Self.visibleTiles(showCores: preferences.showCores, topProcessCount: preferences.topProcessCount),
+                id: \.self
+            ) { tile in
+                switch tile {
+                case .history:
+                    historyTile
+                case .cores:
+                    CPUCoresTile(perCore: load?.perCore, topology: model.topology)
+                case .processes:
+                    CPUProcessesTile(
+                        processes: Array(model.topProcesses.prefix(preferences.topProcessCount)),
+                        isAvailable: load != nil)
+                }
             }
         }
+    }
+
+    /// The tiles to show for the given options: the graph always, Cores when
+    /// `showCores`, Top Processes when `topProcessCount` is above 0.
+    static func visibleTiles(showCores: Bool, topProcessCount: Int) -> [TileKind] {
+        [.history] + (showCores ? [.cores] : []) + (topProcessCount > 0 ? [.processes] : [])
     }
 
     /// The header's context line, for example "Apple M4 Max · 14 cores".
@@ -54,9 +71,7 @@ struct CPUDetailView: View {
             LegendRow(items: [
                 LegendItem(color: GaugeColor.systemLoad, label: Self.resource("System"), value: percent(load?.system)),
                 LegendItem(color: GaugeColor.userLoad, label: Self.resource("User"), value: percent(load?.user)),
-                LegendItem(
-                    color: Color(nsColor: .tertiaryLabelColor), label: Self.resource("Idle"),
-                    value: percent(load.map { 1 - $0.total })),
+                LegendItem(color: nil, label: Self.resource("Idle"), value: percent(load.map { 1 - $0.total })),
             ])
         }
     }

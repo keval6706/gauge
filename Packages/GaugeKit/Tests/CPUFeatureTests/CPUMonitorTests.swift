@@ -153,11 +153,50 @@ import Testing
         #expect(await waitUntil { monitor.model.processLimit == 3 })
     }
 
-    @Test func offersActivityMonitorMenuItem() {
-        #expect(CPUMonitor().menuItems.map(\.id) == ["activityMonitor"])
+    @Test func turningProcessesOnWhileOpenSamplesRightAway() async throws {
+        let reader = FakeCPUReader([])
+        let preferences = try preferences(topProcessCount: 0)
+        let monitor = CPUMonitor(reader: reader, preferences: preferences)
+        monitor.detailDidOpen()
+        #expect(await waitUntil { reader.readCount == 1 })
+
+        preferences.topProcessCount = 5
+        #expect(await waitUntil { reader.includeProcessesRequests == [false, true] })
+        monitor.detailDidClose()
     }
 
-    @Test func settingsViewIsProvided() {
-        #expect(CPUMonitor(reader: FakeCPUReader([])).settingsView != nil)
+    @Test func growingTheLimitWhileOpenSamplesRightAway() async throws {
+        let reader = FakeCPUReader([])
+        let preferences = try preferences(topProcessCount: 3)
+        let monitor = CPUMonitor(reader: reader, preferences: preferences)
+        monitor.detailDidOpen()
+        #expect(await waitUntil { reader.readCount == 1 })
+
+        preferences.topProcessCount = 10
+        #expect(await waitUntil { reader.readCount == 2 })
+        // Shrinking the list needs no new sample: the view shows fewer rows.
+        preferences.topProcessCount = 5
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(reader.readCount == 2)
+        monitor.detailDidClose()
+    }
+
+    @Test func changingProcessesWhileClosedDoesNotSample() async throws {
+        let reader = FakeCPUReader([])
+        let preferences = try preferences(topProcessCount: 0)
+        _ = CPUMonitor(reader: reader, preferences: preferences)
+        preferences.topProcessCount = 10
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(reader.readCount == 0)
+    }
+
+    @Test func offersActivityMonitorMenuItem() throws {
+        let monitor = CPUMonitor(reader: FakeCPUReader([]), preferences: try preferences(topProcessCount: 5))
+        #expect(monitor.menuItems.map(\.id) == ["activityMonitor"])
+    }
+
+    @Test func settingsViewIsProvided() throws {
+        let monitor = CPUMonitor(reader: FakeCPUReader([]), preferences: try preferences(topProcessCount: 5))
+        #expect(monitor.settingsView != nil)
     }
 }
