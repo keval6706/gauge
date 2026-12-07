@@ -20,7 +20,8 @@ public struct HistoryLine: Sendable {
 
 /// How a history chart picks its value axis.
 public enum HistoryScale: Sendable, Equatable {
-    /// Always this range, such as `0...1` for a fraction.
+    /// Always this range, such as `0...1` for a fraction. With a mirrored layout it must be
+    /// symmetric around zero.
     case fixed(ClosedRange<Double>)
     /// From zero to the largest bucket maximum, never less than `floor`.
     case peak(floor: Double)
@@ -44,7 +45,8 @@ public struct HistoryChartSpec: Identifiable, Sendable {
     public let title: LocalizedStringResource
     /// How the series share the chart.
     public let layout: Layout
-    /// How the value axis is chosen.
+    /// How the value axis is chosen. A `.fixed` range used with `.mirrored` must be symmetric
+    /// around zero (such as `-1...1`), because the lower half plots negated values.
     public let scale: HistoryScale
     /// Formats a raw value for the axis, legend, annotation and VoiceOver.
     public let format: @Sendable (Double) -> String

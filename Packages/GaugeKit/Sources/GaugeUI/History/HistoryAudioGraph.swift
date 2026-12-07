@@ -9,11 +9,15 @@ struct HistoryAudioGraph: AXChartDescriptorRepresentable {
     let spec: HistoryChartSpec
     let points: [String: [HistoryPoint]]
 
-    /// "Network history, last 24 Hours": the chart's VoiceOver label.
+    /// "Network history, last 24 hours": the chart's VoiceOver label, one phrase per range.
     static func label(title: LocalizedStringResource, range: HistoryRange) -> String {
         let name = String(localized: title)
-        let window = String(localized: range.title)
-        return String(localized: "\(name) history, last \(window)", bundle: .module)
+        return switch range {
+        case .hour: String(localized: "\(name) history, last hour", bundle: .module)
+        case .day: String(localized: "\(name) history, last 24 hours", bundle: .module)
+        case .week: String(localized: "\(name) history, last 7 days", bundle: .module)
+        case .month: String(localized: "\(name) history, last 30 days", bundle: .module)
+        }
     }
 
     func makeChartDescriptor() -> AXChartDescriptor {

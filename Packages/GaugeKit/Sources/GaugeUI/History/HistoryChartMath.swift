@@ -13,14 +13,19 @@ enum HistoryChartMath {
         case .fixed(let range):
             return range
         case .peak(let floor):
-            let peak = Swift.max(floor, buckets.map(\.max).filter(\.isFinite).max() ?? 0)
+            let peak = nonZero(Swift.max(floor, buckets.map(\.max).filter(\.isFinite).max() ?? 0))
             if case .mirrored = layout { return -peak...peak }
             return 0...peak
         case .signedPeak(let floor):
             let magnitudes = buckets.flatMap { [abs($0.min), abs($0.max)] }.filter(\.isFinite)
-            let peak = Swift.max(floor, magnitudes.max() ?? 0)
+            let peak = nonZero(Swift.max(floor, magnitudes.max() ?? 0))
             return -peak...peak
         }
+    }
+
+    /// `peak`, or 1 when it would give the axis no height (a zero or bad floor and no data).
+    private static func nonZero(_ peak: Double) -> Double {
+        peak.isFinite && peak > 0 ? peak : 1
     }
 
     /// The point closest to `time` in time-sorted `points`, if it is at most `within` seconds away.

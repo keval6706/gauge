@@ -7,7 +7,16 @@
     "%@ (%@–%@)" : {
 
     },
-    "%@ history, last %@" : {
+    "%@ history, last 24 hours" : {
+
+    },
+    "%@ history, last 30 days" : {
+
+    },
+    "%@ history, last 7 days" : {
+
+    },
+    "%@ history, last hour" : {
 
     },
     "%@, %@" : {

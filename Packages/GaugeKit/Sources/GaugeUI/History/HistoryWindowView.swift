@@ -107,7 +107,9 @@ public struct HistoryWindowView: View {
             if let loaded = current, hasPoints(points) {
                 VStack(spacing: 20) {
                     ForEach(charts) { spec in
-                        HistoryChartView(spec: spec, range: loaded.range, points: points, now: loaded.now)
+                        HistoryChartView(
+                            model: HistoryChartModel(spec: spec, range: loaded.range, points: points),
+                            now: loaded.now)
                     }
                 }
             } else {
