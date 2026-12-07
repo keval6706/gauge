@@ -1,6 +1,9 @@
 # Builds an unsigned (ad-hoc signed) Gauge .dmg and an EdDSA-signed Sparkle appcast for
 # each version tag, and publishes both to a GitHub release. See docs/RELEASING.md.
 #
+# Two jobs: `build` holds the signing secret and runs third-party package code with a
+# read-only token; `publish` holds the only write token and just creates the release.
+#
 # Never rename this file: CFBundleVersion comes from github.run_number, which restarts at 1
 # for a renamed or recreated workflow, and Sparkle would then see every later build as older.
 name: Release
@@ -9,8 +12,13 @@ on:
   push:
     tags: ['v*']
 
-permissions:
-  contents: write
+permissions: {}
+
+# Releases run one at a time. Push one tag at a time: GitHub keeps only the newest pending
+# run in a concurrency group, so a third tag pushed meanwhile would cancel the second.
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 env:
   SPARKLE_VERSION: 2.10.1
@@ -18,13 +26,20 @@ env:
   APP: build/Build/Products/Release/Gauge.app
 
 jobs:
-  release:
+  build:
     runs-on: xcode-27
     timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Version
+        id: version
         run: |
           set -euo pipefail
           VERSION="${GITHUB_REF_NAME#v}"
@@ -36,6 +51,7 @@ jobs:
           BUILD="${{ github.run_number }}"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "BUILD=$BUILD" >> "$GITHUB_ENV"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Placeholder guard
         run: |
@@ -87,6 +103,8 @@ jobs:
             exit 1
           fi
           kill "$PID"
+          # Forget the launch, so Sparkle's first-launch state doesn't carry into later runs.
+          defaults delete "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Contents/Info.plist")" || true
 
       - name: DMG
         run: |
@@ -119,14 +137,38 @@ jobs:
             --maximum-deltas 0 -o dist/appcast.xml dist
           # Patterns pinned against generate_appcast 2.10.1 output.
           grep -q 'sparkle:edSignature=' dist/appcast.xml
-          grep -q "<sparkle:shortVersionString>$VERSION</sparkle:shortVersionString>" dist/appcast.xml
-          grep -q "<sparkle:version>$BUILD</sparkle:version>" dist/appcast.xml
+          grep -qF "<sparkle:shortVersionString>$VERSION</sparkle:shortVersionString>" dist/appcast.xml
+          grep -qF "<sparkle:version>$BUILD</sparkle:version>" dist/appcast.xml
           # The feed itself is signed because Info.plist sets SURequireSignedFeed.
           grep -q '<!-- sparkle-signatures:' dist/appcast.xml
+
+      - name: Upload release files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: |
+            dist/Gauge-${{ env.VERSION }}.dmg
+            dist/appcast.xml
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download release files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: dist
 
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
         run: |
           set -euo pipefail
           PRERELEASE=()
@@ -135,4 +177,5 @@ jobs:
             PRERELEASE=(--prerelease)
           fi
           gh release create "$GITHUB_REF_NAME" "dist/Gauge-$VERSION.dmg" dist/appcast.xml \
+            --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "Gauge $VERSION" --generate-notes ${PRERELEASE[@]+"${PRERELEASE[@]}"}

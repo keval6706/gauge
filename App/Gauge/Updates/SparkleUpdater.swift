@@ -22,6 +22,7 @@ final class SparkleUpdater: NSObject, UpdaterControlling, SPUUpdaterDelegate, SP
 
     override init() {
         super.init()
+        // SPUUpdater is main-thread only (NS_SWIFT_UI_ACTOR), so KVO fires on the main thread.
         canCheckObservation = controller.updater.observe(\.canCheckForUpdates) { [weak self] _, _ in
             MainActor.assumeIsolated { self?.onStateChange?() }
         }

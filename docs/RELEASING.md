@@ -7,6 +7,11 @@ release has two assets:
 - `appcast.xml`: the Sparkle feed. The feed and the `.dmg` are both signed with the
   project's EdDSA (Ed25519) key.
 
+The workflow has two jobs. `build` checks out without saving credentials, builds, signs
+and uploads the files with a read-only token; only it sees the signing secret. `publish`
+holds the only write token and just runs `gh release create`. Actions are pinned to
+commit SHAs.
+
 ## 1. One-time setup
 
 Do these once, before the first release. The workflow refuses to run until they are done.
@@ -42,6 +47,10 @@ and Settings → General → Updates says "Updates aren't set up in this build."
    ```sh
    git tag vX.Y.Z && git push --tags
    ```
+
+Push one tag at a time and let its release finish first. Releases run one at a time, and
+GitHub keeps only the newest waiting run, so tags pushed together can be skipped or get
+build numbers out of order.
 
 A tag with a suffix (`v1.2.0-beta.1`) is published as a GitHub prerelease. Prereleases
 never become the "latest" release, so the update feed doesn't offer them.
@@ -82,8 +91,13 @@ The app is ad-hoc signed with the hardened runtime, so neither it nor the embedd
 `Sparkle.framework` has a Team ID, and library validation refuses to load the framework
 ("mapping process and mapped file (non-platform) have different Team IDs").
 `App/Gauge/Gauge.entitlements` therefore sets
-`com.apple.security.cs.disable-library-validation`. **Remove that entitlement when
-Developer ID signing arrives**: app and framework will then share a Team ID.
+`com.apple.security.cs.disable-library-validation`.
+
+This is a real weakening: with library validation off, any unsigned library can be loaded
+into Gauge, and code loaded that way runs with Gauge's permissions, including its Location
+grant and anything else the user has approved for it. **Remove that entitlement when
+Developer ID signing arrives**: app and framework will then share a Team ID and library
+validation can stay on.
 
 The workflow's smoke launch (step "Check the bundle") fails the release if Sparkle stops
 loading.
