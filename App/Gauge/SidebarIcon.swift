@@ -26,9 +26,11 @@ struct SidebarIcon: View {
 
         /// The square every symbol is fitted into, so wide symbols (a memory chip, a
         /// battery) and narrow ones (a thermometer) sit centred at the same visual size.
+        /// `side - symbolBox` is even, so the margin is a whole point on each side and
+        /// the symbol doesn't round half a pixel off centre on 1x displays.
         var symbolBox: CGFloat {
             switch self {
-            case .row: 13
+            case .row: 14
             case .header: 28
             }
         }
