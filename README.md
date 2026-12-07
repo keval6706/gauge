@@ -1,4 +1,9 @@
-# Gauge
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="brand/social/readme-banner-dark.png">
+  <img alt="Gauge — Your Mac, at a glance." src="brand/social/readme-banner-light.png">
+</picture>
+</p>
 
 Gauge is a free, open-source menu bar system monitor for macOS, written in Swift 6. It is built for Apple Silicon Macs running macOS 14 (Sonoma) or later.
 

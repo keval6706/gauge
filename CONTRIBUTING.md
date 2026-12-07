@@ -71,6 +71,10 @@ This runs the toolchain's `swift format lint --strict` (configured in `.swift-fo
 
 A good first issue is small, has a clear definition of done, names the files involved, and can be verified without special hardware. If you are unsure whether an idea fits, open an issue first.
 
+## Maintainer note: social preview
+
+The image shown when the repository is shared is a repository setting, not a file. In GitHub, go to **Settings > General > Social preview**, choose **Edit > Upload an image**, and select `brand/social/github-social-preview.png` (1280 x 640).
+
 ## Reporting security problems
 
 Do not use public issues; see [SECURITY.md](SECURITY.md).
