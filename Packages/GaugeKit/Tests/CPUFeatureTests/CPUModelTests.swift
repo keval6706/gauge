@@ -144,3 +144,23 @@ import Testing
         #expect(model.load?.total == 0.25)
     }
 }
+
+@Suite @MainActor struct CPUModelLoadHistoryTests {
+    @Test func loadHistoryKeepsUserAndSystem() async {
+        let model = CPUModel(
+            reader: FakeCPUReader([
+                .success(snapshot(busy: 0, idle: 0, at: 0)), .success(snapshot(busy: 10, idle: 30, at: 1)),
+            ]),
+            topology: CPUTopology(chipName: "Test", performanceCores: 1, efficiencyCores: 0),
+            historyCapacity: 5)
+        await model.sample()
+        #expect(model.loadHistory.count == 0)
+        await model.sample()
+        #expect(model.loadHistory.count == 1)
+        #expect(model.loadHistory.last == model.load)
+        #expect(model.loadHistory.last?.user == 0.25)
+        #expect(model.loadHistory.last?.system == 0)
+        #expect(model.loadHistory.capacity == 5)
+        #expect(model.topology.chipName == "Test")
+    }
+}

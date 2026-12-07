@@ -1,5 +1,6 @@
 import GaugeCore
 import Observation
+import SystemKit
 import os
 
 /// Observable CPU state shared by the menu bar label and the detail view.
@@ -23,6 +24,10 @@ public final class CPUModel {
     public private(set) var load: CPULoad?
     /// Recent total-load fractions, oldest first.
     public private(set) var history: RingBuffer<Double>
+    /// Recent loads (total, per core, user and system), oldest first; same capacity as `history`.
+    public private(set) var loadHistory: RingBuffer<CPULoad>
+    /// The chip's core layout, used to group and colour cores.
+    public let topology: CPUTopology
     /// Busiest processes over the last interval; empty unless `includeProcesses` is on.
     public private(set) var topProcesses: [ProcessUsage] = []
     /// Health of the data: `.stale` before the first read and after a failed read,
@@ -40,8 +45,12 @@ public final class CPUModel {
     @ObservationIgnored private let logger = Log.logger(category: "cpu")
 
     /// Creates a model reading from `reader`, keeping `historyCapacity` samples for the graph.
-    public init(reader: any CPUReading, historyCapacity: Int = 300) {
+    public init(
+        reader: any CPUReading, topology: CPUTopology = .current(), historyCapacity: Int = 300
+    ) {
         self.reader = reader
+        self.topology = topology
+        self.loadHistory = RingBuffer(capacity: historyCapacity)
         self.history = RingBuffer(capacity: historyCapacity)
     }
 
@@ -85,6 +94,7 @@ public final class CPUModel {
             let usage = cpuUsage(from: previous, to: snapshot, processLimit: Self.processLimit)
             load = usage.load
             history.append(usage.load.total)
+            loadHistory.append(usage.load)
             topProcesses = usage.processes
         }
         previous = snapshot
