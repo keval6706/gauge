@@ -37,7 +37,7 @@ struct NetworkDetailView: View {
             NetworkInterfacesTile(
                 rows: rows, loadState: LoadState(status: model.status, hasData: model.latest != nil))
             if preferences.showPublicAddress {
-                NetworkPublicAddressTile(section: publicAddresses.section)
+                NetworkPublicAddressTile(section: publicAddresses.section) { publicAddresses.refresh() }
             }
             NetworkSessionTile(received: model.sessionReceived, sent: model.sessionSent)
         }

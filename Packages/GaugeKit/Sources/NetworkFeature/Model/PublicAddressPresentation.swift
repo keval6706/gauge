@@ -51,6 +51,16 @@ struct PublicAddressSection: Equatable {
         provider = details.flatMap(Self.provider)
     }
 
+    /// The address shown for `family`, or `nil` when the row shows "—".
+    func address(for family: IPFamily) -> String? {
+        family == .ipv4 ? ipv4 : ipv6
+    }
+
+    /// Whether "Copy Address" is offered: only for a real address, never for "—".
+    static func canCopy(_ address: String?) -> Bool {
+        address.map { !$0.isEmpty } ?? false
+    }
+
     /// The flag emoji for a two-letter country code, or `nil` for anything else.
     static func flag(_ countryCode: String) -> String? {
         let letters = countryCode.uppercased().unicodeScalars

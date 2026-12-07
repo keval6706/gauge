@@ -53,6 +53,8 @@ struct NetworkIdentity: Equatable {
 final class PublicAddressModel {
     /// How long a failed family is shown as "—" before an open may ask again.
     static let failureCooldown: Duration = .seconds(600)
+    /// The shortest time between two manual refreshes.
+    static let manualRefreshInterval: Duration = .seconds(3)
 
     /// The IPv4 lookup.
     private(set) var ipv4: PublicLookup = .idle
@@ -66,6 +68,8 @@ final class PublicAddressModel {
     @ObservationIgnored private let now: @MainActor () -> ContinuousClock.Instant
     /// When each family last failed, for the cooldown.
     @ObservationIgnored private var failedAt: [IPFamily: ContinuousClock.Instant] = [:]
+    /// When the user last asked for a refresh, for ``manualRefreshInterval``.
+    @ObservationIgnored private var lastManualRefresh: ContinuousClock.Instant?
     @ObservationIgnored private var network: NetworkIdentity?
     @ObservationIgnored private var tasks: [IPFamily: Task<Void, Never>] = [:]
     /// Bumped whenever results in flight must be dropped (close, network change, reset).
@@ -101,6 +105,17 @@ final class PublicAddressModel {
         guard adopt(current) else { return }
         guard isOpen else { return }
         for family in IPFamily.allCases { start(family) }
+    }
+
+    /// The user asked to look both families up again: ignores the cache and the failure
+    /// cooldown, but not ``manualRefreshInterval``, and never doubles a lookup in flight.
+    func refresh() {
+        let current = now()
+        if let last = lastManualRefresh, current - last < Self.manualRefreshInterval { return }
+        lastManualRefresh = current
+        for family in IPFamily.allCases {
+            start(family)
+        }
     }
 
     /// The dropdown closed. A lookup in flight is left to finish, so its answer is cached

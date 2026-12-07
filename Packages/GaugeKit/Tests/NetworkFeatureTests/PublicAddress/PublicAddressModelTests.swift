@@ -193,6 +193,60 @@ private func network(_ address: String, primary: String? = "en0") -> NetworkIden
         #expect(model.section.ipv4 == "203.0.113.7")
     }
 
+    @Test func refreshAsksOncePerFamilyEvenWhenCached() async {
+        let client = FakePublicAddress.both()
+        let model = PublicAddressModel(provider: client)
+        model.open(network: network("192.168.1.20"))
+        #expect(await waitUntil { !model.section.isLoading })
+        model.refresh()
+        #expect(model.section.isLoading)
+        #expect(await waitUntil { !model.section.isLoading })
+        #expect(client.requestCount(.ipv4) == 2)
+        #expect(client.requestCount(.ipv6) == 2)
+    }
+
+    @Test func refreshIgnoresTheFailureCooldown() async {
+        let clock = TestClock()
+        let client = FakePublicAddress([.ipv4: .success(.fixtureV4)])
+        let model = PublicAddressModel(provider: client, now: clock.read)
+        model.open(network: network("192.168.1.20"))
+        #expect(await waitUntil { !model.section.isLoading })
+        clock.advance(by: .seconds(5))
+        model.refresh()
+        #expect(await waitUntil { client.requestCount(.ipv6) == 2 && !model.section.isLoading })
+        #expect(client.requestCount(.ipv4) == 2)
+    }
+
+    @Test func aSecondRefreshWithinTheMinimumIntervalMakesNoRequest() async {
+        let clock = TestClock()
+        let client = FakePublicAddress.both()
+        let model = PublicAddressModel(provider: client, now: clock.read)
+        model.open(network: network("192.168.1.20"))
+        #expect(await waitUntil { !model.section.isLoading })
+        model.refresh()
+        #expect(await waitUntil { client.requests.count == 4 && !model.section.isLoading })
+        clock.advance(by: PublicAddressModel.manualRefreshInterval - .milliseconds(1))
+        model.refresh()
+        #expect(!model.section.isLoading)
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(client.requests.count == 4)
+        clock.advance(by: .milliseconds(1))
+        model.refresh()
+        #expect(await waitUntil { client.requests.count == 6 })
+    }
+
+    @Test func refreshDoesNotDuplicateALookupInFlight() async {
+        let gate = GatedPublicAddress()
+        let model = PublicAddressModel(provider: gate)
+        model.open(network: network("192.168.1.20"))
+        #expect(await waitUntil { gate.started == 2 })
+        model.refresh()
+        gate.release()
+        #expect(await waitUntil { !model.section.isLoading })
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(gate.started == 2)
+    }
+
     @Test func resetForgetsEverything() async {
         let client = FakePublicAddress.both()
         let model = PublicAddressModel(provider: client)

@@ -74,4 +74,13 @@ import Testing
         #expect(ipv4 == "Public IPv4 address, 203.0.113.7")
         #expect(ipv6 == "Public IPv6 address, unavailable")
     }
+
+    @Test func copyIsOfferedOnlyForAnAddress() {
+        let section = PublicAddressSection(ipv4: .loaded(.fixtureV4), ipv6: .failed)
+        #expect(section.address(for: .ipv4) == "203.0.113.7")
+        #expect(section.address(for: .ipv6) == nil)
+        #expect(PublicAddressSection.canCopy(section.address(for: .ipv4)))
+        #expect(!PublicAddressSection.canCopy(section.address(for: .ipv6)))
+        #expect(!PublicAddressSection.canCopy(""))
+    }
 }
