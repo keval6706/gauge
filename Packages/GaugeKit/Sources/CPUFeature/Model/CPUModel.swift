@@ -32,11 +32,22 @@ public final class CPUModel {
     /// `.unavailable` after repeated failures or if the very first read fails.
     public private(set) var status: SampleStatus = .stale
     /// Whether to also sample per-process CPU time (more expensive; on while the detail view is open).
-    public var includeProcesses = false
+    public var includeProcesses = false {
+        didSet {
+            if includeProcesses && !oldValue { hasProcessSample = false }
+        }
+    }
+    /// `true` once a sample taken with `includeProcesses` on has been compared with its baseline,
+    /// so an empty `topProcesses` then means "nothing to show" rather than "not here yet".
+    /// Cleared when process sampling is switched on and by `reset()`.
+    public private(set) var hasProcessSample = false
     /// How many of the busiest processes each sample keeps in `topProcesses`.
     @ObservationIgnored var processLimit = 5
 
     /// The load views should display: `nil` when data is unavailable, so they show "—".
+    /// Loading until the first process sample after a baseline; unavailable only after a failed read.
+    var processesLoadState: LoadState { LoadState(status: status, hasData: hasProcessSample) }
+
     var displayedLoad: CPULoad? { status == .unavailable ? nil : load }
 
     @ObservationIgnored private let reader: any CPUReading
@@ -64,13 +75,15 @@ public final class CPUModel {
     public func reset() {
         previous = nil
         consecutiveFailures = 0
+        hasProcessSample = false
     }
 
     /// Takes one sample and updates the published state.
     public func sample() async {
-        switch await Self.read(from: reader, includeProcesses: includeProcesses) {
+        let withProcesses = includeProcesses
+        switch await Self.read(from: reader, includeProcesses: withProcesses) {
         case .success(let snapshot):
-            record(snapshot)
+            record(snapshot, withProcesses: withProcesses)
         case .failure(let error):
             recordFailure(error)
         }
@@ -85,7 +98,7 @@ public final class CPUModel {
         }.value
     }
 
-    private func record(_ snapshot: CPUSnapshot) {
+    private func record(_ snapshot: CPUSnapshot, withProcesses: Bool) {
         if let previous {
             // A read that finished out of order (or at the same instant) has no valid
             // interval; comparing it would produce huge wrapped tick deltas. One taken
@@ -96,6 +109,7 @@ public final class CPUModel {
             history.append(usage.load.total)
             loadHistory.append(usage.load)
             topProcesses = usage.processes
+            if withProcesses { hasProcessSample = true }
         }
         previous = snapshot
         consecutiveFailures = 0

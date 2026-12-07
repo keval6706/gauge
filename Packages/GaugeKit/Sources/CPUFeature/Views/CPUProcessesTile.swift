@@ -6,7 +6,7 @@ import SwiftUI
 struct CPUProcessesTile: View {
     /// The processes to list, busiest first.
     let processes: [ProcessUsage]
-    /// `.loading` shows a spinner, `.unavailable` shows "—"; neither shows stale rows.
+    /// `.loading` shows a spinner, `.unavailable` shows "—", and `.ready` with no rows says so.
     let loadState: LoadState
 
     /// How many rows the spinner's box reserves, so the popover doesn't jump much when rows arrive.
@@ -32,6 +32,9 @@ struct CPUProcessesTile: View {
                 Text(verbatim: "—")
                     .foregroundStyle(.secondary)
                     .accessibilityLabel(Text("No data", bundle: .module))
+            case .ready where processes.isEmpty:
+                Text("No processes to show", bundle: .module)
+                    .foregroundStyle(.secondary)
             case .ready:
                 ForEach(processes) { process in
                     // Not `Formatters.percent`: a process can use more than one core,

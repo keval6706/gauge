@@ -41,7 +41,7 @@ struct CPUDetailView: View {
                 case .processes:
                     CPUProcessesTile(
                         processes: Array(model.topProcesses.prefix(preferences.topProcessCount)),
-                        loadState: processesLoadState)
+                        loadState: model.processesLoadState)
                 }
             }
         }
@@ -56,10 +56,6 @@ struct CPUDetailView: View {
     /// The header's context line, for example "Apple M4 Max · 14 cores".
     static func context(for topology: CPUTopology) -> String {
         String(localized: "\(topology.chipName) · \(topology.coreCount) cores", bundle: .module)
-    }
-
-    private var processesLoadState: LoadState {
-        LoadState(status: model.status, hasData: load != nil && !model.topProcesses.isEmpty)
     }
 
     private var historyTile: some View {

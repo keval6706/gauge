@@ -107,6 +107,39 @@ import Testing
         #expect(model.topProcesses == [ProcessUsage(pid: 7, name: "busy", fraction: 0.5)])
     }
 
+    @Test func processesLoadStateFollowsTheSamples() async {
+        let reader = FakeCPUReader([
+            .success(snapshot(busy: 0, idle: 0, processes: [], at: 0)),
+            .success(snapshot(busy: 1, idle: 1, processes: [], at: 2)),
+            .success(snapshot(busy: 2, idle: 2, processes: [], at: 4)),
+        ])
+        let model = CPUModel(reader: reader)
+        model.includeProcesses = true
+        await model.sample()
+        #expect(model.processesLoadState == .loading)
+        await model.sample()
+        // Ready with an empty list: the tile shows "No processes to show", not a spinner.
+        #expect(model.processesLoadState == .ready)
+        #expect(model.topProcesses.isEmpty)
+        model.reset()
+        #expect(model.processesLoadState == .loading)
+        model.includeProcesses = false
+        model.includeProcesses = true
+        await model.sample()
+        #expect(model.processesLoadState == .loading)
+    }
+
+    @Test func samplesWithoutProcessesNeverMakeProcessesReady() async {
+        let reader = FakeCPUReader([
+            .success(snapshot(busy: 0, idle: 0, at: 0)),
+            .success(snapshot(busy: 1, idle: 1, at: 2)),
+        ])
+        let model = CPUModel(reader: reader)
+        await model.sample()
+        await model.sample()
+        #expect(model.processesLoadState == .loading)
+    }
+
     @Test func resetMakesTheNextSampleOnlyABaseline() async {
         let model = CPUModel(
             reader: FakeCPUReader([
