@@ -39,7 +39,8 @@ Adding a feature touches only the Swift package; the Xcode project never changes
 
 ```
 CPUFeature/
-├── CPUMonitor.swift            the Feature-conforming class and its menu bar items
+├── CPUMonitor.swift            the Feature-conforming class, its menu bar item and menu items
+├── CPUPreferences.swift        the dropdown's options (@Observable, persisted, with onChange)
 ├── Reader/
 │   ├── CPUReading.swift        CPUReading protocol, CPUSnapshot, SystemCPUReader (calls SystemKit)
 │   └── CPULoadCalculator.swift pure functions: two snapshots -> load figures
@@ -48,18 +49,22 @@ CPUFeature/
 ├── Resources/
 │   └── Localizable.xcstrings   the module's user-facing strings
 └── Views/
-    ├── CPUMenuBarLabel.swift   the menu bar label, one rendering per style
-    ├── CPUDetailView.swift     the popover content
-    └── UnavailableStyle.swift  the shared "unavailable" modifier
+    ├── CPUDetailView.swift     the dropdown: DropdownContainer, header, tiles
+    ├── CPUCoresTile.swift      per-core bars (CPUCoreBar.bars is the pure layout)
+    ├── CPUProcessesTile.swift  top processes
+    ├── CPUSettingsView.swift   the feature's rows in the Dropdown settings group
+    └── CPUDetailPreviews.swift #Previews fed by a fake reader
 ```
+
 
 Work through it in this order:
 
 1. **Reader.** Define a `Sendable` protocol (`CPUReading`) with one blocking `read` that returns an immutable snapshot `struct` and may throw. Provide a real implementation that calls `SystemKit`. If you need a new system call, add it to `SystemKit` (public API preferred; see [PRIVATE_APIS.md](PRIVATE_APIS.md) for private ones) and keep `IOKit` out of the feature module.
 2. **Calculator.** Put all arithmetic (rates, percentages, ranking) in pure functions over snapshots, such as `cpuUsage(from:to:processLimit:)`. Handle counter wrap-around, zero elapsed time and mismatched shapes.
 3. **Model.** A `@MainActor @Observable final class` holding the latest value, a `RingBuffer` for history and a `SampleStatus`. Expose `sample() async`. See "Threading" below.
-4. **Views.** Render the model only; views never read the system.
-5. **Monitor.** The class conforming to `Feature` that wires it together.
+4. **Views.** Build the dropdown from the shared GaugeUI parts (see "The dropdown" below). Render the model only; views never read the system. The menu bar needs no view of its own: the app renders every item with the shared `MenuBarLabel`.
+5. **Preferences** (if the dropdown has options). A `@MainActor @Observable` class like `CPUPreferences`, backed by `UserDefaults`, with an `@ObservationIgnored var onChange` callback invoked from each property's `didSet`. The monitor owns it and assigns `onChange` to react to changes that affect sampling (for example turning per-process sampling on or off); views and the settings rows observe it directly. Copy this pattern.
+6. **Monitor.** The class conforming to `Feature` that wires it together.
 
 ## The `Feature` contract
 
@@ -72,8 +77,9 @@ Work through it in this order:
 | `static var symbolName: String` | An SF Symbol name for the Settings sidebar row (`"cpu"`). |
 | `var isAvailable: Bool` | `false` hides the feature entirely, for example no battery on a Mac mini. |
 | `var menuBarItems: [MenuBarItem]` | One or more items; all of them open this feature's `detailView`. |
-| `var detailView: AnyView` | Popover content. |
-| `var settingsView: AnyView?` | Optional settings pane; `nil` if none. |
+| `var detailView: AnyView` | Popover content: a `DropdownContainer`. |
+| `var settingsView: AnyView?` | Optional **rows only** for the feature's "Dropdown" settings group (toggles, pickers); `nil` if none. The Settings page owns the group and its "Dropdown" header, so do not return a `Section`. |
+| `var menuItems: [DropdownMenuItem]` | Commands under the tiles, such as "Open Activity Monitor…". Defaults to none. The app appends its own "Gauge Settings…". |
 | `func start(sampler:)` / `stop()` | Begin and end sampling. |
 | `func detailDidOpen()` / `detailDidClose()` | Popover visibility. |
 
@@ -91,31 +97,70 @@ The app (`StatusBarController`) drives the lifecycle; do not start sampling in `
 ### IDs and keys
 
 - `FeatureID` and every `MenuBarItem.id` must be **unique across the whole app and stable forever**. They are persisted: item ids become `UserDefaults` keys `item.<id>.enabled` and `item.<id>.style` and the status item autosave name `gauge.<id>`. Renaming an id silently resets the user's choices. Use short lowercase ids (`"cpu"`).
-- A feature that contributes several items (for example temperature and fans) gives each its own id.
+- A feature that contributes several items (for example temperature and fans) gives each its own id; each item has its own `reading`.
 
-### `MenuBarItem`
+### `MenuBarItem` and `MenuBarReading`
+
+A feature never draws its own menu bar label. A `MenuBarItem` describes *what* to show; the shared `MenuBarLabel` (wrapped by `LiveMenuBarLabel`, which re-reads the item and the user's `MenuBarOptions` as they change) decides *how*, so every feature renders every style identically. The five `MenuBarStyle` cases are `value` ("Symbol & Value", raw value unchanged), `labelValue`, `graph`, `ring` and `bar`.
 
 ```swift
 MenuBarItem(
-    id: "cpu", title: Self.displayName, defaultEnabled: true,
-    supportedStyles: [.value, .graph, .ring, .bar]
-) { [model] style in
-    AnyView(CPUMenuBarLabel(model: model, style: style))
+    id: "cpu", title: Self.displayName, caption: Self.displayName,
+    summary: LocalizedStringResource("Total processor load across all cores.", bundle: .cpuFeature),
+    symbolName: Self.symbolName, tint: .blue, defaultEnabled: true,
+    widestValueText: Formatters.percent(1),
+    warningRule: WarningRule(comparison: .above, range: 0.5...1, step: 0.05,
+                             defaultThreshold: 0.9, defaultEnabled: false),
+    formatThreshold: { Formatters.percent($0) }
+) { [model] in
+    MenuBarReading(valueText: ..., fraction: ..., history: ..., historyRange: 0...1, warningValue: ...)
 }
 ```
 
-- `supportedStyles` lists the `MenuBarStyle` cases (`.value`, `.graph`, `.ring`, `.bar`) the label can render. **The first entry is the default style.** The Settings picker offers only these, and a stored style the item does not support falls back to the first. An empty list becomes `[.value]`.
-- The label closure receives the user's chosen style and must render it. Capture the model, not `self`.
-- `defaultEnabled` is used until the user changes the toggle. New features that are not essential should default to `false`.
+- `supportedStyles` defaults to every style. List fewer only when some make no sense; **the first entry is the default** and a stored style the item does not support falls back to it. An empty list becomes `[.value]`.
+- `caption` is the short word above the value in Label & Value; `summary` is the sentence under "Show in Menu Bar" in Settings; `tint` colours the item's tile in Settings only, never the menu bar.
+- `widestValueText` is the widest text the value can show, formatted for the user's locale. The label sizes its slot from it, so the item's width never changes as values change. It must be at least as wide as "—".
+- `warningRule` is `nil` for items with no meaningful limit. Otherwise it gives the comparison (`.above` or `.below`), the slider range and step, and the default threshold and on/off state; Settings shows the slider and the label turns system red only when the rule is enabled and `warningValue` is at or past the threshold. `formatThreshold` formats that threshold in the item's unit.
+- The `reading` closure returns a `MenuBarReading`: `valueText` and `fraction` are `nil` when there is no value; `history` and `historyRange` feed the graph style; `warningValue` is what the rule compares. Read the `@Observable` model inside the closure so the label stays live, and capture the model, not `self`.
+- `defaultEnabled` is used until the user changes the toggle. Non-essential features should default to `false`.
+- Menu bar content is template-style (the menu bar's foreground colour); the only colour is the warning red.
 
-### Labels and the "unavailable" rule
+### Missing values
 
-Every menu bar label leads with the feature's SF Symbol and exposes one accessibility element with a label and a value. There is exactly one rule for a missing value, and every view follows it:
+There is one rule: text shows the em dash "—", and graphs and meters stay in place (so the menu bar does not jump) but dim. `MenuBarLabel` does this for you from `MenuBarReading.isAvailable`. In the dropdown, `HistoryChart(isAvailable:)` dims itself and tiles show "—"; the model exposes a property that is `nil` when `status == .unavailable` (`CPUModel.displayedLoad`) and views derive everything from it. `GaugeUI/UnavailableStyle.swift` holds the shared `dimmedWhenUnavailable(_:)` modifier.
 
-- Text shows the em dash "—".
-- Graphs and meters stay in place (so the menu bar does not jump) but are dimmed by the shared `dimmedWhenUnavailable(_:)` modifier, so stale or empty data is never mistaken for live data.
+## The dropdown
 
-The model exposes a property that is `nil` when `status == .unavailable` (`CPUModel.displayedLoad`); views derive both the text and the dimming from it. The modifier currently lives in `CPUFeature/Views/UnavailableStyle.swift`; when a second feature needs it, move it to `GaugeUI` rather than copying it.
+Every popover is a `DropdownContainer` (320 pt wide, as tall as its content, capped at the screen's visible height, after which the tiles scroll under the pinned header). Build yours in this order, as `CPUDetailView` does:
+
+1. **Container.** `DropdownContainer(maxHeight: nil, menuItemCount: menuItems.count + 1) { header } content: { tiles }`. Pass `menuItems.count + 1` (your items plus the app's "Gauge Settings…") so the height cap leaves room for them. The app injects the real visible height through `\.dropdownVisibleHeight`; previews fall back to the main screen.
+2. **Header.** `DropdownHeader(title:context:value:unit:)`: feature name, a context line (CPU: chip name and core count) and the big value. For two headline numbers use the `values: [StackedValue]` initialiser.
+3. **Graph tile.** `Tile(title: nil) { HistoryChart(...) }`, plus a `LegendRow` of `LegendItem`s beneath it (a `LegendItem` colour is optional). Use `MirroredChart` for paired up/down series such as download and upload.
+4. **One or two detail tiles.** `Tile(title:qualifier:)` with your own content, such as `CPUCoresTile` or `CPUProcessesTile`. Rows of processes are `ProcessRow`s; call `ProcessIconCache.shared.retain(pids:)` with the visible pids each update so the icon cache stays bounded. Keep layout maths in pure, tested functions (`CPUCoreBar.bars`), and let a `visibleTiles`-style helper decide which tiles the preferences turn on.
+5. **Menu items.** Return `DropdownMenuItem`s from `menuItems`; the app renders them as `MenuItemRow`s. End a title with "…" if it opens another window or app.
+
+Tiles must not add their own shadows, borders or backgrounds; `Tile` supplies the quaternary fill, corner radius and padding.
+
+### Colour per meaning
+
+Use `GaugeColor`, never a custom colour. Each name maps to a system colour:
+
+| Colour | `GaugeColor` names |
+|---|---|
+| `.blue` | `userLoad`, `memoryApp`, `download`, `capacity` |
+| `.red` | `systemLoad`, `upload` |
+| `.cyan` | `efficiencyCores` |
+| `.green` | `memoryPressure`, `battery`, `diskRead` |
+| `.orange` | `temperature`, `diskWrite`, `memoryWired` |
+| `.purple` | `memoryCompressed` |
+
+### Previews
+
+Give each dropdown a `#Preview` (see `CPUDetailPreviews.swift`) fed by a fake reader, covering the normal, unavailable and many-core or small-screen cases, so layout and Light/Dark can be checked in Xcode without running the app.
+
+## Warning rules
+
+To let an item turn red: set `warningRule` on the `MenuBarItem` (range and default threshold in the units `warningValue` uses), set `warningValue` in the reading, and pass a `formatThreshold` for the slider label. Settings shows the toggle and slider automatically and persists them as `item.<id>.warning.enabled` and `item.<id>.warning.threshold` (missing keys fall back to the rule's defaults). You write no UI for it.
 
 ## Threading
 
@@ -161,7 +206,7 @@ The app must look like a first-party Apple utility:
 
 - Use standard SwiftUI controls (`Toggle`, `Picker`, `Form` with `.formStyle(.grouped)`, `List`, `Chart`).
 - Use SF Symbols for every icon, system fonts and text styles, and semantic colors and materials (`.primary`, `.secondary`, `.tint`, `Color(nsColor: .controlAccentColor)`).
-- No custom colors, gradients, hand-drawn controls or bespoke chrome. Light and Dark mode, accent color and accessibility settings then work automatically.
+- No custom colors (dropdown colours come from `GaugeColor`), gradients, hand-drawn controls or bespoke chrome. Light and Dark mode, accent color and accessibility settings then work automatically.
 - Give every label and graph an accessibility label and value.
 - Format numbers, percentages and bytes with Foundation format styles (see `Formatters` in `GaugeCore`), not hand-written string code.
 

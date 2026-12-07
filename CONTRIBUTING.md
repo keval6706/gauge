@@ -31,6 +31,11 @@ The app target has no automated UI tests. Before a pull request that touches `Ap
 - [ ] Changing an item's style in Settings updates the menu bar immediately.
 - [ ] **No lockout:** turn off every item in Settings. A single Gauge icon (a gauge symbol) appears instead; its menu has **Gauge Settings…** (⌘,) and **Quit Gauge** (⌘Q), and Settings opens in front. Turning an item back on removes the icon.
 - [ ] **Reopen:** with Gauge running, open it again from Finder or Spotlight. The Settings window opens in front.
+- [ ] **Menu bar styles:** for each item, try all five styles (Symbol & Value, Label & Value, Graph, Ring, Bar). Everything is template-coloured; the item's width does not change as the value moves (for example 5% to 100%) or shows "—".
+- [ ] **Warning:** turn on an item's warning in Settings and set the threshold below the current value; the item turns red. Raise it above the value, or turn it off, and it returns to normal.
+- [ ] **Dropdowns:** each opens fitted to its content (no empty space), 320 pt wide, with the "Gauge Settings…" item last. On a small display or with the Dock/menu bar occupying space, the popover stays on screen and the tiles scroll under the pinned header. Options in Settings > Dropdown add and remove tiles at once.
+- [ ] **Settings window:** sidebar plus a page per item that matches System Settings (picture-tile style picker, even spacing around it, rows aligned), usable at the minimum window size.
+- [ ] **Accessibility and appearance:** check Light and Dark mode, a non-default accent colour, Increase Contrast, Reduce Transparency and Reduce Motion; VoiceOver reads each label and chart.
 - [ ] Settings looks right in Light and Dark mode, and closing it removes Gauge from the Dock and app switcher.
 
 ## Lint and format

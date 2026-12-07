@@ -13,6 +13,7 @@ cyclomatic_complexity:
 excluded:
   - .build
   - Packages/GaugeKit/.build
+  - .superpowers
 # Keep SwiftLint consistent with swift-format output (which adds trailing commas to
 # multi-line collections and may break signatures before the opening brace).
 trailing_comma:

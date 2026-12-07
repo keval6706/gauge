@@ -16,11 +16,11 @@ Dependencies point downward only.
 │ Feature modules   CPUFeature  (more to come)             │  each = Reader + Model + Views,
 │                                                          │  never import each other
 ├──────────────────────────────────────────────────────────┤
-│ GaugeUI    Feature protocol, MenuBarItem, Sparkline,     │  shared SwiftUI
-│            MeterRing, MeterBar                           │
+│ GaugeUI    Feature protocol, MenuBar/ and Dropdown/      │  shared SwiftUI
+│            parts (see "GaugeUI parts" below)             │
 │ GaugeCore  Sampler, RingBuffer, Formatters, SettingsStore│  no SwiftUI/AppKit
-│            FeatureID, MenuBarStyle, SampleStatus, Log,   │
-│            PrivilegedOperations                          │
+│            FeatureID, MenuBarStyle, WarningRule,         │
+│            SampleStatus, Log, PrivilegedOperations       │
 ├──────────────────────────────────────────────────────────┤
 │ SystemKit  SMC, HIDSensors, HostCPU, Processes           │  the only layer that touches
 │ CPrivateHID  C target: private HID declarations          │  low-level system APIs
@@ -45,6 +45,26 @@ Target dependencies in `Packages/GaugeKit/Package.swift`:
 4. Only `GaugeFeatures` imports feature modules; the app sees features only as `any Feature`.
 5. Everything is `internal` unless the next layer up needs it; every `public` symbol has a `///` doc comment.
 
+## GaugeUI parts
+
+Features describe; `GaugeUI` renders, so every feature looks the same. Features never draw their own menu bar label.
+
+**`MenuBar/`** (who renders what: the app's `StatusBarController` hosts `LiveMenuBarLabel` in each status item).
+
+- `MenuBarItem`: the feature's description of one item (id, title, caption, summary, symbol, tint, supported styles, `widestValueText`, optional `WarningRule`, `formatThreshold`) plus a `reading` closure.
+- `MenuBarReading`: the current value text, fraction, history and warning value.
+- `MenuBarOptions`: the user's choices for the item (`style`, `showValue`, warning on/off and threshold), read from `SettingsStore`.
+- `MenuBarLabel` / `LiveMenuBarLabel`: render an item's reading in one of five `MenuBarStyle` cases (`value`, `labelValue`, `graph`, `ring`, `bar`) using `Sparkline` and the meter views, in the menu bar's foreground colour (system red past a `WarningRule`), in a fixed-width slot sized from `widestValueText`.
+
+**`Dropdown/`** (who renders what: a feature's `detailView` builds its dropdown from these; the app hosts it in the popover and adds the menu items below it).
+
+- `DropdownContainer` (320 pt, pinned header, scrolling tiles, height capped to the visible screen via `\.dropdownVisibleHeight`), `DropdownHeader` (with `StackedValue`), `Tile`.
+- `HistoryChart`, `MirroredChart`, `LegendRow` / `LegendItem`, `ProcessRow` with `ProcessIconCache`.
+- `DropdownMenuItem` (returned by `Feature.menuItems`) and `MenuItemRow` (rendered by the app).
+- `GaugeColor`: the one place that maps meanings (user load, download, memory pressure, ...) to system colours.
+
+The walkthrough for using these is in [ADDING_A_FEATURE.md](ADDING_A_FEATURE.md).
+
 ## Data flow
 
 ```
@@ -58,7 +78,7 @@ Using the CPU feature as the example:
 2. **Reader** (`CPUReading`, a `Sendable` protocol). Takes one snapshot of cumulative counters. The real `SystemCPUReader` calls `SystemKit`; tests inject a fake. Readers may block and throw.
 3. **Pure calculation** (`cpuUsage(from:to:processLimit:)`). Turns two snapshots into load figures. It has no side effects and is unit-tested directly.
 4. **Model** (`CPUModel`, `@MainActor @Observable`). Holds the latest value, a `RingBuffer` history and a `SampleStatus`.
-5. **Views** (`CPUMenuBarLabel`, `CPUDetailView`). Render the model and never read the system themselves.
+5. **Views** (`CPUDetailView` and its tiles) render the model and never read the system themselves. The menu bar label is the shared `MenuBarLabel`, fed by the item's `MenuBarReading`.
 
 ### Errors and status
 
@@ -80,11 +100,11 @@ Readers throw typed errors (`SystemKitError`). Models catch them, keep the last 
 - `StatusBarController` creates one `NSStatusItem` per enabled `MenuBarItem` of every available feature, each opening its feature's `detailView` in a transient `NSPopover`. It starts a feature when its first item is shown, stops it when its last item is hidden, and forwards popover show/close to `detailDidOpen()` / `detailDidClose()`. `NSStatusItem` and `NSPopover` are used instead of SwiftUI `MenuBarExtra` because scenes cannot be generated from an array and give no open/close callbacks.
 - When no feature item is shown, `StatusBarController` shows one fallback status item (`FallbackStatusItem`, a gauge SF Symbol) whose standard menu offers **Gauge Settings…** and **Quit Gauge**, so the user is never locked out. Reopening the app (Finder, Spotlight) also opens Settings (`AppDelegate.applicationShouldHandleReopen`).
 - SwiftUI's `openSettings` action exists only in a view's environment. AppKit callers use `StatusBarController.openSettings()`, which bumps an observable `SettingsOpener`; an invisible `SettingsOpenerView`, kept inside a status item button, reacts by calling `openSettings`. `SettingsActivation` makes the window come to the front.
-- `SettingsView` and its panes follow the System Settings pattern (sidebar list, grouped `Form`). The window is a standard SwiftUI `Settings` scene.
+- `SettingsView` and its panes follow the System Settings pattern (sidebar list, grouped `Form`). The window is a standard SwiftUI `Settings` scene. Each item page has a Menu Bar Style group, whose spacing (14 / 14 / 16 / 14 pt) is set by named constants in `StylePicker` and `ItemSettingsPane`, with `FormRowInsetReader` aligning it to the form's rows; and a "Dropdown" group whose header the page owns and whose rows come from `Feature.settingsView`.
 
 ## Settings keys
 
-`SettingsStore` wraps `UserDefaults`. Per-item keys are `item.<id>.enabled` and `item.<id>.style`, where `<id>` is the `MenuBarItem.id`. Global keys: `sampling.intervalSeconds` and `display.temperatureUnit` (stored, but its picker is hidden until a feature shows temperatures).
+`SettingsStore` wraps `UserDefaults`. Per-item keys are `item.<id>.enabled` and `item.<id>.style`, where `<id>` is the `MenuBarItem.id`. Per-item options add `item.<id>.showValue`, `item.<id>.warning.enabled` and `item.<id>.warning.threshold`; stored raw values never change (`MenuBarStyle.value` keeps `"value"`), unknown styles fall back to the item's default and missing keys to the item's defaults. Global keys: `sampling.intervalSeconds` and `display.temperatureUnit` (stored, but its picker is hidden until a feature shows temperatures).
 
 ## Privileged helper seam
 

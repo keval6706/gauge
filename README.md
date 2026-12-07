@@ -7,11 +7,11 @@ Gauge is a free, open-source menu bar system monitor for macOS, written in Swift
 
 ## Features
 
-- One menu bar item per statistic, each individually switchable in Settings, with a choice of display style (value, graph, ring or bar) where the item supports it.
-- A popover per item with a live history graph and details.
+- One menu bar item per statistic, each individually switchable in Settings, with a choice of five display styles (symbol and value, label and value, graph, ring or bar) and an optional red warning threshold.
+- A popover per item built from shared native parts: a header, a live history graph and detail tiles, fitted to its content.
 - **Available now:** CPU load, with per-core load and the top processes by CPU while the popover is open.
 - **Planned:** memory, temperatures and fans, network, disk and battery. See the [design](docs/specs/2026-12-07-menubar-monitor-design.md).
-- Settings window: toggle items, choose each item's style and the update interval (1, 2 or 5 seconds), launch at login. (A temperature unit choice arrives with the temperature features.)
+- A System Settings–style window with a page per item: toggle items, choose each item's style and the update interval (1, 2 or 5 seconds), launch at login. (A temperature unit choice arrives with the temperature features.)
 - **Native Apple look:** Gauge uses only standard SwiftUI and AppKit controls, SF Symbols, system fonts, semantic system colors and materials. Settings follows the System Settings layout. Light and Dark mode, accent color and accessibility settings come from the system.
 
 ## Requirements
