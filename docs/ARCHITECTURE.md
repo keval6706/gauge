@@ -44,7 +44,7 @@ Target dependencies in `Packages/GaugeKit/Package.swift`:
 
 ### Features
 
-`FeatureRegistry.makeAll()` creates the features in menu bar and sidebar order: CPU, Memory, Sensors (two items, Temperature and Fans), Network, Disk, Battery.
+`FeatureRegistry.makeAll()` creates the features in menu bar and sidebar order: CPU, Memory, Sensors (two items, Temperature and Fans, each with its own dropdown), Network, Disk, Battery.
 
 | Feature | Menu bar item ids | Shown by default |
 |---|---|---|
@@ -130,7 +130,7 @@ Readers throw typed errors (`SystemKitError`). Models catch them, keep the last 
 `App/Gauge` is the composition root:
 
 - `AppDelegate` creates the `SettingsStore`, the features from `FeatureRegistry.makeAll()` (in `GaugeFeatures`), the `Sampler` and the `StatusBarController`, and starts sampling after launch.
-- `StatusBarController` creates one `NSStatusItem` per enabled `MenuBarItem` of every available feature, each opening its feature's `detailView` in a transient `NSPopover`. It starts a feature when its first item is shown, stops it when its last item is hidden, and forwards popover show/close to `detailDidOpen()` / `detailDidClose()`. `NSStatusItem` and `NSPopover` are used instead of SwiftUI `MenuBarExtra` because scenes cannot be generated from an array and give no open/close callbacks.
+- `StatusBarController` creates one `NSStatusItem` per enabled `MenuBarItem` of every available feature, each opening its feature's `detailView(for:)` for that item in a transient `NSPopover` (by default the feature's one `detailView`; Sensors gives the Fans item its own Fans dropdown). The hover on the dropdown's graph shows `historyCharts(for:)` of that item, and its Settings page shows `settingsView(for:)`. It starts a feature when its first item is shown, stops it when its last item is hidden, and forwards popover show/close to `detailDidOpen()` / `detailDidClose()`. `NSStatusItem` and `NSPopover` are used instead of SwiftUI `MenuBarExtra` because scenes cannot be generated from an array and give no open/close callbacks.
 - When no feature item is shown, `StatusBarController` shows one fallback status item (`FallbackStatusItem`, a gauge SF Symbol) whose standard menu offers **Gauge Settings…** and **Quit Gauge**, so the user is never locked out. Reopening the app (Finder, Spotlight) also opens Settings (`AppDelegate.applicationShouldHandleReopen`).
 - SwiftUI's `openSettings` action exists only in a view's environment. AppKit callers use `StatusBarController.openSettings()`, which bumps an observable `SettingsOpener`; an invisible `SettingsOpenerView`, kept inside a status item button, reacts by calling `openSettings`. `SettingsActivation` makes the window come to the front.
 - `SettingsView` and its panes follow the System Settings layout, and macOS draws the window, the sidebar, its selection and the toolbar on every supported version (no `#available` branches). The window is a standard SwiftUI `Settings` scene of fixed size (about 780 × 580, `windowResizability(.contentSize)`), holding a `NavigationSplitView`: a `List(selection:)` in `.listStyle(.sidebar)`, 214 pt wide, with no sidebar toggle, and the selected page as the detail. `SettingsWindowTracker` gives the window an empty unified toolbar (a `Settings` window has none of its own), so the sidebar runs full height with the window buttons in it and the toolbar shows only the page's `navigationTitle`. The sidebar has General, a "Menu Bar Items" section with one row per item ("Off" as the row's badge when the item is hidden) and a "Gauge" section with About. A page is always selected.
@@ -145,7 +145,7 @@ Feature keys (they never change once shipped):
 
 - CPU: `cpu.showCores`, `cpu.topProcessCount`.
 - Memory: `memory.topProcessCount`.
-- Sensors: `sensors.hiddenGroups` (an array of hidden category raw values) and `sensors.showFans`.
+- Sensors: `sensors.hiddenGroups` (an array of hidden category raw values). `sensors.showFans` is retired (the fans have their own dropdown) and must not be reused.
 - Network: `network.showWiFiName` (default off; switching it on is the only thing that asks for Location permission) `network.showInactiveAdapters` (default on) and `network.showPublicAddress` (default off; when on, opening the dropdown sends the public-address lookup to freeipapi.com, and to api64.ipify.org for the IPv6 address only when freeipapi.com can't answer; these are the only requests the feature makes).
 - Disk and Battery: no keys of their own beyond the per-item `item.disk.*` and `item.battery.*` keys.
 - History: `history.enabled` (default on). Turning it off deletes the history files.
