@@ -122,7 +122,7 @@ MenuBarItem(
 }
 ```
 
-Field meanings are in [ARCHITECTURE.md](ARCHITECTURE.md#guiui-parts). What to remember:
+Field meanings are in [ARCHITECTURE.md](ARCHITECTURE.md#gaugeui-parts). What to remember:
 
 - **The first `supportedStyles` entry is the default**; list fewer than all five only when some make no sense.
 - `widestValueText` must be at least as wide as "—", or the width will change when the value goes missing.
