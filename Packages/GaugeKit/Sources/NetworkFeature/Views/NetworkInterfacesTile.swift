@@ -8,10 +8,12 @@ struct NetworkInterfacesTile: View {
     let publicAddress: String?
     let loadState: LoadState
 
-    /// The line under a connected adapter: its address, then the Wi-Fi link details.
-    static func addressLine(address: String?, wifiDetail: String?) -> String? {
-        let parts = [address, wifiDetail].compactMap { $0 }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    /// The lines under a connected adapter: its address, then the Wi-Fi link details.
+    ///
+    /// They are separate lines so that neither is cut short: on one line, a 320 pt
+    /// dropdown has no room for an address plus signal, rate and channel.
+    static func detailLines(address: String?, wifiDetail: String?) -> [String] {
+        [address, wifiDetail].compactMap { $0 }
     }
 
     var body: some View {
@@ -49,14 +51,13 @@ struct NetworkInterfacesTile: View {
                 Spacer(minLength: 8)
                 trailing(for: row)
             }
-            if case .connected(_, let address) = row.state,
-                let line = Self.addressLine(address: address, wifiDetail: row.wifiDetail)
-            {
-                Text(verbatim: line)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+            if case .connected(_, let address) = row.state {
+                ForEach(Self.detailLines(address: address, wifiDetail: row.wifiDetail), id: \.self) { line in
+                    Text(verbatim: line)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
         .accessibilityElement(children: .combine)

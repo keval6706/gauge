@@ -11,9 +11,11 @@ import Testing
         #expect(NetworkHistoryTile.qualifier(peak: 6_500_000, locale: en) == "Peak 6.5 MB/s")
     }
 
-    @Test func addressLineJoinsTheAddressAndTheWiFiDetail() {
-        #expect(NetworkInterfacesTile.addressLine(address: "192.168.1.20", wifiDetail: nil) == "192.168.1.20")
-        #expect(NetworkInterfacesTile.addressLine(address: nil, wifiDetail: "−52 dBm") == "−52 dBm")
-        #expect(NetworkInterfacesTile.addressLine(address: nil, wifiDetail: nil) == nil)
+    @Test func detailLinesPutTheAddressAndTheWiFiDetailOnTheirOwnLines() {
+        let wifi = "−50 dBm · 866 Mbps · Channel 44 (5 GHz)"
+        #expect(NetworkInterfacesTile.detailLines(address: "192.168.29.86", wifiDetail: wifi) == ["192.168.29.86", wifi])
+        #expect(NetworkInterfacesTile.detailLines(address: "192.168.1.20", wifiDetail: nil) == ["192.168.1.20"])
+        #expect(NetworkInterfacesTile.detailLines(address: nil, wifiDetail: "−52 dBm") == ["−52 dBm"])
+        #expect(NetworkInterfacesTile.detailLines(address: nil, wifiDetail: nil).isEmpty)
     }
 }
