@@ -37,7 +37,7 @@ struct CPUDetailView: View {
                 case .history:
                     historyTile
                 case .cores:
-                    CPUCoresTile(perCore: load?.perCore, topology: model.topology)
+                    CPUCoresTile(perCore: load?.perCore, topology: model.topology, loadState: loadState)
                 case .processes:
                     CPUProcessesTile(
                         processes: Array(model.topProcesses.prefix(preferences.topProcessCount)),

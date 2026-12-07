@@ -50,43 +50,58 @@ struct CPUCoreBar: Identifiable, Equatable {
 
 /// The Cores tile: one bar chart, performance cores then efficiency cores.
 struct CPUCoresTile: View {
-    /// Per-core load in kernel order; `nil` when unavailable.
+    /// Per-core load in kernel order; `nil` while loading or when unavailable.
     let perCore: [Double]?
     let topology: CPUTopology
+    /// `.loading` shows a spinner in the chart's place; only `.unavailable` dims the bars
+    /// and reads "No data".
+    let loadState: LoadState
+
+    /// The chart's height, which the spinner keeps so the popover doesn't jump.
+    private static let chartHeight: CGFloat = 40
 
     /// Shortest bar drawn, so an idle or unknown core still shows where it is.
     private static let minimumHeight = 0.03
     /// Space on each side of a bar, as a fraction of its slot.
     private static let barInset = 0.12
 
-    private var isAvailable: Bool { perCore != nil }
+    private var isAvailable: Bool { loadState != .unavailable && perCore != nil }
     private var isGrouped: Bool { topology.efficiencyCores > 0 }
 
     var body: some View {
-        let bars = CPUCoreBar.bars(perCore: perCore, topology: topology)
         Tile(
             title: LocalizedStringResource("Cores", bundle: .cpuFeature),
             qualifier: Self.qualifier(for: topology)
         ) {
-            Chart(bars) { bar in
-                BarMark(
-                    xStart: .value("Core", bar.slot + Self.barInset),
-                    xEnd: .value("Core", bar.slot + 1 - Self.barInset),
-                    y: .value("Load", max(bar.fraction, Self.minimumHeight))
-                )
-                .cornerRadius(2)
-                .foregroundStyle(color(for: bar.kind))
-                .accessibilityLabel(name(of: bar))
-                .accessibilityValue(isAvailable ? Formatters.percent(bar.fraction) : noData)
+            if loadState == .loading {
+                LoadingIndicator()
+                    .frame(maxWidth: .infinity, minHeight: Self.chartHeight)
+            } else {
+                chart
             }
-            .chartXScale(domain: 0...CPUCoreBar.slotCount(for: bars))
-            .chartYScale(domain: 0...1)
-            .chartXAxis(.hidden)
-            .chartYAxis(.hidden)
-            .chartLegend(.hidden)
-            .frame(height: 40)
-            .dimmedWhenUnavailable(!isAvailable)
         }
+    }
+
+    private var chart: some View {
+        let bars = CPUCoreBar.bars(perCore: perCore, topology: topology)
+        return Chart(bars) { bar in
+            BarMark(
+                xStart: .value("Core", bar.slot + Self.barInset),
+                xEnd: .value("Core", bar.slot + 1 - Self.barInset),
+                y: .value("Load", max(bar.fraction, Self.minimumHeight))
+            )
+            .cornerRadius(2)
+            .foregroundStyle(color(for: bar.kind))
+            .accessibilityLabel(name(of: bar))
+            .accessibilityValue(isAvailable ? Formatters.percent(bar.fraction) : noData)
+        }
+        .chartXScale(domain: 0...CPUCoreBar.slotCount(for: bars))
+        .chartYScale(domain: 0...1)
+        .chartXAxis(.hidden)
+        .chartYAxis(.hidden)
+        .chartLegend(.hidden)
+        .frame(height: Self.chartHeight)
+        .dimmedWhenUnavailable(!isAvailable)
     }
 
     /// "10 Performance · 4 Efficiency"; `nil` when the cores aren't grouped, since the
