@@ -46,6 +46,70 @@ struct StatusBarControllerTests {
         controller.reload()
         #expect(feature.stopCount == 1)
     }
+
+    /// macOS puts each new status item to the left of the existing ones, so the items are
+    /// created right to left: the last item first, the first item (CPU's) last.
+    @Test func createsItemsRightToLeftSoTheyReadInFeatureOrder() {
+        let controller = controller([
+            ItemsFeature(itemIDs: ["a1", "a2"]), ItemsFeature(itemIDs: ["b1"]),
+        ])
+        controller.reload()
+        #expect(controller.displayedItemIDs == ["a1", "a2", "b1"])
+        #expect(controller.creationLog == ["b1", "a2", "a1"])
+    }
+
+    /// Turning an item on later rebuilds every item, so it lands in its place, not at the left.
+    @Test func turningAnItemOnLaterRebuildsAllItemsInOrder() {
+        let controller = controller([
+            ItemsFeature(itemIDs: ["a1", "a2"]), ItemsFeature(itemIDs: ["b1"]),
+        ])
+        settings.setEnabled(false, itemID: "a1")
+        controller.reload()
+        #expect(controller.creationLog == ["b1", "a2"])
+        settings.setEnabled(true, itemID: "a1")
+        controller.reload()
+        #expect(controller.displayedItemIDs == ["a1", "a2", "b1"])
+        #expect(controller.creationLog == ["b1", "a2", "b1", "a2", "a1"])
+    }
+
+    @Test func reloadWithTheSameItemsKeepsTheStatusItems() {
+        let controller = controller([ItemsFeature(itemIDs: ["a1", "a2"])])
+        controller.reload()
+        settings.setStyle(.ring, itemID: "a1")
+        controller.reload()
+        #expect(controller.creationLog == ["a2", "a1"])
+    }
+}
+
+/// An available feature showing the given items, all on by default.
+@MainActor
+private final class ItemsFeature: Feature {
+    static let id: FeatureID = "items"
+    static let displayName: LocalizedStringResource = "Items"
+    static let symbolName = "circle"
+
+    let isAvailable = true
+    private let itemIDs: [String]
+
+    init(itemIDs: [String]) {
+        self.itemIDs = itemIDs
+    }
+
+    var menuBarItems: [MenuBarItem] {
+        itemIDs.map { id in
+            MenuBarItem(
+                id: id, title: "Item", caption: "Item", symbolName: Self.symbolName, tint: .gray,
+                defaultEnabled: true, widestValueText: "100%",
+                reading: { MenuBarReading(valueText: nil, fraction: nil, warningValue: nil) })
+        }
+    }
+
+    var detailView: AnyView { AnyView(EmptyView()) }
+    var settingsView: AnyView? { nil }
+    func start(sampler: Sampler) {}
+    func stop() {}
+    func detailDidOpen() {}
+    func detailDidClose() {}
 }
 
 /// A feature that counts `start` and `stop` calls.

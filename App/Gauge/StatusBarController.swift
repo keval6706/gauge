@@ -23,6 +23,10 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
     private let sampler: Sampler
     /// Entries keyed by menu bar item id.
     private var entries: [String: Entry] = [:]
+    /// Ids of the shown items, left to right.
+    private(set) var displayedItemIDs: [String] = []
+    /// Ids of every status item created so far, oldest first, so tests can check the order.
+    private(set) var creationLog: [String] = []
     private var startedFeatures: Set<FeatureID> = []
     /// Shown only while no feature item is, so Settings and Quit stay reachable.
     private var fallback: FallbackStatusItem?
@@ -44,23 +48,28 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         settingsOpener.request()
     }
 
-    /// Re-reads settings: adds, removes and restyles status items, and starts or
-    /// stops each feature depending on whether any of its items is shown.
+    /// Re-reads settings: shows the enabled items in feature order, restyles them, and
+    /// starts or stops each feature depending on whether any of its items is shown.
+    ///
+    /// macOS puts each new status item to the left of the existing ones, so when the set of
+    /// shown items changes, every item is removed and created again right to left. An item
+    /// turned on later then lands in its place instead of at the far left.
     func reload() {
-        var wanted: Set<String> = []
+        var wanted: [(item: MenuBarItem, feature: any Feature)] = []
         for feature in features where feature.isAvailable {
             let shown = feature.menuBarItems.filter {
                 settings.isEnabled(itemID: $0.id, default: $0.defaultEnabled)
             }
-            for item in shown {
-                wanted.insert(item.id)
-                show(item, of: feature)
-            }
+            wanted += shown.map { ($0, feature) }
             setRunning(!shown.isEmpty, feature)
         }
-        for (id, entry) in entries where !wanted.contains(id) {
-            entries[id] = nil
-            remove(entry)
+        let wantedIDs = wanted.map(\.item.id)
+        if wantedIDs == displayedItemIDs {
+            for (item, _) in wanted { restyle(item) }
+        } else {
+            removeAllItems()
+            for (item, feature) in wanted.reversed() { create(item, of: feature) }
+            displayedItemIDs = wantedIDs
         }
         updateFallback()
         attachSettingsHelper()
@@ -71,14 +80,16 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
 
     // MARK: - Status items
 
-    private func show(_ item: MenuBarItem, of feature: any Feature) {
+    /// Refreshes a shown item's label for its current options.
+    private func restyle(_ item: MenuBarItem) {
+        guard let entry = entries[item.id] else { return }
+        entry.hostingView.rootView = label(for: item, options: item.options(in: settings), in: entry.statusItem)
+    }
+
+    /// Adds a status item for `item` to the left of the existing ones.
+    private func create(_ item: MenuBarItem, of feature: any Feature) {
         let options = item.options(in: settings)
-        if let entry = entries[item.id] {
-            entry.hostingView.rootView = label(for: item, options: options, in: entry.statusItem)
-            return
-        }
         let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        statusItem.autosaveName = "gauge.\(item.id)"
         let hostingView = StatusItemHostingView(
             rootView: label(for: item, options: options, in: statusItem))
         if let button = statusItem.button {
@@ -93,6 +104,14 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         entries[item.id] = Entry(
             feature: feature, statusItem: statusItem, hostingView: hostingView,
             popover: popover, popoverContent: popoverContent)
+        creationLog.append(item.id)
+    }
+
+    /// Removes every feature status item.
+    private func removeAllItems() {
+        let removed = entries.values
+        entries = [:]
+        removed.forEach(remove)
     }
 
     /// Tears down a status item that is no longer shown. The entry must already be out of
