@@ -10,6 +10,9 @@
     "Automatically check for updates" : {
 
     },
+    "Cancel" : {
+
+    },
     "Celsius (°C)" : {
 
     },
@@ -20,6 +23,15 @@
 
     },
     "Check for Updates…" : {
+
+    },
+    "Clear History" : {
+
+    },
+    "Clear History…" : {
+
+    },
+    "Clear all recorded history?" : {
 
     },
     "Dropdown" : {
@@ -53,6 +65,12 @@
 
     },
     "Highlight in red below" : {
+
+    },
+    "History is off. Recorded history was deleted." : {
+
+    },
+    "Keep history" : {
 
     },
     "Launch at login" : {
@@ -109,10 +127,16 @@
     "Startup, refresh rate, units and updates." : {
 
     },
+    "Stored only on this Mac, for up to 30 days." : {
+
+    },
     "Temperature unit" : {
 
     },
     "The hottest sensor and when it turns red." : {
+
+    },
+    "This can't be undone." : {
 
     },
     "Update interval" : {

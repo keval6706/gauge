@@ -4,12 +4,13 @@ import OSLog
 import ServiceManagement
 import SwiftUI
 
-/// App-wide settings: launch at login, sampling interval, temperature unit and updates.
+/// App-wide settings: launch at login, sampling interval, temperature unit, history and updates.
 struct GeneralSettingsPane: View {
     @Bindable var model: SettingsModel
 
     @State private var loginItemStatus = SMAppService.mainApp.status
     @State private var launchAtLoginError: String?
+    @State private var isConfirmingClearHistory = false
 
     private static let logger = Log.logger(category: "app")
 
@@ -34,11 +35,37 @@ struct GeneralSettingsPane: View {
                     Text("Fahrenheit (°F)").tag(TemperatureUnit.fahrenheit)
                 }
             }
+            historySection
             UpdatesSettingsSection()
         }
         .formStyle(.grouped)
         // The user may have changed Login Items in System Settings while we were away.
         .onAppear { loginItemStatus = SMAppService.mainApp.status }
+    }
+
+    private var historySection: some View {
+        Section {
+            Toggle("Keep history", isOn: $model.keepsHistory)
+            historyNote
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            Button("Clear History…") { isConfirmingClearHistory = true }
+                .disabled(!model.keepsHistory || !model.isHistoryAvailable)
+                .confirmationDialog("Clear all recorded history?", isPresented: $isConfirmingClearHistory) {
+                    Button("Clear History", role: .destructive) { model.clearHistory() }
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text("This can't be undone.")
+                }
+        }
+    }
+
+    @ViewBuilder private var historyNote: some View {
+        if model.keepsHistory {
+            Text("Stored only on this Mac, for up to 30 days.")
+        } else {
+            Text("History is off. Recorded history was deleted.")
+        }
     }
 
     @ViewBuilder private var launchAtLoginNote: some View {

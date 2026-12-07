@@ -1,5 +1,6 @@
 import GaugeCore
 import GaugeUI
+import HistoryKit
 import Observation
 
 /// Observable front for `SettingsStore` used by the Settings window. Every change is
@@ -32,6 +33,15 @@ final class SettingsModel {
     @ObservationIgnored private let sampler: Sampler
     @ObservationIgnored private let controller: StatusBarController
 
+    /// Records history; nil until its store has been opened off the main actor.
+    @ObservationIgnored private var historyRecorder: HistoryRecorder?
+    /// True when history was turned off before the recorder was ready, so the history kept
+    /// from earlier runs still has to be deleted.
+    @ObservationIgnored private var clearsHistoryWhenReady = false
+    /// The last queued recorder call; each new one waits for it, so quick toggles apply in order.
+    /// Internal so tests can await it.
+    @ObservationIgnored private(set) var historyWork: Task<Void, Never>?
+
     private var enabled: [String: Bool] = [:]
     private var itemOptions: [String: MenuBarOptions] = [:]
 
@@ -52,6 +62,23 @@ final class SettingsModel {
         }
     }
 
+    /// Whether history is recorded. Turning it off deletes all recorded history.
+    var keepsHistory: Bool {
+        didSet {
+            settings.keepsHistory = keepsHistory
+            guard historyRecorder != nil else {
+                if !keepsHistory { clearsHistoryWhenReady = true }
+                return
+            }
+            let isOn = keepsHistory
+            enqueueHistoryWork { await $0.setEnabled(isOn) }
+        }
+    }
+
+    /// Whether the history store is open, so history can be cleared. False until the recorder
+    /// is ready, and for good if the store couldn't be opened.
+    private(set) var isHistoryAvailable = false
+
     init(
         features: [any Feature], settings: SettingsStore, sampler: Sampler,
         controller: StatusBarController
@@ -64,6 +91,7 @@ final class SettingsModel {
         self.controller = controller
         self.intervalSeconds = Int(settings.interval.components.seconds)
         self.temperatureUnit = settings.temperatureUnit
+        self.keepsHistory = settings.keepsHistory
         for item in entries.map(\.item) {
             enabled[item.id] = settings.isEnabled(itemID: item.id, default: item.defaultEnabled)
             itemOptions[item.id] = item.options(in: settings)
@@ -118,9 +146,35 @@ final class SettingsModel {
         refreshOptions(item, updatesMenuBar: updatesMenuBar)
     }
 
+    /// Hands over the recorder once its store is open. Create `recorder` with the current
+    /// `keepsHistory`; if history was turned off while it was opening, this deletes it now.
+    func attachHistoryRecorder(_ recorder: HistoryRecorder) {
+        historyRecorder = recorder
+        isHistoryAvailable = recorder.isAvailable
+        if clearsHistoryWhenReady {
+            clearsHistoryWhenReady = false
+            enqueueHistoryWork { await $0.clear() }
+        }
+    }
+
+    /// Deletes all recorded history.
+    func clearHistory() {
+        enqueueHistoryWork { await $0.clear() }
+    }
+
     /// Redraws the menu bar with the saved settings.
     func updateMenuBar() {
         controller.reload()
+    }
+
+    /// Runs `work` on the recorder after every recorder call queued before it.
+    private func enqueueHistoryWork(_ work: @escaping @MainActor (HistoryRecorder) async -> Void) {
+        guard let historyRecorder else { return }
+        let previous = historyWork
+        historyWork = Task {
+            await previous?.value
+            await work(historyRecorder)
+        }
     }
 
     /// Re-reads `item`'s options from the store, so the Settings window shows exactly what

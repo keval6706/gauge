@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		7F84D4EFF0E813F655C165FC /* GaugeFeatures in Frameworks */ = {isa = PBXBuildFile; productRef = 267FFD81241BC3829BA95D28 /* GaugeFeatures */; };
+		A1B2C3D4E5F6A7B8C9D0E1F2 /* HistoryKit in Frameworks */ = {isa = PBXBuildFile; productRef = F2E1D0C9B8A7F6E5D4C3B2A1 /* HistoryKit */; };
 		D81F259E17F7505F40D3B950 /* GaugeUI in Frameworks */ = {isa = PBXBuildFile; productRef = 9290AF34A23ED8A15646B777 /* GaugeUI */; };
 		E753DEC4F8F3B85617745DBE /* GaugeCore in Frameworks */ = {isa = PBXBuildFile; productRef = 6BA4476053FBBFE0875D5896 /* GaugeCore */; };
 		D09D2C9D6BA14061B52CF984 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = 2C569261BA7744E294E7783B /* Sparkle */; };
@@ -72,6 +73,7 @@
 				E753DEC4F8F3B85617745DBE /* GaugeCore in Frameworks */,
 				D81F259E17F7505F40D3B950 /* GaugeUI in Frameworks */,
 				7F84D4EFF0E813F655C165FC /* GaugeFeatures in Frameworks */,
+				A1B2C3D4E5F6A7B8C9D0E1F2 /* HistoryKit in Frameworks */,
 				D09D2C9D6BA14061B52CF984 /* Sparkle in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -136,6 +138,7 @@
 				6BA4476053FBBFE0875D5896 /* GaugeCore */,
 				9290AF34A23ED8A15646B777 /* GaugeUI */,
 				267FFD81241BC3829BA95D28 /* GaugeFeatures */,
+				F2E1D0C9B8A7F6E5D4C3B2A1 /* HistoryKit */,
 				2C569261BA7744E294E7783B /* Sparkle */,
 			);
 			productName = Gauge;
@@ -512,6 +515,10 @@
 		267FFD81241BC3829BA95D28 /* GaugeFeatures */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = GaugeFeatures;
+		};
+		F2E1D0C9B8A7F6E5D4C3B2A1 /* HistoryKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = HistoryKit;
 		};
 		6BA4476053FBBFE0875D5896 /* GaugeCore */ = {
 			isa = XCSwiftPackageProductDependency;
