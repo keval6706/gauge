@@ -39,6 +39,43 @@ Do these once, before the first release. The workflow refuses to run until they 
 Until steps 3 and 4 are done, a build never starts Sparkle: it makes no update requests,
 and Settings → General → Updates says "Updates aren't set up in this build."
 
+## Before the first public release
+
+Work through this list once, after the one-time setup above and before pushing the first
+`v*` tag.
+
+- [ ] **Signing key.** Steps 1–3 above are done: the EdDSA key pair exists, the private key
+      is in the login Keychain and backed up (section 3), `SPARKLE_ED_PRIVATE_KEY` is set,
+      `private.key` was removed with `rm -P`, and `SUPublicEDKey` holds the public key.
+- [ ] **OWNER replaced** everywhere listed in step 4, and
+      `grep -rn OWNER App .github docs README.md` shows nothing left that should change.
+- [ ] **Protect `v*` tags.** Add a tag ruleset (Settings → Rules → Rulesets) for `v*` that
+      allows only maintainers to create, update or delete matching tags, since pushing one
+      publishes a release.
+- [ ] **Add a `release` environment with a required reviewer.** Create it under
+      Settings → Environments, add at least one required reviewer, move the
+      `SPARKLE_ED_PRIVATE_KEY` secret from the repository into that environment, and add
+      `environment: release` to the `build` job in `release.yml` (the only job that uses the
+      secret). A release then waits for a maintainer's approval before the key is exposed.
+- [ ] **Actions pinned.** Every `uses:` in `.github/workflows/` points at a commit SHA with
+      its version in a comment (`ci.yml` and `release.yml` both pin `actions/checkout` to
+      `3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1`).
+- [ ] **macOS 14 and 15 pass.** Install a Release build in a macOS 14 (Sonoma) VM and a
+      macOS 15 (Sequoia) VM. Open every dropdown and every Settings page, try each menu bar
+      style, and check the °C/°F switch. Hardware-only items (sensors, battery) will be
+      unavailable in a VM; check that they stay hidden and nothing crashes.
+- [ ] **VoiceOver on screen.** With VoiceOver on, move through every menu bar item (title
+      and live value), every dropdown (header, tiles, charts, rows) and every Settings
+      page, and check that each control is announced with a sensible label.
+- [ ] **Disabled dimming.** Check that disabled controls look dimmed and can't be changed:
+      the Updates controls and About's "Check for Updates…" in an unconfigured build, an
+      item's warning threshold slider while its warning is off, and dropdown tiles while
+      their data is unavailable.
+- [ ] **Location prompt.** On a Mac that has never granted Gauge Location access, turn on
+      Network → "Show Wi-Fi network name". macOS must show the Location prompt with the
+      `NSLocationUsageDescription` text, the network name must appear once allowed, and
+      nothing must prompt while the setting is off.
+
 ## 2. Making a release
 
 1. Move the `[Unreleased]` entries in `CHANGELOG.md` under the new version and commit.

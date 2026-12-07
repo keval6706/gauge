@@ -14,10 +14,14 @@ Gauge is a free, open-source menu bar system monitor for macOS, written in Swift
 
 - One menu bar item per statistic, each individually switchable in Settings, with a choice of five display styles (symbol and value, label and value, graph, ring or bar) and an optional red warning threshold.
 - A popover per item built from shared native parts: a header, a live history graph and detail tiles, fitted to its content.
-- **Available now:** CPU load, with per-core load and the top processes by CPU while the popover is open.
-- **Planned:** memory, temperatures and fans, network, disk and battery. See the [design](docs/specs/2026-12-07-menubar-monitor-design.md).
-- A System Settings–style window with a page per item: toggle items, choose each item's style and the update interval (1, 2 or 5 seconds), launch at login. (A temperature unit choice arrives with the temperature features.)
-- **Native Apple look:** Gauge uses standard SwiftUI and AppKit controls, SF Symbols, system fonts, semantic system colors and materials. Settings follows the System Settings layout, with a Liquid Glass window on macOS 26 and later. Light and Dark mode, accent color and accessibility settings (including Reduce Transparency and Increase Contrast) come from the system.
+- **CPU:** total load, user/system history, per-core load and the top processes by CPU.
+- **Memory:** memory used, a pressure graph, the App/Wired/Compressed breakdown, swap used and the top processes by memory.
+- **Temperature and Fans:** the hottest CPU, GPU or SoC temperature and the fastest fan's speed, with grouped temperatures and every fan in the Sensors dropdown. Sensor names come from a table contributors extend per Mac model ([docs/SENSOR_LABELS.md](docs/SENSOR_LABELS.md)).
+- **Network:** download and upload rates, a history graph, each Wi-Fi and Ethernet adapter and this session's totals. The Wi-Fi network name is optional and is the only thing that asks for Location permission.
+- **Disk:** how full the startup disk is, read/write activity and every mounted volume. Off by default.
+- **Battery:** charge, time remaining, health, cycle count and power details, on Macs with a battery.
+- A System Settings–style window with a page per item: show or hide items, choose each item's style and warning, set the update interval (1, 2 or 5 seconds), the temperature unit (°C or °F) and launch at login, and choose whether to check for updates.
+- **Native Apple look:** Gauge uses standard SwiftUI and AppKit controls, SF Symbols, system fonts, semantic system colors and materials. macOS itself draws the Settings window, its sidebar and toolbar, like System Settings. Light and Dark mode, accent color and accessibility settings (including Reduce Transparency and Increase Contrast) come from the system.
 
 ## Requirements
 
@@ -27,7 +31,7 @@ Gauge is a free, open-source menu bar system monitor for macOS, written in Swift
 
 ## Install
 
-Pre-built releases are not published yet. When they are, they will be unsigned (the project has no Apple Developer account yet), so macOS will refuse the first launch. To open the app anyway:
+Releases are published as an unsigned `.dmg` on [GitHub Releases](../../releases) (the project has no Apple Developer account yet), so macOS will refuse the first launch. To open the app anyway:
 
 1. Try to open Gauge once and dismiss the warning.
 2. Open **System Settings > Privacy & Security**, scroll to the Security section, and click **Open Anyway** next to Gauge.
@@ -43,7 +47,9 @@ No tool other than Xcode is required to build and run. Tests run from the termin
 
 ## Privacy
 
-Gauge has no telemetry: no analytics and no crash reporting. Everything stays on your Mac. The only network traffic Gauge will ever make is an update check, once update support (Sparkle) lands in the next plan; until then Gauge makes no network connections at all. Logs go to the macOS unified log on your machine and are never uploaded.
+Gauge has no telemetry: no analytics and no crash reporting. Everything stays on your Mac. Logs go to the macOS unified log on your machine and are never uploaded.
+
+The only network traffic is Sparkle's update check: Gauge asks on its second launch whether to check automatically, and you can change it in Settings → General → Updates. A check downloads `appcast.xml` from GitHub and sends no system profile.
 
 ## Contributing
 

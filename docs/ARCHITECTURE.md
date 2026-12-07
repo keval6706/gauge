@@ -13,8 +13,9 @@ Dependencies point downward only.
 ├──────────────────────────────────────────────────────────┤
 │ GaugeFeatures  FeatureRegistry                           │  the only importer of features
 ├──────────────────────────────────────────────────────────┤
-│ Feature modules   CPUFeature  (more to come)             │  each = Reader + Model + Views,
-│                                                          │  never import each other
+│ Feature modules   CPUFeature, MemoryFeature,             │  each = Reader + Model + Views,
+│   SensorsFeature, NetworkFeature, DiskFeature,           │  never import each other
+│   BatteryFeature                                         │
 ├──────────────────────────────────────────────────────────┤
 │ GaugeUI    Feature protocol, MenuBar/ and Dropdown/      │  shared SwiftUI
 │            parts (see "GaugeUI parts" below)             │
@@ -22,7 +23,8 @@ Dependencies point downward only.
 │            FeatureID, MenuBarStyle, WarningRule,         │
 │            SampleStatus, Log, PrivilegedOperations       │
 ├──────────────────────────────────────────────────────────┤
-│ SystemKit  SMC, HIDSensors, HostCPU, Processes           │  the only layer that touches
+│ SystemKit  SMC, HID, Mach (CPU, processes), Memory,      │  the only layer that touches
+│            Sensors, Network, Storage, Power              │
 │ CPrivateHID  C target: private HID declarations          │  low-level system APIs
 └──────────────────────────────────────────────────────────┘
 ```
@@ -31,11 +33,26 @@ Target dependencies in `Packages/GaugeKit/Package.swift`:
 
 - `GaugeCore` depends only on `swift-collections` (`DequeModule`).
 - `GaugeUI` depends on `GaugeCore`.
-- `SystemKit` depends on `CPrivateHID`. `CPrivateHID` links `IOKit`.
-- `CPUFeature` depends on `GaugeCore`, `GaugeUI` and `SystemKit`.
+- `SystemKit` depends on `CPrivateHID` and links `SystemConfiguration` and `CoreWLAN`. `CPrivateHID` links `IOKit`.
+- `CPUFeature`, `MemoryFeature`, `SensorsFeature`, `NetworkFeature`, `DiskFeature` and `BatteryFeature` each depend on `GaugeCore`, `GaugeUI` and `SystemKit`. `SensorsFeature` also bundles `SensorLabels.json` (see [SENSOR_LABELS.md](SENSOR_LABELS.md)); `NetworkFeature` links `CoreLocation`, used only for the opt-in Wi-Fi network name.
 - `GaugeFeatures` depends on `GaugeUI` and every feature module, and holds `FeatureRegistry`.
 - `sensor-probe` (executable) depends on `SystemKit` and `swift-argument-parser`.
 - The package's library products are `GaugeCore`, `GaugeUI` and `GaugeFeatures`; the app target links exactly these three. Adding a feature therefore never changes the Xcode project.
+
+### Features
+
+`FeatureRegistry.makeAll()` creates the features in menu bar and sidebar order: CPU, Memory, Sensors (two items, Temperature and Fans), Network, Disk, Battery.
+
+| Feature | Menu bar item ids | Shown by default |
+|---|---|---|
+| CPU | `cpu` | yes |
+| Memory | `memory` | yes |
+| Sensors | `temperature`, `fans` | Temperature yes, Fans no |
+| Network | `network` | yes |
+| Disk | `disk` | no |
+| Battery | `battery` | only on a Mac with a battery; unavailable elsewhere |
+
+An unavailable feature (for example Battery on a desktop Mac, or Sensors with no SMC or HID sensors) is never started and shows no status item.
 
 ### Dependency rules
 
@@ -64,9 +81,8 @@ Features describe; `GaugeUI` renders, so every feature looks the same. Features 
 - `DropdownMenuItem` (returned by `Feature.menuItems`) and `MenuItemRow` (rendered by the app).
 - `GaugeColor`: the one place that maps meanings (user load, download, memory pressure, ...) to system colours.
 
-**`Settings/`** (who renders what: the app's Settings groups stack their rows with these; a feature's `settingsView` uses `SettingsPicker` for its pickers).
+**`Settings/`** (who renders what: a feature's `settingsView` returns bare rows, which the app places in a "Dropdown" `Section` of the page's grouped `Form`; pickers use `SettingsPicker`).
 
-- `SettingsRows` / `SettingsRowStack`: the rows of one Settings group, padded, with hairline separators drawn at the window's display scale; `settingsRowInsets(_:)` gives a row its own margins. The Settings window no longer uses them (its pages are grouped `Form`s).
 - `SettingsPicker`: a pop-up button row, label leading and button trailing, laid out the same on every macOS.
 
 The walkthrough for using these is in [ADDING_A_FEATURE.md](ADDING_A_FEATURE.md).
@@ -113,6 +129,15 @@ Readers throw typed errors (`SystemKitError`). Models catch them, keep the last 
 ## Settings keys
 
 `SettingsStore` wraps `UserDefaults`. Per-item keys are `item.<id>.enabled` and `item.<id>.style`, where `<id>` is the `MenuBarItem.id`. Per-item options add `item.<id>.showValue`, `item.<id>.warning.enabled` and `item.<id>.warning.threshold`; stored raw values never change (`MenuBarStyle.value` keeps `"value"`), unknown styles fall back to the item's default and missing keys to the item's defaults. Global keys: `sampling.intervalSeconds` and `display.temperatureUnit` (the Temperature unit picker in General).
+
+Feature keys (they never change once shipped):
+
+- CPU: `cpu.showCores`, `cpu.topProcessCount`.
+- Memory: `memory.topProcessCount`.
+- Sensors: `sensors.hiddenGroups` (an array of hidden category raw values) and `sensors.showFans`.
+- Network: `network.showWiFiName` (default off; switching it on is the only thing that asks for Location permission) and `network.showInactiveAdapters` (default on).
+- Disk and Battery: no keys of their own beyond the per-item `item.disk.*` and `item.battery.*` keys.
+- Updates: Gauge stores no `updates.*` keys. The automatic-check choice and the last check date are Sparkle's own defaults (`SUEnableAutomaticChecks`, `SULastCheckTime`) in Gauge's domain, written only through Sparkle; Info.plist sets neither, so Sparkle asks on the second launch.
 
 ## Privileged helper seam
 

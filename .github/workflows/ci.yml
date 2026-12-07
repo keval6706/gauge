@@ -17,7 +17,7 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Test
         # CI VMs have no SMC, so hardware-tagged tests are skipped.
         run: GAUGE_SKIP_HARDWARE=1 swift test --package-path Packages/GaugeKit
@@ -26,7 +26,7 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build app
         run: >
           xcodebuild -project App/Gauge.xcodeproj -scheme Gauge -configuration Debug
@@ -36,6 +36,6 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Lint
         run: scripts/bootstrap.sh && scripts/lint.sh

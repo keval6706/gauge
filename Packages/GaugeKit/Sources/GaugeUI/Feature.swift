@@ -21,10 +21,10 @@ public protocol Feature: AnyObject {
     /// Optional rows for the "Dropdown" group of the feature's Settings pages.
     ///
     /// Return bare rows: `Toggle`s, ``SettingsPicker``s (not bare `Picker`s) and
-    /// `LabeledContent`s. Each top-level view, including each view a `ForEach` expands
-    /// into, is one row with a separator between neighbours (see ``SettingsRows``), so
-    /// don't wrap them in a `Form`, `Section` or stack. The app supplies the group and its
-    /// "Dropdown" header.
+    /// `LabeledContent`s. The app places them in a "Dropdown" `Section` of the page's
+    /// grouped `Form`, so each top-level view, including each view a `ForEach` expands
+    /// into, becomes one row of that section. Don't wrap them in a `Form`, `Section` or
+    /// stack.
     var settingsView: AnyView? { get }
     /// Commands shown below the dropdown's tiles, such as "Open Activity Monitor…".
     ///

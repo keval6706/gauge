@@ -25,10 +25,9 @@ import Testing
         #expect(Set(ids).count == ids.count)
     }
 
-    // Placeholder features (unavailable, no items) are skipped until Tasks 1–5 replace
-    // them; Task 7 (integration) restores the check for every registered feature.
+    /// Every feature, available on this Mac or not, lists its items so Settings can show them.
     @Test func everyFeatureHasItemsWithStyles() {
-        for feature in FeatureRegistry.makeAll() where feature.isAvailable {
+        for feature in FeatureRegistry.makeAll() {
             #expect(!feature.menuBarItems.isEmpty, "\(feature.featureID) has no menu bar items")
             for item in feature.menuBarItems {
                 #expect(!item.supportedStyles.isEmpty, "\(item.id) has no styles")

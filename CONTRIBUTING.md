@@ -65,7 +65,7 @@ This runs the toolchain's `swift format lint --strict` (configured in `.swift-fo
 
 ## Good first issues
 
-- Sensor labels for your Mac model (planned; use `swift run --package-path Packages/GaugeKit sensor-probe` to discover keys).
+- Sensor labels for your Mac model, following [docs/SENSOR_LABELS.md](docs/SENSOR_LABELS.md) (measure on your own Mac; never copy another app's data).
 - A new feature module such as GPU or Bluetooth battery, following [docs/ADDING_A_FEATURE.md](docs/ADDING_A_FEATURE.md).
 - Tests for untested edge cases, documentation fixes, accessibility improvements.
 

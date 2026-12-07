@@ -24,8 +24,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Feature contract: `MenuBarItem` gains `summary`, `widestValueText`, `warningRule` and `formatThreshold`; `Feature` gains `menuItems`, and `settingsView` now supplies rows for the page's "Dropdown" group.
 - CPU dropdown rebuilt as the reference feature, with chip name, user/system history, per-core bars, top processes, "Open Activity Monitor…" and options (`CPUPreferences`).
 - Settings window follows System Settings: a page per item with a picture-tile Menu Bar Style picker, "Show in Menu Bar" and warning controls.
-- Settings window in Liquid Glass on macOS 26 and later: a translucent window with a floating glass sidebar panel, the page title in the content and translucent cards. macOS 14–15 get a classic layout with the same page title and opaque cards. Both honour Reduce Transparency and Increase Contrast.
-- Settings parts in `GaugeUI`: `SettingsRows` stacks a group's rows with hairline separators, and `SettingsPicker` lays out a pop-up button row the same on every macOS. A feature's `settingsView` returns bare rows, one per top-level view.
+- Settings window drawn by the system on every supported macOS: a `NavigationSplitView` with the standard sidebar ("Off" badges on hidden items), a unified toolbar showing the page name, and grouped `Form` pages that start with an icon, name and one-line description, like System Settings.
+- Settings parts in `GaugeUI`: `SettingsPicker` lays out a pop-up button row the same on every macOS. A feature's `settingsView` returns bare rows, which the app places in the page's "Dropdown" section.
 - Loading spinners: while the first data is on its way (for example the first CPU sample, which is only a baseline), the dropdown header, tiles and legend show a small `LoadingIndicator` or stay empty instead of "—", derived with `LoadState`.
 - The Ring menu bar style is 15 pt across, matching the neighbouring status bar icons.
 - Contributor documentation: README, contributing guide, code of conduct, security policy, architecture, "adding a feature" and private API notes, and GitHub issue and pull request templates.
+- Memory: used memory in the menu bar (red at critical pressure), and a Memory dropdown with a pressure graph, the App/Wired/Compressed breakdown, swap used and the top processes by memory.
+- Sensors: hottest temperature and fan speed in the menu bar, and a Sensors dropdown.
+- Network: download and upload rates in the menu bar, and a Network dropdown with a download/upload history, each Wi-Fi and Ethernet adapter (address, Wi-Fi signal, rate and channel) and this session's totals. The Wi-Fi network name is shown only after you turn on "Show Wi-Fi network name", which asks for Location permission.
+- Disk menu bar item and dropdown (off by default).
+- Battery: charge in the menu bar (red when low and not on power), and a Battery dropdown with a charge history, health, cycle count, temperature and power details. Shown by default only on Macs with a battery.
+- Temperature unit (Celsius or Fahrenheit) in Settings → General.
+- Added: Sparkle 2.10.1 update checks with consent on second launch; Settings → General → Updates; release workflow producing an unsigned .dmg and an EdDSA-signed appcast.
