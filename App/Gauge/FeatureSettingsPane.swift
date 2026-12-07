@@ -42,7 +42,8 @@ extension MenuBarStyle {
     /// User-visible name shown in the style picker.
     var displayName: LocalizedStringResource {
         switch self {
-        case .value: "Value"
+        case .value: "Symbol & Value"
+        case .labelValue: "Label & Value"
         case .graph: "Graph"
         case .ring: "Ring"
         case .bar: "Bar"

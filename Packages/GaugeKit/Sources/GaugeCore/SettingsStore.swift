@@ -38,6 +38,43 @@ public final class SettingsStore {
         defaults.set(style.rawValue, forKey: Self.styleKey(itemID))
     }
 
+    /// Whether the value is shown beside a graph, ring or bar for `itemID`. Defaults to false.
+    public func showValue(itemID: String) -> Bool {
+        defaults.bool(forKey: Self.showValueKey(itemID))
+    }
+
+    /// Persists whether the value is shown beside the graphic for `itemID`.
+    public func setShowValue(_ isOn: Bool, itemID: String) {
+        defaults.set(isOn, forKey: Self.showValueKey(itemID))
+    }
+
+    /// Whether the warning is enabled for `itemID`, or `default` if never set.
+    public func warningEnabled(itemID: String, default fallback: Bool) -> Bool {
+        let key = Self.warningEnabledKey(itemID)
+        guard defaults.object(forKey: key) != nil else { return fallback }
+        return defaults.bool(forKey: key)
+    }
+
+    /// Persists whether the warning is enabled for `itemID`.
+    public func setWarningEnabled(_ isOn: Bool, itemID: String) {
+        defaults.set(isOn, forKey: Self.warningEnabledKey(itemID))
+    }
+
+    /// The warning threshold for `itemID`: the rule's default if never set,
+    /// otherwise the stored value clamped into the rule's range.
+    public func warningThreshold(itemID: String, rule: WarningRule) -> Double {
+        let key = Self.warningThresholdKey(itemID)
+        guard let stored = defaults.object(forKey: key) as? Double else {
+            return rule.defaultThreshold
+        }
+        return min(max(stored, rule.range.lowerBound), rule.range.upperBound)
+    }
+
+    /// Persists the warning threshold for `itemID`.
+    public func setWarningThreshold(_ threshold: Double, itemID: String) {
+        defaults.set(threshold, forKey: Self.warningThresholdKey(itemID))
+    }
+
     /// Sampling interval. Only 1, 2 and 5 seconds are valid; a missing or any
     /// other stored value reads as 2 seconds. Assigning an invalid value is
     /// ignored: nothing is stored and the current value is kept.
@@ -69,4 +106,14 @@ public final class SettingsStore {
     private static func styleKey(_ itemID: String) -> String { "item.\(itemID).style" }
 
     private static func enabledKey(_ itemID: String) -> String { "item.\(itemID).enabled" }
+
+    private static func showValueKey(_ itemID: String) -> String { "item.\(itemID).showValue" }
+
+    private static func warningEnabledKey(_ itemID: String) -> String {
+        "item.\(itemID).warning.enabled"
+    }
+
+    private static func warningThresholdKey(_ itemID: String) -> String {
+        "item.\(itemID).warning.threshold"
+    }
 }

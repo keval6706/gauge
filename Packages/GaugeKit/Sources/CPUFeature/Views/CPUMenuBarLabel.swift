@@ -29,7 +29,7 @@ struct CPUMenuBarLabel: View {
 
     @ViewBuilder private var content: some View {
         switch style {
-        case .value:
+        case .value, .labelValue:
             Text(percentText)
                 .monospacedDigit()
         case .graph:

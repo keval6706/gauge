@@ -66,3 +66,30 @@ extension SettingsStoreTests {
         #expect(s.style(itemID: "cpu", default: .graph) == .graph)
     }
 }
+
+extension SettingsStoreTests {
+    @Test func displayOptionsDefaultAndRoundTrip() throws {
+        let (d, name) = try makeDefaults()
+        defer { d.removePersistentDomain(forName: name) }
+        let s = SettingsStore(defaults: d)
+        let rule = WarningRule(
+            comparison: .above, range: 0.5...1, step: 0.05, defaultThreshold: 0.9,
+            defaultEnabled: false)
+        #expect(!s.showValue(itemID: "cpu"))
+        s.setShowValue(true, itemID: "cpu")
+        #expect(s.showValue(itemID: "cpu"))
+        #expect(d.object(forKey: "item.cpu.showValue") as? Bool == true)
+        #expect(!s.warningEnabled(itemID: "cpu", default: false))
+        #expect(s.warningEnabled(itemID: "cpu", default: true))
+        s.setWarningEnabled(true, itemID: "cpu")
+        #expect(s.warningEnabled(itemID: "cpu", default: false))
+        #expect(d.object(forKey: "item.cpu.warning.enabled") as? Bool == true)
+        #expect(s.warningThreshold(itemID: "cpu", rule: rule) == 0.9)
+        s.setWarningThreshold(3, itemID: "cpu")
+        #expect(s.warningThreshold(itemID: "cpu", rule: rule) == 1)
+        s.setWarningThreshold(0.7, itemID: "cpu")
+        #expect(s.warningThreshold(itemID: "cpu", rule: rule) == 0.7)
+        d.set("graph", forKey: "item.cpu.style")
+        #expect(s.style(itemID: "cpu", default: .value) == .graph)
+    }
+}
