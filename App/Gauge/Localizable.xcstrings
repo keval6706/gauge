@@ -7,7 +7,16 @@
     "Approve Gauge in System Settings → General → Login Items." : {
 
     },
+    "Automatically check for updates" : {
+
+    },
     "Celsius (°C)" : {
+
+    },
+    "Check Now" : {
+
+    },
+    "Check for Updates…" : {
 
     },
     "Dropdown" : {
@@ -18,6 +27,12 @@
     },
     "Gauge" : {
 
+    },
+    "Gauge %@ · last checked %@" : {
+      "comment" : "Updates status line. The first %@ is the app version; the second is when, e.g. “today at 09:12”."
+    },
+    "Gauge %@ · never checked" : {
+      "comment" : "Updates status line before the first check. %@ is the app version."
     },
     "Gauge Settings…" : {
 
@@ -85,8 +100,20 @@
     "Update interval" : {
 
     },
+    "Updates" : {
+
+    },
+    "Updates aren't set up in this build." : {
+
+    },
     "Version %@ (%@)" : {
 
+    },
+    "today at %@" : {
+      "comment" : "When updates were last checked. %@ is a time, e.g. 09:12."
+    },
+    "yesterday at %@" : {
+      "comment" : "When updates were last checked. %@ is a time, e.g. 18:40."
     }
   },
   "version" : "1.0"

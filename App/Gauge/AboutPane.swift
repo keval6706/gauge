@@ -1,8 +1,9 @@
 import AppKit
 import SwiftUI
 
-/// The app's name, version and licence, a link to its source, and Quit.
+/// The app's name, version and licence, a link to its source, Check for Updates and Quit.
 struct AboutPane: View {
+    @Environment(UpdatesModel.self) private var updates
     /// Where the source code lives. Placeholder until the repository is public.
     static let sourceURL = URL(string: "https://github.com/OWNER/gauge")
     private static let iconSide: CGFloat = 88
@@ -39,6 +40,10 @@ struct AboutPane: View {
                         // Keeps the link colour under the group's primary text colour.
                         .foregroundStyle(.tint)
                 }
+                Button("Check for Updates…") {
+                    updates.checkNow()
+                }
+                .disabled(!updates.canCheckNow)
                 LabeledContent {
                     Button("Quit Gauge") {
                         NSApp.terminate(nil)
@@ -50,7 +55,8 @@ struct AboutPane: View {
         }
     }
 
-    private static var version: String { infoString("CFBundleShortVersionString") }
+    /// The marketing version, or "—" when the bundle has none.
+    static var version: String { infoString("CFBundleShortVersionString") }
     private static var build: String { infoString("CFBundleVersion") }
 
     private static func infoString(_ key: String) -> String {

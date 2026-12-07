@@ -4,7 +4,7 @@ import OSLog
 import ServiceManagement
 import SwiftUI
 
-/// App-wide settings: launch at login, sampling interval and temperature unit.
+/// App-wide settings: launch at login, sampling interval, temperature unit and updates.
 struct GeneralSettingsPane: View {
     @Bindable var model: SettingsModel
 
@@ -31,6 +31,7 @@ struct GeneralSettingsPane: View {
                     Text("Fahrenheit (°F)").tag(TemperatureUnit.fahrenheit)
                 }
             }
+            UpdatesSettingsSection()
         }
         // The user may have changed Login Items in System Settings while we were away.
         .onAppear { loginItemStatus = SMAppService.mainApp.status }

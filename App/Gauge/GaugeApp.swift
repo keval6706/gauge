@@ -9,6 +9,7 @@ struct GaugeApp: App {
     var body: some Scene {
         Settings {
             SettingsView(model: appDelegate.settingsModel)
+                .environment(appDelegate.updatesModel)
         }
         .windowResizability(.contentMinSize)
     }
