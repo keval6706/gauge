@@ -1,4 +1,6 @@
+import GaugeCore
 import SystemKit
+import os
 
 /// What the battery is doing right now.
 public enum ChargingState: Sendable, Equatable {
@@ -74,14 +76,25 @@ public protocol BatteryReading: Sendable {
 }
 
 /// Reads the live battery through `SystemKit`.
-public struct SystemBatteryReader: BatteryReading {
-    /// Opened once, for the temperature fallback; `nil` where the SMC can't be opened.
-    private let smc: SMCConnection?
-
-    /// Creates a reader.
-    public init() {
-        smc = try? SMCConnection()
+public final class SystemBatteryReader: BatteryReading {
+    private struct SMCState {
+        var didOpen = false
+        var connection: SMCConnection?
     }
+
+    private static let logger = Log.logger(category: "battery")
+
+    /// The SMC, for the temperature fallback: opened on first need, so a Mac without a
+    /// battery never opens it; `nil` where it can't be opened.
+    private let smc = OSAllocatedUnfairLock(initialState: SMCState())
+    /// Logs once when the battery registry starts or stops failing.
+    private let registryLog = FailureTransitionLog(category: "battery", subject: "Battery registry")
+
+    /// Creates a reader. It opens nothing until the first read.
+    public init() {}
+
+    /// Whether the SMC has been opened (or an attempt made); for tests.
+    var hasOpenedSMC: Bool { smc.withLock { $0.didOpen } }
 
     /// Whether the power-source API reports an internal battery.
     public func hasBattery() -> Bool {
@@ -95,10 +108,27 @@ public struct SystemBatteryReader: BatteryReading {
         guard let status = PowerSources.internalBattery() else {
             throw SystemKitError.serviceNotFound("InternalBattery")
         }
-        let battery = try? SmartBattery.read()
+        let battery = registryLog.value { try SmartBattery.read() }
         let adapter = status.isOnACPower ? PowerSources.adapter() : nil
         let smcTemperature =
-            battery?.temperatureCelsius == nil ? smc.flatMap { SmartBattery.smcTemperature($0) } : nil
+            battery?.temperatureCelsius == nil ? smcConnection().flatMap { SmartBattery.smcTemperature($0) } : nil
         return makeSnapshot(status: status, battery: battery, adapter: adapter, smcTemperature: smcTemperature)
+    }
+
+    /// The SMC connection, opened on first use. If it can't be opened, logs once and
+    /// returns `nil` from then on.
+    private func smcConnection() -> SMCConnection? {
+        smc.withLock { state in
+            if !state.didOpen {
+                state.didOpen = true
+                do {
+                    state.connection = try SMCConnection()
+                } catch {
+                    Self.logger.error(
+                        "SMC unavailable for battery temperature: \(String(describing: error), privacy: .public)")
+                }
+            }
+            return state.connection
+        }
     }
 }
