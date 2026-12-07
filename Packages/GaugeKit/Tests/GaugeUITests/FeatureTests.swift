@@ -27,4 +27,9 @@ import Testing
         let feature: any Feature = StubFeature()
         #expect(feature.menuItems.isEmpty)
     }
+
+    @Test func historyChartsDefaultToNone() {
+        let feature: any Feature = StubFeature()
+        #expect(feature.historyCharts.isEmpty)
+    }
 }

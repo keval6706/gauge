@@ -30,6 +30,8 @@ public protocol Feature: AnyObject, HistorySource {
     ///
     /// The app appends its own "Gauge Settings…" item, so don't include one.
     var menuItems: [DropdownMenuItem] { get }
+    /// The charts of this feature's history window, top to bottom; empty for no history window.
+    var historyCharts: [HistoryChartSpec] { get }
     /// Begins sampling by subscribing to the shared sampler.
     func start(sampler: Sampler)
     /// Stops sampling and releases subscriptions.
@@ -46,6 +48,9 @@ extension Feature {
 
     /// No extra menu items: the dropdown shows only the app's own "Gauge Settings…".
     public var menuItems: [DropdownMenuItem] { [] }
+
+    /// No history window until the feature describes its charts.
+    public var historyCharts: [HistoryChartSpec] { [] }
 
     /// History is keyed by the feature's own id.
     public var historySourceID: FeatureID { Self.id }

@@ -34,4 +34,14 @@ public enum GaugeColor {
     public static let memoryWired = Color.orange
     /// Compressed memory.
     public static let memoryCompressed = Color.purple
+    /// CPU temperatures in the history window.
+    public static let temperatureCPU = Color.blue
+    /// GPU temperatures in the history window.
+    public static let temperatureGPU = Color.purple
+    /// SoC temperatures in the history window.
+    public static let temperatureSoC = Color.teal
+    /// Fans in the history window, one colour per fan in turn.
+    public static let fans: [Color] = [.cyan, .mint, .indigo]
+    /// Battery charge and discharge power in the history window.
+    public static let batteryPower = Color.yellow
 }

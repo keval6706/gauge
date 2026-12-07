@@ -4,10 +4,19 @@
     "%@ %@, %@ %@" : {
 
     },
+    "%@ (%@–%@)" : {
+
+    },
+    "%@ history, last %@" : {
+
+    },
     "%@, %@" : {
 
     },
     "%@: %@" : {
+
+    },
+    "%@: average %@, peak %@" : {
 
     },
     "Bar" : {
@@ -19,13 +28,25 @@
     "History" : {
 
     },
+    "History Is Off" : {
+
+    },
+    "History Isn't Available" : {
+
+    },
     "Label & Value" : {
 
     },
     "Loading" : {
 
     },
+    "No History Yet" : {
+
+    },
     "No data" : {
+
+    },
+    "Open Settings…" : {
 
     },
     "Ring" : {
@@ -37,10 +58,19 @@
     "Series" : {
 
     },
+    "Show History" : {
+
+    },
+    "Shows history" : {
+
+    },
     "Space" : {
 
     },
     "Symbol & Value" : {
+
+    },
+    "Time" : {
 
     },
     "Trend" : {
