@@ -38,12 +38,16 @@ enum NetworkPresentation {
 
     /// One row per hardware Wi-Fi or Ethernet port: the primary interface first, then the
     /// other connected ones, then those that aren't connected (only with `showInactive`).
+    ///
+    /// A port that isn't connected is listed only when it backs a network service System
+    /// Settings shows, so hidden ports and Thunderbolt Bridge members never appear.
     static func rows(
         snapshot: NetworkSnapshot?, usage: NetworkUsage?, showInactive: Bool, showWiFiName: Bool
     ) -> [InterfaceRow] {
         guard let snapshot else { return [] }
-        let rows = snapshot.ports.filter { $0.kind == .wifi || $0.kind == .ethernet }.map { port in
-            row(for: port, in: snapshot, usage: usage, showWiFiName: showWiFiName)
+        let rows = snapshot.ports.filter { $0.kind == .wifi || $0.kind == .ethernet }.compactMap { port in
+            let row = row(for: port, in: snapshot, usage: usage, showWiFiName: showWiFiName)
+            return row.isConnected || port.hasNetworkService ? row : nil
         }
         let visible = showInactive ? rows : rows.filter(\.isConnected)
         return visible.enumerated().sorted { lhs, rhs in

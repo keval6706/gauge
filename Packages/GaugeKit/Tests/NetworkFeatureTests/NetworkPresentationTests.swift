@@ -71,6 +71,42 @@ private let homeWiFi = WiFiState(
         #expect(result.first?.wifiDetail == nil)
     }
 
+    @Test func wifiOffRowIsHiddenWithInactiveAdapters() {
+        var off = homeWiFi
+        off.isPoweredOn = false
+        let result = rows(
+            [record("en0", in: 0, out: 0, isRunning: false), record("en7", in: 0, out: 0, ipv4: ["10.0.0.4"])],
+            ports: [.en0Wifi, .en7Ethernet], wifi: off, showInactive: false)
+        #expect(result.map(\.id) == ["en7"])
+    }
+
+    /// Ports shaped like an Apple Silicon MacBook's: hidden anpi "Ethernet Adapter" ports and
+    /// Thunderbolt Bridge members are Ethernet-typed, up and running, yet back no service.
+    @Test func appleSiliconPhantomPortsAreNotListed() {
+        let phantoms = ["en4", "en5", "en6"].map {
+            HardwarePort(
+                bsdName: $0, displayName: "Ethernet Adapter (\($0))", kind: .ethernet, hasNetworkService: false)
+        }
+        let bridgeMembers = (1...3).map {
+            HardwarePort(
+                bsdName: "en\($0)", displayName: "Thunderbolt \($0)", kind: .ethernet, hasNetworkService: false)
+        }
+        let usbLAN = HardwarePort(bsdName: "en11", displayName: "USB 10/100 LAN", kind: .ethernet)
+        let ports = phantoms + [HardwarePort.bridge0, .en0Wifi] + bridgeMembers + [usbLAN]
+        let records =
+            [record("en0", in: 0, out: 0, ipv4: ["192.168.1.20"]), record("bridge0", in: 0, out: 0)]
+            + (1...6).map { record("en\($0)", in: 0, out: 0) } + [record("en11", in: 0, out: 0, isRunning: false)]
+        let result = rows(records, ports: ports, primary: "en0")
+        #expect(result.map(\.id) == ["en0", "en11"])
+        #expect(result.last?.state == .notConnected)
+    }
+
+    @Test func connectedPortIsListedEvenWithoutAService() {
+        let port = HardwarePort(bsdName: "en5", displayName: "Ethernet", kind: .ethernet, hasNetworkService: false)
+        let result = rows([record("en5", in: 0, out: 0, ipv4: ["10.0.0.9"])], ports: [port])
+        #expect(result.map(\.id) == ["en5"])
+    }
+
     @Test func onlyWiFiAndEthernetPortsAreListed() {
         let result = rows(
             [

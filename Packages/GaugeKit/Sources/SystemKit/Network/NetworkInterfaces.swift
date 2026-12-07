@@ -7,7 +7,8 @@ public struct InterfaceRecord: Sendable, Equatable {
     public var name: String
     /// Whether the interface is administratively up (`IFF_UP`).
     public var isUp: Bool
-    /// Whether the interface has resources allocated and a link (`IFF_RUNNING`).
+    /// Whether the driver has resources allocated (`IFF_RUNNING`). On macOS this does not
+    /// mean a link: idle Thunderbolt and anpi ports report it too.
     public var isRunning: Bool
     /// Whether this is a loopback interface (`IFF_LOOPBACK`).
     public var isLoopback: Bool

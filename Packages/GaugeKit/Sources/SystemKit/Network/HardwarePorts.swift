@@ -20,12 +20,18 @@ public struct HardwarePort: Sendable, Equatable {
     public var displayName: String
     /// The kind of port.
     public var kind: Kind
+    /// Whether the port backs a network service that System Settings › Network lists: one
+    /// in the current set, not hidden, and not a member of a bridge. Apple Silicon Macs
+    /// have Ethernet-typed ports that fail this, such as the hidden "Ethernet Adapter (en4)"
+    /// and the Thunderbolt Bridge members "Thunderbolt 1–3".
+    public var hasNetworkService: Bool
 
     /// Creates a port.
-    public init(bsdName: String, displayName: String, kind: Kind) {
+    public init(bsdName: String, displayName: String, kind: Kind, hasNetworkService: Bool = true) {
         self.bsdName = bsdName
         self.displayName = displayName
         self.kind = kind
+        self.hasNetworkService = hasNetworkService
     }
 }
 
@@ -38,9 +44,11 @@ public enum HardwarePorts {
     private static let primaryInterfaceKey = "PrimaryInterface"
     private static let storeName = "Gauge"
 
-    /// Every port that has a BSD name, each listed once.
+    /// Every port that has a BSD name, each listed once, marked with whether it backs a
+    /// listed network service (see ``NetworkServices``).
     public static func all() -> [HardwarePort] {
         guard let interfaces = SCNetworkInterfaceCopyAll() as? [SCNetworkInterface] else { return [] }
+        let serviceNames = NetworkServices.listedInterfaceNames()
         var seen: Set<String> = []
         return interfaces.compactMap { interface in
             guard let bsdName = SCNetworkInterfaceGetBSDName(interface) as String?, !bsdName.isEmpty,
@@ -49,7 +57,7 @@ public enum HardwarePorts {
             let displayName = SCNetworkInterfaceGetLocalizedDisplayName(interface) as String?
             return HardwarePort(
                 bsdName: bsdName, displayName: displayName.flatMap { $0.isEmpty ? nil : $0 } ?? bsdName,
-                kind: kind(of: interface))
+                kind: kind(of: interface), hasNetworkService: serviceNames.contains(bsdName))
         }
     }
 
