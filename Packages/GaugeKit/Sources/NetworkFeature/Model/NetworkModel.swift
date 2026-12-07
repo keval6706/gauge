@@ -34,6 +34,8 @@ public final class NetworkModel {
     /// Health of the data: `.stale` before the first read and after a failed read,
     /// `.unavailable` after repeated failures or if the very first read fails.
     public private(set) var status: SampleStatus = .stale
+    /// Counts the usages recorded so far, so history takes each sample once.
+    public private(set) var sampleStamp = 0
     /// Whether to also read the Wi-Fi state (on while the detail view is open).
     public var includeWiFi = false
 
@@ -105,6 +107,7 @@ public final class NetworkModel {
                 return
             }
             self.usage = usage
+            sampleStamp += 1
             downloadHistory.append(usage.download)
             uploadHistory.append(usage.upload)
             sessionReceived += usage.receivedBytes

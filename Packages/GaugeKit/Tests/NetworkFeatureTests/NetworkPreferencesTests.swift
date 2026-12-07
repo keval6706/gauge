@@ -5,7 +5,8 @@ import Testing
 
 @Suite @MainActor struct NetworkPreferencesTests {
     @Test func preferencesDefaultAndPersist() throws {
-        let defaults = try testDefaults()
+        let (defaults, name) = try testDefaults()
+        defer { defaults.removePersistentDomain(forName: name) }
         let preferences = NetworkPreferences(defaults: defaults)
         #expect(!preferences.showWiFiName)
         #expect(preferences.showInactiveAdapters)
@@ -24,7 +25,9 @@ import Testing
     }
 
     @Test func reportsEveryStoredChange() throws {
-        let preferences = NetworkPreferences(defaults: try testDefaults())
+        let (defaults, name) = try testDefaults()
+        defer { defaults.removePersistentDomain(forName: name) }
+        let preferences = NetworkPreferences(defaults: defaults)
         var changes = 0
         preferences.onChange = { changes += 1 }
         preferences.showWiFiName = true

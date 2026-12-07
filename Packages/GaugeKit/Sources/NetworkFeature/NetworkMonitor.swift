@@ -36,6 +36,8 @@ public final class NetworkMonitor: Feature {
     /// The public address option as last seen.
     private var showedPublicAddress: Bool
     private var subscription: SamplerSubscription?
+    /// Lets history take each sample once.
+    private var historyFreshness = HistoryFreshness()
     /// The Wi-Fi name option as last seen, so a change to it (not to another option) is noticed.
     private var showedWiFiName: Bool
     private let logger = Log.logger(category: "network")
@@ -129,6 +131,36 @@ public final class NetworkMonitor: Feature {
             Self.openNetworkSettings(logger: logger)
         }
         return [openSettings]
+    }
+
+    /// The upload and download rates of a sample not reported yet; [] while stopped or stale.
+    public func historyValues() -> [HistoryValue] {
+        guard subscription != nil, model.status == .ok, let usage = model.usage,
+            historyFreshness.isFresh(model.sampleStamp)
+        else { return [] }
+        return [
+            HistoryValue(Self.uploadSeriesKey, usage.upload),
+            HistoryValue(Self.downloadSeriesKey, usage.download),
+        ]
+    }
+
+    /// The stored series of the upload rate, bytes per second.
+    static let uploadSeriesKey = "network.upload"
+    /// The stored series of the download rate, bytes per second.
+    static let downloadSeriesKey = "network.download"
+
+    /// One chart: upload above the zero line and download mirrored below it (spec §8.4).
+    public var historyCharts: [HistoryChartSpec] {
+        let upload = HistoryLine(
+            seriesKey: Self.uploadSeriesKey, label: LocalizedStringResource("Upload", bundle: .networkFeature),
+            color: GaugeColor.upload)
+        let download = HistoryLine(
+            seriesKey: Self.downloadSeriesKey, label: LocalizedStringResource("Download", bundle: .networkFeature),
+            color: GaugeColor.download)
+        let chart = HistoryChartSpec(
+            id: "network", title: Self.displayName, layout: .mirrored(up: upload, down: download),
+            scale: .peak(floor: NetworkModel.chartFloor), format: { RateFormat.rate($0) })
+        return [chart]
     }
 
     /// Samples on every tick of `sampler`, starting right away from a fresh baseline.
