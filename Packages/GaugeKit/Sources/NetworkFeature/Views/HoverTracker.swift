@@ -5,8 +5,9 @@ import SwiftUI
 /// app. The dropdown can be open while another app stays frontmost, and SwiftUI's
 /// `onHover` then reports nothing.
 struct HoverTracker: NSViewRepresentable {
-    /// Called with `true` on enter and `false` on exit.
-    let onChange: @MainActor (Bool) -> Void
+    /// Called with `true` on enter and `false` on exit, and the tracking view, which
+    /// covers the tracked area (for placing something beside it).
+    let onChange: @MainActor (Bool, NSView) -> Void
 
     func makeNSView(context: Context) -> TrackingView {
         TrackingView(onChange: onChange)
@@ -18,9 +19,9 @@ struct HoverTracker: NSViewRepresentable {
 
     /// A view that only tracks the pointer; clicks pass through to the views above it.
     final class TrackingView: NSView {
-        var onChange: @MainActor (Bool) -> Void
+        var onChange: @MainActor (Bool, NSView) -> Void
 
-        init(onChange: @escaping @MainActor (Bool) -> Void) {
+        init(onChange: @escaping @MainActor (Bool, NSView) -> Void) {
             self.onChange = onChange
             super.init(frame: .zero)
         }
@@ -40,9 +41,9 @@ struct HoverTracker: NSViewRepresentable {
                     rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
         }
 
-        override func mouseEntered(with event: NSEvent) { onChange(true) }
+        override func mouseEntered(with event: NSEvent) { onChange(true, self) }
 
-        override func mouseExited(with event: NSEvent) { onChange(false) }
+        override func mouseExited(with event: NSEvent) { onChange(false, self) }
 
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
     }

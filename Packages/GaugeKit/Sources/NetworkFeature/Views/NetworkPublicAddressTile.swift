@@ -42,8 +42,9 @@ private struct LoadingValueRow: View {
     }
 }
 
-/// An address row: click to copy (it says "Copied" for a moment), with a "More actions"
-/// button that appears while the pointer is over the row (see ``HoverTracker``).
+/// An address row: click to copy (it says "Copied" for a moment). While the pointer is
+/// over it, the row is highlighted, and after a moment a menu beside the dropdown offers
+/// Copy Address and Refresh. The same items are in its context menu and VoiceOver actions.
 private struct AddressRow: View {
     let family: IPFamily
     let address: String?
@@ -52,11 +53,15 @@ private struct AddressRow: View {
 
     @State private var showsCopied = false
     @State private var isHovering = false
+    @State private var isMenuVisible = false
     @State private var resetTask: Task<Void, Never>?
+    @State private var sideMenu = SideMenuController()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let copiedDuration: Duration = .milliseconds(1_200)
-    private static let fadeDuration = 0.15
+    private static let fadeDuration = 0.1
+    /// How far the highlight reaches into the tile's padding.
+    private static let highlightOutset: CGFloat = 6
 
     private var label: LocalizedStringResource {
         switch family {
@@ -66,20 +71,33 @@ private struct AddressRow: View {
     }
 
     private var canCopy: Bool { PublicAddressSection.canCopy(address) }
+    private var isHighlighted: Bool { isHovering || isMenuVisible }
 
     var body: some View {
-        HStack(spacing: 4) {
-            row
-            moreButton
-        }
-        .background {
-            HoverTracker { hovering in
-                withAnimation(reduceMotion ? nil : .easeInOut(duration: Self.fadeDuration)) {
-                    isHovering = hovering
+        row
+            .foregroundStyle(isHighlighted ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+            .padding(.horizontal, Self.highlightOutset)
+            .padding(.vertical, 2)
+            .background {
+                if isHighlighted {
+                    RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Color.accentColor)
                 }
             }
-        }
-        .contextMenu { actions }
+            .padding(.horizontal, -Self.highlightOutset)
+            .padding(.vertical, -2)
+            .background {
+                HoverTracker { hovering, view in
+                    withAnimation(reduceMotion ? nil : .easeOut(duration: Self.fadeDuration)) {
+                        isHovering = hovering
+                    }
+                    sideMenu.rowHovered(hovering, anchor: view, items: menuItems)
+                }
+            }
+            .onAppear {
+                sideMenu.onVisibilityChange = { visible in isMenuVisible = visible }
+            }
+            .onDisappear { sideMenu.dismiss() }
+            .contextMenu { contextItems }
     }
 
     @ViewBuilder private var row: some View {
@@ -94,7 +112,6 @@ private struct AddressRow: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help(Text("Click to copy", bundle: .module))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(PublicAddressSection.accessibilityLabel(family: family, value: address))
             .accessibilityHint(Text("Copies the address", bundle: .module))
@@ -109,24 +126,20 @@ private struct AddressRow: View {
         }
     }
 
-    /// Always laid out, so the row doesn't shift; hidden and inert unless hovered.
-    private var moreButton: some View {
-        Menu {
-            actions
-        } label: {
-            Image(systemName: "ellipsis.circle")
-        }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .foregroundStyle(.secondary)
-        .accessibilityLabel(Text("More actions", bundle: .module))
-        .opacity(isHovering ? 1 : 0)
-        .allowsHitTesting(isHovering)
-        .accessibilityHidden(!isHovering)
+    private var menuItems: [SideMenuItem] {
+        [
+            SideMenuItem(
+                id: "copy", title: String(localized: "Copy Address", bundle: .module), isEnabled: canCopy
+            ) { [address] in
+                if let address { copy(address) }
+            },
+            SideMenuItem(id: "refresh", title: String(localized: "Refresh", bundle: .module), isEnabled: true) {
+                onRefresh()
+            },
+        ]
     }
 
-    @ViewBuilder private var actions: some View {
+    @ViewBuilder private var contextItems: some View {
         Button {
             if let address { copy(address) }
         } label: {

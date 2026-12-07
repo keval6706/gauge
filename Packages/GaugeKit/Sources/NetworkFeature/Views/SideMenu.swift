@@ -1,0 +1,198 @@
+import AppKit
+import SwiftUI
+
+/// One item in a ``SideMenuController`` menu.
+struct SideMenuItem: Identifiable {
+    let id: String
+    let title: String
+    let isEnabled: Bool
+    let action: @MainActor () -> Void
+}
+
+/// Where the side menu goes: beside the dropdown, level with the hovered row, on screen.
+enum SideMenuPlacement {
+    /// The space between the dropdown and the menu.
+    static let gap: CGFloat = 2
+    /// The menu's padding around its items, so the first item lines up with the row.
+    static let inset: CGFloat = 5
+
+    /// The menu's frame in screen coordinates (origin bottom-left, as AppKit uses).
+    static func frame(menu: CGSize, row: CGRect, dropdown: CGRect, screen: CGRect) -> CGRect {
+        let right = dropdown.maxX + gap
+        let left = right + menu.width <= screen.maxX ? right : dropdown.minX - gap - menu.width
+        let top = min(row.maxY + inset, screen.maxY)
+        let bottom = max(top - menu.height, screen.minY)
+        return CGRect(origin: CGPoint(x: left, y: bottom), size: menu)
+    }
+}
+
+/// A small menu shown beside the dropdown after the pointer rests on a row, like a
+/// submenu: it opens after ``showDelay``, and closes when the pointer has left both the
+/// row and the menu for ``graceDelay``, after an item is chosen, or when the dropdown
+/// closes (it is a child window of the dropdown's window).
+///
+/// It is a borderless, non-activating panel that never becomes key, so the dropdown keeps
+/// its key status and stays open.
+@MainActor
+final class SideMenuController {
+    static let showDelay: Duration = .milliseconds(300)
+    static let graceDelay: Duration = .milliseconds(250)
+
+    /// Called when the menu appears or disappears, so the row can keep its highlight.
+    var onVisibilityChange: ((Bool) -> Void)?
+
+    private var panel: NSPanel?
+    private weak var anchor: NSView?
+    private var items: [SideMenuItem] = []
+    private var isRowHovered = false
+    private var isMenuHovered = false
+    private var pending: Task<Void, Never>?
+
+    var isVisible: Bool { panel != nil }
+
+    /// The pointer entered or left the row, whose tracking view is `anchor`.
+    func rowHovered(_ hovering: Bool, anchor: NSView, items: [SideMenuItem]) {
+        isRowHovered = hovering
+        self.anchor = anchor
+        if hovering {
+            self.items = items
+            if !isVisible { schedule(after: Self.showDelay) { $0.show() } }
+        } else {
+            scheduleHideIfLeft()
+        }
+    }
+
+    /// Closes the menu at once.
+    func dismiss() {
+        pending?.cancel()
+        pending = nil
+        guard let panel else { return }
+        panel.parent?.removeChildWindow(panel)
+        panel.orderOut(nil)
+        self.panel = nil
+        isMenuHovered = false
+        onVisibilityChange?(false)
+    }
+
+    private func menuHovered(_ hovering: Bool) {
+        isMenuHovered = hovering
+        if hovering {
+            pending?.cancel()
+        } else {
+            scheduleHideIfLeft()
+        }
+    }
+
+    private func scheduleHideIfLeft() {
+        if isVisible {
+            schedule(after: Self.graceDelay) { controller in
+                if !controller.isRowHovered && !controller.isMenuHovered { controller.dismiss() }
+            }
+        } else {
+            pending?.cancel()
+        }
+    }
+
+    private func schedule(after delay: Duration, _ work: @escaping @MainActor (SideMenuController) -> Void) {
+        pending?.cancel()
+        pending = Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            guard !Task.isCancelled, let self else { return }
+            work(self)
+        }
+    }
+
+    private func show() {
+        guard isRowHovered, let anchor, let window = anchor.window, let screen = window.screen else { return }
+        let content = SideMenuView(items: items) { [weak self] item in
+            item.action()
+            self?.dismiss()
+        } onHover: { [weak self] hovering in
+            self?.menuHovered(hovering)
+        }
+        let host = FirstMouseHostingView(rootView: content)
+        let size = host.fittingSize
+        let row = window.convertToScreen(anchor.convert(anchor.bounds, to: nil))
+        let frame = SideMenuPlacement.frame(
+            menu: size, row: row, dropdown: window.frame, screen: screen.visibleFrame)
+        let panel = NSPanel(
+            contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = true
+        panel.level = .popUpMenu
+        panel.becomesKeyOnlyIfNeeded = true
+        panel.contentView = host
+        window.addChildWindow(panel, ordered: .above)
+        panel.orderFront(nil)
+        self.panel = panel
+        onVisibilityChange?(true)
+    }
+}
+
+/// A hosting view that takes the first click, so a menu item works without first
+/// activating its (non-activating) panel.
+private final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
+/// The menu's look: the system menu material and font, an accent highlight on hover.
+private struct SideMenuView: View {
+    let items: [SideMenuItem]
+    let onChoose: (SideMenuItem) -> Void
+    let onHover: (Bool) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(items) { item in
+                SideMenuRow(item: item) { onChoose(item) }
+            }
+        }
+        .padding(SideMenuPlacement.inset)
+        .fixedSize()
+        .background(MenuMaterial())
+        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .background { HoverTracker { hovering, _ in onHover(hovering) } }
+    }
+}
+
+private struct SideMenuRow: View {
+    let item: SideMenuItem
+    let onChoose: () -> Void
+
+    @State private var isHovering = false
+
+    private var isHighlighted: Bool { isHovering && item.isEnabled }
+
+    var body: some View {
+        Button(action: onChoose) {
+            Text(verbatim: item.title)
+                .font(.system(size: NSFont.menuFont(ofSize: 0).pointSize))
+                .foregroundStyle(item.isEnabled ? (isHighlighted ? Color.white : Color.primary) : Color.secondary)
+                .padding(.horizontal, 9)
+                .frame(minWidth: 120, minHeight: 22, alignment: .leading)
+                .background {
+                    if isHighlighted {
+                        RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Color.accentColor)
+                    }
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!item.isEnabled)
+        .background { HoverTracker { hovering, _ in isHovering = hovering } }
+    }
+}
+
+/// The material NSMenu draws behind its items.
+private struct MenuMaterial: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = .menu
+        view.state = .active
+        view.blendingMode = .behindWindow
+        return view
+    }
+
+    func updateNSView(_ view: NSVisualEffectView, context: Context) {}
+}
