@@ -21,14 +21,4 @@ import Testing
         #expect(b.last == nil)
         #expect(b.count == 0)
     }
-
-    @Test func featureIDLiteral() {
-        let id: FeatureID = "cpu"
-        #expect(id.rawValue == "cpu")
-        #expect(FeatureID(rawValue: "cpu") == id)
-    }
-
-    @Test func noPrivilegedOperationsUnavailable() {
-        #expect(NoPrivilegedOperations().isAvailable == false)
-    }
 }

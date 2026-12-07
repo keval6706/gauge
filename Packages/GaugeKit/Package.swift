@@ -7,8 +7,13 @@ let package = Package(
     products: [
         .library(name: "GaugeCore", targets: ["GaugeCore"])
     ],
+    dependencies: [
+        .package(url: "https://github.com/apple/swift-collections", from: "1.7.7")
+    ],
     targets: [
-        .target(name: "GaugeCore"),
+        .target(
+            name: "GaugeCore",
+            dependencies: [.product(name: "DequeModule", package: "swift-collections")]),
         .testTarget(name: "GaugeCoreTests", dependencies: ["GaugeCore"]),
     ],
     swiftLanguageModes: [.v6]
