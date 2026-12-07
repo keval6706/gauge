@@ -1,11 +1,154 @@
+import AppKit
+import Foundation
+import GaugeCore
+import GaugeUI
 import Testing
 
 @testable import DiskFeature
 
-/// Placeholder until the Disk feature's own tests replace this file.
+/// Counts sampler ticks so tests can wait for whole passes instead of fixed sleeps.
+@MainActor private final class TickCounter {
+    var ticks = 0
+}
+
+/// Polls `condition` on the main actor until it holds or `timeout` passes.
+@MainActor private func waitUntil(
+    timeout: Duration = .seconds(2), _ condition: @MainActor () -> Bool
+) async -> Bool {
+    let deadline = ContinuousClock.now + timeout
+    while !condition() {
+        guard ContinuousClock.now < deadline else { return false }
+        try? await Task.sleep(for: .milliseconds(5))
+    }
+    return true
+}
+
+/// A reader whose volume reads always succeed, each one timestamped after the last.
+private func succeedingVolumes(_ count: Int = 20) -> FakeDiskReader {
+    FakeDiskReader(volumes: (0..<count).map { .success(volumes([startup()], at: $0)) })
+}
+
 @Suite @MainActor struct DiskMonitorTests {
-    @Test func placeholderHasTheFeatureID() {
-        #expect(DiskMonitor.id == "disk")
-        #expect(DiskMonitor().menuBarItems.isEmpty)
+    @Test func contributesOneDiskItemOffByDefault() throws {
+        let m = DiskMonitor(reader: FakeDiskReader())
+        #expect(DiskMonitor.id == "disk" && DiskMonitor.symbolName == "internaldrive")
+        #expect(String(localized: DiskMonitor.displayName) == "Disk")
+        #expect(m.isAvailable)
+        let item = try #require(m.menuBarItems.first)
+        #expect(m.menuBarItems.map(\.id) == ["disk"] && item.defaultEnabled == false)
+        #expect(item.supportedStyles == MenuBarStyle.allCases && item.widestValueText == Formatters.percent(1))
+        #expect(
+            item.warningRule
+                == WarningRule(
+                    comparison: .above, range: 0.5...1, step: 0.05, defaultThreshold: 0.9, defaultEnabled: false))
+        #expect(String(localized: item.summary) == "How full the startup disk is.")
+        #expect(item.formatThreshold(0.75) == Formatters.percent(0.75))
+        #expect(m.settingsView == nil)
+    }
+
+    @Test func menuBarReadingShowsStartupUsedPercent() async throws {
+        let m = DiskMonitor(reader: FakeDiskReader(volumes: [.success(volumes([startup(used: 0.75)], at: 0))]))
+        let item = try #require(m.menuBarItems.first)
+        #expect(item.reading() == MenuBarReading(valueText: nil, fraction: nil, history: [], warningValue: nil))
+        await m.model.sample()
+        #expect(
+            item.reading()
+                == MenuBarReading(
+                    valueText: Formatters.percent(0.75), fraction: 0.75, history: [0.75], warningValue: 0.75))
+    }
+
+    @Test func menuItemsOfferDiskUtility() throws {
+        let m = DiskMonitor(reader: FakeDiskReader())
+        #expect(m.menuItems.map(\.id) == ["diskUtility"])
+        #expect(String(localized: try #require(m.menuItems.first).title) == "Open Disk Utility…")
+        #expect(DiskMonitor.diskUtilityBundleID == "com.apple.DiskUtility")
+    }
+
+    @Test func detailOpenRefreshesVolumesEveryTickAndSamplesAtOnce() async {
+        let reader = succeedingVolumes()
+        let m = DiskMonitor(reader: reader)
+        await m.model.sample()
+        #expect(reader.volumesReadCount == 1)
+        m.detailDidOpen()
+        #expect(m.model.refreshesVolumesEveryTick)
+        #expect(await waitUntil { reader.volumesReadCount == 2 })
+        m.detailDidClose()
+        #expect(!m.model.refreshesVolumesEveryTick)
+    }
+
+    @Test func mountNotificationRereadsVolumes() async {
+        let reader = succeedingVolumes()
+        let center = NotificationCenter()
+        let m = DiskMonitor(reader: reader, notificationCenter: center)
+        m.start(sampler: Sampler(interval: .seconds(10)))
+        #expect(await waitUntil { reader.volumesReadCount == 1 && m.model.volumesStatus == .ok })
+        for (index, name) in [
+            NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification,
+            NSWorkspace.didRenameVolumeNotification,
+        ].enumerated() {
+            center.post(name: name, object: nil)
+            #expect(await waitUntil { reader.volumesReadCount == index + 2 })
+        }
+        m.stop()
+    }
+
+    @Test func startingTwiceDoesNotStackObservers() async {
+        let reader = succeedingVolumes()
+        let center = NotificationCenter()
+        let m = DiskMonitor(reader: reader, notificationCenter: center)
+        let sampler = Sampler(interval: .seconds(10))
+        m.start(sampler: sampler)
+        m.start(sampler: sampler)
+        #expect(await waitUntil { reader.activityReadCount == 2 && m.model.volumesStatus == .ok })
+        let reads = reader.activityReadCount
+        center.post(name: NSWorkspace.didMountNotification, object: nil)
+        #expect(await waitUntil { reader.activityReadCount == reads + 1 })
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(reader.activityReadCount == reads + 1)
+        m.stop()
+    }
+
+    @Test func stopRemovesMountObserversAndUnsubscribes() async {
+        let reader = succeedingVolumes()
+        let center = NotificationCenter()
+        let m = DiskMonitor(reader: reader, notificationCenter: center)
+        let sampler = Sampler(interval: .milliseconds(10))
+        let counter = TickCounter()
+        let probe = sampler.subscribe { counter.ticks += 1 }
+        m.start(sampler: sampler)
+        sampler.start()
+        #expect(await waitUntil { reader.activityReadCount >= 1 })
+
+        m.stop()
+        // A read started before `stop()` may still land; let a few passes drain it.
+        var ticks = counter.ticks
+        #expect(await waitUntil { counter.ticks >= ticks + 3 })
+        let reads = (reader.activityReadCount, reader.volumesReadCount)
+        center.post(name: NSWorkspace.didMountNotification, object: nil)
+        ticks = counter.ticks
+        #expect(await waitUntil { counter.ticks >= ticks + 3 })
+        sampler.stop()
+        #expect(reader.activityReadCount == reads.0 && reader.volumesReadCount == reads.1)
+        probe.cancel()
+    }
+
+    @Test func startSamplesOnTicksFromAFreshBaseline() async {
+        let reader = FakeDiskReader(activity: [
+            .success(activity([drive(1, read: 0, written: 0)], at: 0)),
+            .success(activity([drive(1, read: 0, written: 0)], at: 1)),
+        ])
+        let m = DiskMonitor(reader: reader, notificationCenter: NotificationCenter())
+        // Never started: any read comes from `start(sampler:)` itself, not from a tick.
+        let sampler = Sampler(interval: .seconds(60))
+        m.start(sampler: sampler)
+        #expect(await waitUntil { m.model.activityStatus == .ok })
+        #expect(reader.activityReadCount == 1)
+
+        m.stop()
+        m.start(sampler: sampler)
+        #expect(await waitUntil { reader.activityReadCount == 2 && m.model.activityStatus == .ok })
+        // The second read followed a reset, so it is a new baseline rather than a rate.
+        #expect(m.model.rates == nil)
+        m.stop()
     }
 }

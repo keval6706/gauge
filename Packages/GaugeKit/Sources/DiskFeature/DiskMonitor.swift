@@ -1,43 +1,126 @@
-import Foundation
+import AppKit
 import GaugeCore
 import GaugeUI
 import SwiftUI
 
-/// Placeholder for the Disk feature until its task lands: it shows nothing and samples
-/// nothing, so the registry compiles and the app shows only the features that are built.
+/// How full the startup disk is, plus disk activity and every mounted volume.
+///
+/// Off by default. Laid out like ``CPUMonitor``'s module: `Reader/` turns `SystemKit`
+/// readings into snapshots, `Model/` keeps observable state, `Views/` render it.
 public final class DiskMonitor: Feature {
     /// Stable identifier, `"disk"`.
     public static let id: FeatureID = "disk"
     /// User-visible name.
-    public static let displayName = LocalizedStringResource(
-        "Disk", bundle: .atURL(Bundle.module.bundleURL))
-    /// SF Symbol shown in Settings.
+    public static let displayName = LocalizedStringResource("Disk", bundle: .diskFeature)
+    /// SF Symbol shown in Settings, `"internaldrive"`.
     public static let symbolName = "internaldrive"
 
-    /// Creates the placeholder feature.
-    public init() {}
+    /// Bundle identifier of the app "Open Disk Utility…" opens.
+    static let diskUtilityBundleID = "com.apple.DiskUtility"
+    /// Workspace notifications after which the volume list is re-read at once.
+    private static let volumeNotifications = [
+        NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification,
+        NSWorkspace.didRenameVolumeNotification,
+    ]
 
-    /// Not available until the feature is built, so the app hides it.
-    public var isAvailable: Bool { false }
+    /// The feature's observable state.
+    let model: DiskModel
+    private let notificationCenter: NotificationCenter
+    private var subscription: SamplerSubscription?
+    private var observers: [any NSObjectProtocol] = []
 
-    /// No menu bar items yet.
-    public var menuBarItems: [MenuBarItem] { [] }
+    /// Creates the feature. Pass a custom `reader` only in tests or previews.
+    public convenience init(reader: any DiskReading = SystemDiskReader()) {
+        self.init(reader: reader, notificationCenter: NSWorkspace.shared.notificationCenter)
+    }
 
-    /// An empty detail view.
-    public var detailView: AnyView { AnyView(EmptyView()) }
+    /// Creates the feature, observing mounts on `notificationCenter`.
+    init(reader: any DiskReading, notificationCenter: NotificationCenter) {
+        self.model = DiskModel(reader: reader)
+        self.notificationCenter = notificationCenter
+    }
 
-    /// No dropdown options yet.
+    /// Every Mac has a startup disk.
+    public var isAvailable: Bool { true }
+
+    /// A single "Disk" item showing how full the startup volume is; off by default.
+    public var menuBarItems: [MenuBarItem] {
+        let item = MenuBarItem(
+            id: "disk", title: Self.displayName, caption: Self.displayName,
+            summary: LocalizedStringResource("How full the startup disk is.", bundle: .diskFeature),
+            symbolName: Self.symbolName, tint: .gray, defaultEnabled: false, widestValueText: Formatters.percent(1),
+            warningRule: WarningRule(
+                comparison: .above, range: 0.5...1, step: 0.05, defaultThreshold: 0.9, defaultEnabled: false),
+            formatThreshold: { Formatters.percent($0) },
+            reading: { [model] in Self.menuBarReading(model) })
+        return [item]
+    }
+
+    /// The menu bar reading for `model`: the startup volume's used fraction and its history.
+    static func menuBarReading(_ model: DiskModel) -> MenuBarReading {
+        let used = model.displayedStartupVolume?.usedFraction
+        return MenuBarReading(
+            valueText: used.map { Formatters.percent($0) }, fraction: used, history: model.usedHistory.elements,
+            historyRange: 0...1, warningValue: used)
+    }
+
+    /// The popover detail view.
+    public var detailView: AnyView { AnyView(DiskDetailView(model: model)) }
+
+    /// No dropdown options.
     public var settingsView: AnyView? { nil }
 
-    /// Nothing to sample yet.
-    public func start(sampler: Sampler) {}
+    /// "Open Disk Utility…".
+    public var menuItems: [DropdownMenuItem] {
+        let openDiskUtility = DropdownMenuItem.openApplication(
+            id: "diskUtility", title: LocalizedStringResource("Open Disk Utility…", bundle: .diskFeature),
+            bundleIdentifier: Self.diskUtilityBundleID)
+        return [openDiskUtility]
+    }
 
-    /// Nothing to stop.
-    public func stop() {}
+    /// Samples on every tick of `sampler`, starting right away from a fresh baseline, and
+    /// re-reads volumes whenever one mounts, unmounts or is renamed. Calling it again
+    /// replaces the previous subscription and observers.
+    public func start(sampler: Sampler) {
+        stop()
+        model.reset()
+        subscription = sampler.subscribe { [weak model] in
+            await model?.sample()
+        }
+        observers = Self.volumeNotifications.map { name in
+            notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [weak model] _ in
+                MainActor.assumeIsolated {
+                    guard let model else { return }
+                    model.invalidateVolumes()
+                    Task { await model.sample() }
+                }
+            }
+        }
+        sampleNow()
+    }
 
-    /// Nothing to do when the detail view opens.
-    public func detailDidOpen() {}
+    /// Stops sampling and observing mounts.
+    public func stop() {
+        subscription?.cancel()
+        subscription = nil
+        observers.forEach(notificationCenter.removeObserver)
+        observers = []
+    }
 
-    /// Nothing to do when the detail view closes.
-    public func detailDidClose() {}
+    /// Re-reads volumes on every tick while the dropdown is open, starting now.
+    public func detailDidOpen() {
+        model.refreshesVolumesEveryTick = true
+        model.invalidateVolumes()
+        sampleNow()
+    }
+
+    /// Goes back to re-reading volumes every 30 seconds.
+    public func detailDidClose() {
+        model.refreshesVolumesEveryTick = false
+    }
+
+    /// Takes a sample now instead of waiting up to one interval for the next tick.
+    private func sampleNow() {
+        Task { [model] in await model.sample() }
+    }
 }
