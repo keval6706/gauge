@@ -102,11 +102,18 @@ public enum BlockStorage {
         guard let statistics = property?.takeRetainedValue() as? [String: Any],
             let bytes = byteCounts(statistics: statistics)
         else { return nil }
-        var id: UInt64 = 0
         // Without its own ID the drive can't be matched between samples; skip it.
-        guard IORegistryEntryGetRegistryEntryID(entry, &id) == KERN_SUCCESS else { return nil }
+        guard let id = entryID({ IORegistryEntryGetRegistryEntryID(entry, $0) }) else { return nil }
         return BlockDriveCounters(
             id: id, bytesRead: bytes.read, bytesWritten: bytes.written, location: location(of: entry))
+    }
+
+    /// The registry entry ID that `read` writes, or `nil` when `read` fails, so a drive
+    /// whose ID can't be read is skipped rather than given ID 0.
+    static func entryID(_ read: (UnsafeMutablePointer<UInt64>) -> kern_return_t) -> UInt64? {
+        var id: UInt64 = 0
+        guard read(&id) == KERN_SUCCESS else { return nil }
+        return id
     }
 
     /// The location found on `entry` or the nearest ancestor with `"Protocol Characteristics"`.
