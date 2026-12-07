@@ -32,6 +32,20 @@ import Testing
         #expect(model.displayedUsage == nil)
     }
 
+    @Test func swapAndPressureShowADashWhenUnavailable() async {
+        let model = MemoryModel(reader: FakeMemoryReader([.success(memorySnapshot(at: 0))]))
+        await model.sample()
+        #expect(model.displayedSwap == SwapUsage(totalBytes: 2 << 30, usedBytes: 1 << 30))
+        #expect(model.displayedPressure == .normal)
+
+        for _ in 0..<MemoryModel.failuresUntilUnavailable { await model.sample() }
+        #expect(model.status == .unavailable)
+        #expect(model.swap != nil)
+        #expect(model.displayedSwap == nil)
+        #expect(model.displayedPressure == nil)
+        #expect(MemoryBreakdownTile.swapText(model.displayedSwap) == "—")
+    }
+
     @Test func firstReadFailureIsUnavailable() async {
         let model = MemoryModel(reader: FakeMemoryReader([.failure(ReadFailure())]))
         await model.sample()

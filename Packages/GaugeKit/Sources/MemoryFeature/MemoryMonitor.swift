@@ -62,7 +62,7 @@ public final class MemoryMonitor: Feature {
     static func menuBarReading(_ model: MemoryModel) -> MenuBarReading {
         let used = model.displayedUsage?.usedFraction
         let warningValue: Double? =
-            used == nil ? nil : model.pressure.map { $0 == .critical ? 1 : 0 }
+            used == nil ? nil : model.displayedPressure.map { $0 == .critical ? 1 : 0 }
         return MenuBarReading(
             valueText: used.map { Formatters.percent($0) }, fraction: used,
             history: model.history.elements, historyRange: 0...1, warningValue: warningValue)

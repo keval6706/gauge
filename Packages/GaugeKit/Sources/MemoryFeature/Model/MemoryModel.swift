@@ -43,6 +43,10 @@ public final class MemoryModel {
 
     /// The usage views should display: `nil` when data is unavailable, so they show "—".
     var displayedUsage: MemoryUsage? { status == .unavailable ? nil : usage }
+    /// The swap usage views should display: `nil` when data is unavailable, so it shows "—".
+    var displayedSwap: SwapUsage? { status == .unavailable ? nil : swap }
+    /// The pressure level views should display: `nil` when data is unavailable, so it shows "—".
+    var displayedPressure: MemoryPressure? { status == .unavailable ? nil : pressure }
 
     /// Loading until the first process sample; unavailable only after a failed read.
     var processesLoadState: LoadState { LoadState(status: status, hasData: hasProcessSample) }

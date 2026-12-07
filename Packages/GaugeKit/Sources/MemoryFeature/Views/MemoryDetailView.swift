@@ -36,10 +36,10 @@ struct MemoryDetailView: View {
                 switch tile {
                 case .pressure:
                     MemoryPressureTile(
-                        usage: usage, pressure: model.pressure, history: model.pressureHistory.elements,
+                        usage: usage, pressure: model.displayedPressure, history: model.pressureHistory.elements,
                         loadState: loadState)
                 case .breakdown:
-                    MemoryBreakdownTile(usage: usage, swap: model.swap, loadState: loadState)
+                    MemoryBreakdownTile(usage: usage, swap: model.displayedSwap, loadState: loadState)
                 case .processes:
                     MemoryProcessesTile(
                         processes: Array(model.topProcesses.prefix(topProcessCount)),
