@@ -1,0 +1,29 @@
+import GaugeCore
+import SwiftUI
+
+/// A self-contained monitoring feature (CPU, memory, ...) hosted by the app.
+///
+/// Uses `AnyView` rather than associated types so the app can hold `[any Feature]`.
+@MainActor
+public protocol Feature: AnyObject {
+    /// Stable identifier used for settings and ordering.
+    static var id: FeatureID { get }
+    /// User-visible name of the feature.
+    static var displayName: LocalizedStringResource { get }
+    /// Whether the feature can run on this machine.
+    var isAvailable: Bool { get }
+    /// Items this feature contributes to the menu bar.
+    var menuBarItems: [MenuBarItem] { get }
+    /// The popover detail view.
+    var detailView: AnyView { get }
+    /// An optional settings pane.
+    var settingsView: AnyView? { get }
+    /// Begins sampling by subscribing to the shared sampler.
+    func start(sampler: Sampler)
+    /// Stops sampling and releases subscriptions.
+    func stop()
+    /// Called when the detail view becomes visible.
+    func detailDidOpen()
+    /// Called when the detail view is dismissed.
+    func detailDidClose()
+}

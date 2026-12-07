@@ -7,6 +7,7 @@ let package = Package(
     products: [
         .library(name: "GaugeCore", targets: ["GaugeCore"]),
         .library(name: "SystemKit", targets: ["SystemKit"]),
+        .library(name: "GaugeUI", targets: ["GaugeUI"]),
         .executable(name: "sensor-probe", targets: ["sensor-probe"]),
     ],
     dependencies: [
@@ -18,6 +19,8 @@ let package = Package(
             name: "GaugeCore",
             dependencies: [.product(name: "DequeModule", package: "swift-collections")]),
         .testTarget(name: "GaugeCoreTests", dependencies: ["GaugeCore"]),
+        .target(name: "GaugeUI", dependencies: ["GaugeCore"]),
+        .testTarget(name: "GaugeUITests", dependencies: ["GaugeUI"]),
         .target(
             name: "CPrivateHID",
             linkerSettings: [.linkedFramework("IOKit")]),
