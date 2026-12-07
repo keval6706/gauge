@@ -1,6 +1,6 @@
 # Adding a feature
 
-A feature is a self-contained module that adds one or more items to the menu bar and a popover with details. `CPUFeature` is the reference implementation; copy its layout. This guide describes what is in the code today. Read [ARCHITECTURE.md](ARCHITECTURE.md) first.
+A feature is a self-contained module that adds one or more items to the menu bar and a popover with details. `CPUFeature` is the reference implementation and the walkthrough below; copy its layout. (The design spec planned a small "Uptime" example for this guide; the real CPU feature replaced it, so the guide describes code that ships.) This guide describes what is in the code today. Read [ARCHITECTURE.md](ARCHITECTURE.md) first.
 
 ## Naming
 
@@ -10,28 +10,30 @@ For a feature called `<Name>` (for example `Memory`):
 - The `Feature`-conforming class: `<Name>Monitor` (`MemoryMonitor`).
 - Test module: `<Name>FeatureTests`.
 
-## The three edits
+## The edits
+
+Adding a feature touches only the Swift package; the Xcode project never changes.
 
 1. **A module folder** `Packages/GaugeKit/Sources/<Name>Feature/` (layout below).
-2. **Package.swift** in `Packages/GaugeKit`: add a library product and a target, plus a test target.
+2. **Package.swift** in `Packages/GaugeKit`: add the feature's target and test target, and add the feature to the `GaugeFeatures` target's dependencies.
 
    ```swift
-   .library(name: "MemoryFeature", targets: ["MemoryFeature"]),
-   // ...
    .target(name: "MemoryFeature", dependencies: ["GaugeCore", "GaugeUI", "SystemKit"]),
    .testTarget(name: "MemoryFeatureTests", dependencies: ["MemoryFeature", "GaugeCore", "SystemKit"]),
+   // ...
+   .target(name: "GaugeFeatures", dependencies: ["GaugeUI", "CPUFeature", "MemoryFeature"]),
    ```
 
-   A feature module never depends on another feature module.
-3. **The registry**, `App/Gauge/FeatureRegistry.swift`: import the module and add one line to `makeAll()`. The order is the menu bar order.
+   A feature module never depends on another feature module, and needs no library product of its own: the app links `GaugeFeatures`, which pulls in every feature.
+3. **The registry**, `Packages/GaugeKit/Sources/GaugeFeatures/FeatureRegistry.swift`: import the module and add one line to `makeAll()`. The order is the menu bar order.
 
    ```swift
-   static func makeAll() -> [any Feature] {
+   @MainActor public static func makeAll() -> [any Feature] {
        [CPUMonitor(), MemoryMonitor()]
    }
    ```
 
-One extra step today: the Xcode app target links package products explicitly, so link the new product once. Select the **Gauge** target in Xcode, open **General > Frameworks, Libraries, and Embedded Content**, click **+**, and add `<Name>Feature`. This is the only edit to `App/Gauge.xcodeproj`. (The design spec hoped to avoid it; the code requires it.)
+`GaugeFeaturesTests` then checks the new feature automatically: feature ids and menu bar item ids must be unique across the app, and every feature needs at least one item with at least one style.
 
 ## Module layout (CPUFeature as the template)
 

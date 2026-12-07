@@ -70,8 +70,3 @@ struct SettingsView: View {
         }
     }
 }
-
-extension Feature {
-    /// The conforming type's `id`, reachable from an existential.
-    var featureID: FeatureID { Self.id }
-}

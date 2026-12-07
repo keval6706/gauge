@@ -9,8 +9,9 @@ Dependencies point downward only.
 ```
 ┌──────────────────────────────────────────────────────────┐
 │ App (Xcode target, App/Gauge)                            │  composition root: status items,
-│                                                          │  popovers, Settings window,
-│                                                          │  FeatureRegistry
+│                                                          │  popovers, Settings window
+├──────────────────────────────────────────────────────────┤
+│ GaugeFeatures  FeatureRegistry                           │  the only importer of features
 ├──────────────────────────────────────────────────────────┤
 │ Feature modules   CPUFeature  (more to come)             │  each = Reader + Model + Views,
 │                                                          │  never import each other
@@ -32,15 +33,17 @@ Target dependencies in `Packages/GaugeKit/Package.swift`:
 - `GaugeUI` depends on `GaugeCore`.
 - `SystemKit` depends on `CPrivateHID`. `CPrivateHID` links `IOKit`.
 - `CPUFeature` depends on `GaugeCore`, `GaugeUI` and `SystemKit`.
+- `GaugeFeatures` depends on `GaugeUI` and every feature module, and holds `FeatureRegistry`.
 - `sensor-probe` (executable) depends on `SystemKit` and `swift-argument-parser`.
-- The app target links the `GaugeCore`, `GaugeUI` and feature products.
+- The package's library products are `GaugeCore`, `GaugeUI` and `GaugeFeatures`; the app target links exactly these three. Adding a feature therefore never changes the Xcode project.
 
 ### Dependency rules
 
 1. Feature modules depend on `GaugeCore`, `GaugeUI` and `SystemKit`, and never on each other.
 2. `GaugeCore` and `SystemKit` never import SwiftUI or AppKit.
 3. Only `SystemKit` imports `IOKit` or `CPrivateHID`.
-4. Everything is `internal` unless the next layer up needs it; every `public` symbol has a `///` doc comment.
+4. Only `GaugeFeatures` imports feature modules; the app sees features only as `any Feature`.
+5. Everything is `internal` unless the next layer up needs it; every `public` symbol has a `///` doc comment.
 
 ## Data flow
 
@@ -73,10 +76,9 @@ Readers throw typed errors (`SystemKitError`). Models catch them, keep the last 
 
 `App/Gauge` is the composition root:
 
-- `AppDelegate` creates the `SettingsStore`, the features from `FeatureRegistry.makeAll()`, the `Sampler` and the `StatusBarController`, and starts sampling after launch.
+- `AppDelegate` creates the `SettingsStore`, the features from `FeatureRegistry.makeAll()` (in `GaugeFeatures`), the `Sampler` and the `StatusBarController`, and starts sampling after launch.
 - `StatusBarController` creates one `NSStatusItem` per enabled `MenuBarItem` of every available feature, each opening its feature's `detailView` in a transient `NSPopover`. It starts a feature when its first item is shown, stops it when its last item is hidden, and forwards popover show/close to `detailDidOpen()` / `detailDidClose()`. `NSStatusItem` and `NSPopover` are used instead of SwiftUI `MenuBarExtra` because scenes cannot be generated from an array and give no open/close callbacks.
 - `SettingsView` and its panes follow the System Settings pattern (sidebar list, grouped `Form`). The window is a standard SwiftUI `Settings` scene.
-- `FeatureRegistry` is the only list of features.
 
 ## Settings keys
 

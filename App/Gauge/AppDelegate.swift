@@ -1,5 +1,6 @@
 import AppKit
 import GaugeCore
+import GaugeFeatures
 import GaugeUI
 
 /// Owns the app's long-lived objects and starts sampling once launch finishes.

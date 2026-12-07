@@ -29,3 +29,8 @@ public protocol Feature: AnyObject {
     /// Called when the detail view is dismissed.
     func detailDidClose()
 }
+
+extension Feature {
+    /// The conforming type's `id`, reachable from an `any Feature` value.
+    public var featureID: FeatureID { Self.id }
+}

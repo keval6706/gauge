@@ -44,7 +44,7 @@ Build a free, open-source system monitor: a native macOS menu bar app that shows
 - **Structure that requires special tools to build.** Clone → open in Xcode → Run must work.
 
 ## 3. Constraints
-- Apple Silicon only, **macOS 14 Sonoma minimum** (enables `MenuBarExtra`, `@Observable`, `SMAppService`, Swift Charts).
+- Apple Silicon only, **macOS 14 Sonoma minimum** (enables `@Observable`, `SMAppService`, Swift Charts, SwiftUI `openSettings`).
 - Swift 6 language mode with **strict concurrency** on all targets.
 - Toolchain at time of writing: Xcode 27.2 / Swift 6.4. Minimum supported for contributors: **Xcode 26** (Swift 6.2); CI uses Xcode 27.
 - Not sandboxed (SMC and HID access require it); distributed outside the Mac App Store.
@@ -67,8 +67,10 @@ The user delegated this choice; A was picked as the current standard for open-so
 
 ```
 ┌─────────────────────────────────────────────────────────┐
-│ App (Xcode target)                                      │  composition root: MenuBarExtra scenes,
-│                                                         │  Settings window, feature registry, Sparkle
+│ App (Xcode target)                                      │  composition root: NSStatusItems,
+│                                                         │  popovers, Settings window, Sparkle
+├─────────────────────────────────────────────────────────┤
+│ GaugeFeatures  FeatureRegistry                          │  the only importer of feature modules
 ├─────────────────────────────────────────────────────────┤
 │ Feature modules  CPUFeature  MemoryFeature  SensorsFeature│  each = Reader + Model + Views
 │                  NetworkFeature DiskFeature BatteryFeature│  never import each other
@@ -115,16 +117,17 @@ public protocol Feature: AnyObject {
 - **SettingsStore** — thin wrapper over `UserDefaults`, keys namespaced by `FeatureID`.
 
 ### 5.3 Registration
-`App/FeatureRegistry.swift` holds the only list of features:
+`FeatureRegistry` in the package target `GaugeFeatures` (`Packages/GaugeKit/Sources/GaugeFeatures/FeatureRegistry.swift`) holds the only list of features. `GaugeFeatures` is the only module that imports feature modules; the app links just the `GaugeCore`, `GaugeUI` and `GaugeFeatures` products, so adding a feature never edits the Xcode project:
 ```swift
-let allFeatures: [any Feature] = [CPUMonitor(), MemoryMonitor(), SensorsMonitor(),
-                                  NetworkMonitor(), DiskMonitor(), BatteryMonitor()]
+@MainActor public static func makeAll() -> [any Feature] {
+    [CPUMonitor(), MemoryMonitor(), SensorsMonitor(), NetworkMonitor(), DiskMonitor(), BatteryMonitor()]
+}
 ```
-Adding a feature = new folder in `Packages/GaugeKit/Sources/<Name>Feature`, a target entry in `Package.swift`, and one line here.
+Adding a feature = new folder in `Packages/GaugeKit/Sources/<Name>Feature`, its target (and test target) in `Package.swift` plus an entry in the `GaugeFeatures` target's dependencies, and one line here.
 
 **Menu bar presentation (builder-check decision):** the app layer uses AppKit **`NSStatusItem` + `NSPopover` hosting SwiftUI** (`NSHostingView`), driven by iterating the registry — not SwiftUI `MenuBarExtra`. Reasons: `MenuBarExtra` scenes cannot be generated from an array (breaks the one-line registration goal) and give no open/close callbacks (needed for on-demand sampling). Each `MenuBarItem` gets one status item with a stable `autosaveName` so macOS remembers ⌘-drag order. Settings keys: `item.<itemID>.enabled`. This is the same pattern used by other mature menu bar monitors.
 
-Adding a feature therefore means: (1) a module folder, (2) a target + product entry in `Package.swift`, (3) one line in `FeatureRegistry.swift`. `ADDING_A_FEATURE.md` documents all three.
+Adding a feature therefore means: (1) a module folder, (2) target entries in `Package.swift` (feature target, test target, `GaugeFeatures` dependency), (3) one line in `FeatureRegistry.swift`. `ADDING_A_FEATURE.md` documents all three.
 
 ### 5.4 Sensors and labelling
 - `SystemKit.SMC` — Swift port of `smcdump/src/smc.c` + `decode.c` (key enumeration, key info, read, type decoding).
@@ -157,8 +160,7 @@ gauge/
 ├── App/
 │   ├── Gauge.xcodeproj
 │   └── Gauge/                    # folder-synchronized group
-│       ├── GaugeApp.swift        # @main, MenuBarExtra scenes, Settings scene
-│       ├── FeatureRegistry.swift
+│       ├── GaugeApp.swift        # @main, Settings scene (status items: NSStatusItem, see §5.3)
 │       ├── Updates/              # Sparkle wiring
 │       ├── Resources/            # Assets.xcassets, Localizable.xcstrings
 │       ├── Info.plist
@@ -171,6 +173,7 @@ gauge/
 │       │   ├── SystemKit/        # SMC/, HID/, Mach/, IOKit/
 │       │   ├── GaugeCore/
 │       │   ├── GaugeUI/
+│       │   ├── GaugeFeatures/    # FeatureRegistry: the only importer of feature modules
 │       │   ├── CPUFeature/       # Reader/, Model/, Views/
 │       │   ├── MemoryFeature/
 │       │   ├── SensorsFeature/   # + Resources/SensorLabels.json

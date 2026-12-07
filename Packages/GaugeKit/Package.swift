@@ -5,10 +5,11 @@ let package = Package(
     name: "GaugeKit",
     platforms: [.macOS(.v14)],
     products: [
+        // The app links only these three. Feature modules are reached through
+        // GaugeFeatures, so adding a feature never touches the Xcode project.
         .library(name: "GaugeCore", targets: ["GaugeCore"]),
-        .library(name: "SystemKit", targets: ["SystemKit"]),
         .library(name: "GaugeUI", targets: ["GaugeUI"]),
-        .library(name: "CPUFeature", targets: ["CPUFeature"]),
+        .library(name: "GaugeFeatures", targets: ["GaugeFeatures"]),
         .executable(name: "sensor-probe", targets: ["sensor-probe"]),
     ],
     dependencies: [
@@ -30,6 +31,9 @@ let package = Package(
         .target(name: "CPUFeature", dependencies: ["GaugeCore", "GaugeUI", "SystemKit"]),
         .testTarget(
             name: "CPUFeatureTests", dependencies: ["CPUFeature", "GaugeCore", "SystemKit"]),
+        // The feature registry: depends on every feature module (one entry per feature).
+        .target(name: "GaugeFeatures", dependencies: ["GaugeUI", "CPUFeature"]),
+        .testTarget(name: "GaugeFeaturesTests", dependencies: ["GaugeFeatures", "GaugeUI"]),
         .executableTarget(
             name: "sensor-probe",
             dependencies: [

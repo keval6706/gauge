@@ -13,7 +13,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `SystemKit`: SMC connection and value decoding, Apple Silicon HID temperature sensors (via `CPrivateHID`), per-core CPU ticks and per-process CPU times, and the `sensor-probe` command-line tool.
 - `GaugeUI`: `Feature` protocol, `MenuBarItem`, sparkline, ring and bar meters, and selectable menu bar display styles.
 - `CPUFeature` (`CPUMonitor`): CPU load, per-core load and top processes, the reference feature template.
-- Menu bar app shell: one status item per enabled item, popover detail views, feature registry and a System Settings-style settings window.
+- `GaugeFeatures`: the feature registry as a package product. The app links only `GaugeCore`, `GaugeUI` and `GaugeFeatures`, so adding a feature never edits the Xcode project; tests check that feature and menu bar item ids are unique.
+- Menu bar app shell: one status item per enabled item, popover detail views and a System Settings-style settings window.
 - Lint configuration (`swift format`, SwiftLint), `scripts/bootstrap.sh`, `scripts/lint.sh` and a GitHub Actions workflow (test, build, lint).
 - Contributor documentation: README, contributing guide, code of conduct, security policy, architecture, "adding a feature" and private API notes, and GitHub issue and pull request templates.
 
