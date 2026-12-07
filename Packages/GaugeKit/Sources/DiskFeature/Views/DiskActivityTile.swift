@@ -21,7 +21,9 @@ struct DiskActivityTile: View {
                     id: "write", color: GaugeColor.diskWrite, label: Self.resource("Write"),
                     values: history.map(\.writeBytesPerSecond)),
                 peak: Self.peak(history), label: Self.resource("Disk activity"),
-                format: { Formatters.bytesPerSecond($0) }, isAvailable: rates != nil)
+                format: { Formatters.bytesPerSecond($0) }, isAvailable: rates != nil
+            )
+            .opensHistory(of: DiskMonitor.id)
             LegendRow(items: [
                 LegendItem(
                     color: GaugeColor.diskRead, label: Self.resource("Read"), value: rate(rates?.readBytesPerSecond)),

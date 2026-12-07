@@ -27,6 +27,7 @@ public final class CPUMonitor: Feature {
     let preferences: CPUPreferences
     private var subscription: SamplerSubscription?
     private var isDetailOpen = false
+    private var freshness = HistoryFreshness()
 
     /// Creates the feature. Pass a custom `reader` only in tests or previews.
     public convenience init(reader: any CPUReading = SystemCPUReader()) {
@@ -84,6 +85,25 @@ public final class CPUMonitor: Feature {
             id: "activityMonitor", title: LocalizedStringResource("Open Activity Monitor…", bundle: .cpuFeature),
             bundleIdentifier: Self.activityMonitorBundleID)
         return [openActivityMonitor]
+    }
+
+    /// The CPU history chart: total load on a fixed 0 to 100% axis.
+    public var historyCharts: [HistoryChartSpec] {
+        let total = HistoryLine(
+            seriesKey: "cpu.total", label: LocalizedStringResource("Total", bundle: .cpuFeature),
+            color: GaugeColor.userLoad)
+        let chart = HistoryChartSpec(
+            id: "cpu", title: Self.displayName, layout: .lines([total]), scale: .fixed(0...1),
+            format: { Formatters.percent($0) })
+        return [chart]
+    }
+
+    /// The total load once per sample; nothing while stopped, stale, unavailable or still on the baseline.
+    public func historyValues() -> [HistoryValue] {
+        guard subscription != nil, model.status == .ok, let total = model.load?.total,
+            freshness.isFresh(model.sampleStamp)
+        else { return [] }
+        return [HistoryValue("cpu.total", total)]
     }
 
     /// Samples on every tick of `sampler`, starting right away from a fresh baseline.

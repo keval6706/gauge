@@ -21,7 +21,9 @@ struct MemoryPressureTile: View {
             HistoryChart(
                 series: [ChartSeries(id: "pressure", color: color, label: resource("Pressure"), values: history)],
                 range: 0...1, stacked: false, label: resource("Memory pressure history"),
-                isAvailable: usage != nil)
+                isAvailable: usage != nil
+            )
+            .opensHistory(of: MemoryMonitor.id)
             LegendRow(items: [
                 LegendItem(color: color, label: resource("Pressure"), value: percent(usage?.pressureFraction))
             ])

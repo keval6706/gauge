@@ -23,6 +23,7 @@ public final class MemoryMonitor: Feature {
     let preferences: MemoryPreferences
     private var subscription: SamplerSubscription?
     private var isDetailOpen = false
+    private var freshness = HistoryFreshness()
 
     /// Creates the feature. Pass a custom `reader` only in tests or previews.
     public convenience init(reader: any MemoryReading = SystemMemoryReader()) {
@@ -82,6 +83,31 @@ public final class MemoryMonitor: Feature {
             id: "activityMonitor", title: LocalizedStringResource("Open Activity Monitor…", bundle: .memoryFeature),
             bundleIdentifier: Self.activityMonitorBundleID)
         return [openActivityMonitor]
+    }
+
+    /// The memory history chart: used memory and pressure on a fixed 0 to 100% axis.
+    public var historyCharts: [HistoryChartSpec] {
+        let used = HistoryLine(
+            seriesKey: "memory.used", label: LocalizedStringResource("Used", bundle: .memoryFeature),
+            color: GaugeColor.memoryApp)
+        let pressure = HistoryLine(
+            seriesKey: "memory.pressure", label: LocalizedStringResource("Pressure", bundle: .memoryFeature),
+            color: GaugeColor.memoryPressure)
+        let chart = HistoryChartSpec(
+            id: "memory", title: Self.displayName, layout: .lines([used, pressure]), scale: .fixed(0...1),
+            format: { Formatters.percent($0) })
+        return [chart]
+    }
+
+    /// Used and pressure fractions once per sample; nothing while stopped, stale or unavailable.
+    public func historyValues() -> [HistoryValue] {
+        guard subscription != nil, model.status == .ok, let usage = model.usage,
+            freshness.isFresh(model.sampleStamp)
+        else { return [] }
+        return [
+            HistoryValue("memory.used", usage.usedFraction),
+            HistoryValue("memory.pressure", usage.pressureFraction),
+        ]
     }
 
     /// Samples on every tick of `sampler`, starting right away.

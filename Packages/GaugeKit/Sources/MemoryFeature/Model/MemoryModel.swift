@@ -23,6 +23,8 @@ public final class MemoryModel {
     public private(set) var history: RingBuffer<Double>
     /// Recent pressure fractions (Wired + Compressed over physical), oldest first, for the dropdown.
     public private(set) var pressureHistory: RingBuffer<Double>
+    /// Counts stored readings, so history can report each one once.
+    @ObservationIgnored public private(set) var sampleStamp = 0
     /// Largest processes by footprint; empty unless `includeProcesses` is on.
     public private(set) var topProcesses: [ProcessMemoryFootprint] = []
     /// Health of the data: `.stale` before the first read and after a failed read,
@@ -100,6 +102,7 @@ public final class MemoryModel {
         pressure = snapshot.pressure
         history.append(current.usedFraction)
         pressureHistory.append(current.pressureFraction)
+        sampleStamp += 1
         topProcesses = MemoryFeature.topProcesses(snapshot.processes, limit: processLimit)
         if withProcesses && includeProcesses { hasProcessSample = true }
         consecutiveFailures = 0

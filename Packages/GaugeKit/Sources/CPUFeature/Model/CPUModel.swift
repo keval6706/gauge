@@ -24,6 +24,8 @@ public final class CPUModel {
     public private(set) var history: RingBuffer<Double>
     /// Recent loads (total, per core, user and system), oldest first; same capacity as `history`.
     public private(set) var loadHistory: RingBuffer<CPULoad>
+    /// Counts stored loads, so history can report each one once.
+    @ObservationIgnored public private(set) var sampleStamp = 0
     /// The chip's core layout, used to group and colour cores.
     public let topology: CPUTopology
     /// Busiest processes over the last interval; empty unless `includeProcesses` is on.
@@ -121,6 +123,7 @@ public final class CPUModel {
             load = usage.load
             history.append(usage.load.total)
             loadHistory.append(usage.load)
+            sampleStamp += 1
             topProcesses = usage.processes
             if withProcesses && previousIncludedProcesses { hasProcessSample = true }
         }

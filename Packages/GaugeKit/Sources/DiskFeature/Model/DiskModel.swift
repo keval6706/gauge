@@ -28,6 +28,8 @@ public final class DiskModel {
     public private(set) var rates: DiskRates?
     /// Recent rates, oldest first.
     public private(set) var rateHistory: RingBuffer<DiskRates>
+    /// Counts stored rates, so history can report each one once.
+    @ObservationIgnored public private(set) var sampleStamp = 0
     /// The full volume list, startup first; read only while the dropdown is open.
     public private(set) var volumes: [Volume] = []
     /// The startup volume, from whichever volume read came last.
@@ -176,6 +178,7 @@ public final class DiskModel {
                 if let rates = diskRates(from: previousActivity, to: snapshot) {
                     self.rates = rates
                     rateHistory.append(rates)
+                    sampleStamp += 1
                 }
             }
             previousActivity = snapshot

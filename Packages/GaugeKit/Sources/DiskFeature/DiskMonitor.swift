@@ -28,6 +28,7 @@ public final class DiskMonitor: Feature {
     private let notificationCenter: NotificationCenter
     private var subscription: SamplerSubscription?
     private var observers: [any NSObjectProtocol] = []
+    private var freshness = HistoryFreshness()
 
     /// Creates the feature. Pass a custom `reader` only in tests or previews.
     public convenience init(reader: any DiskReading = SystemDiskReader()) {
@@ -76,6 +77,31 @@ public final class DiskMonitor: Feature {
             id: "diskUtility", title: LocalizedStringResource("Open Disk Utility…", bundle: .diskFeature),
             bundleIdentifier: Self.diskUtilityBundleID)
         return [openDiskUtility]
+    }
+
+    /// The disk history chart: reads above the zero line, writes below. Volume fullness is never recorded.
+    public var historyCharts: [HistoryChartSpec] {
+        let read = HistoryLine(
+            seriesKey: "disk.read", label: LocalizedStringResource("Read", bundle: .diskFeature),
+            color: GaugeColor.diskRead)
+        let write = HistoryLine(
+            seriesKey: "disk.write", label: LocalizedStringResource("Write", bundle: .diskFeature),
+            color: GaugeColor.diskWrite)
+        let chart = HistoryChartSpec(
+            id: "disk", title: Self.displayName, layout: .mirrored(up: read, down: write),
+            scale: .peak(floor: DiskActivityTile.peakFloor), format: { Formatters.bytesPerSecond($0) })
+        return [chart]
+    }
+
+    /// Read and write rates once per sample; nothing while stopped, stale, unavailable or still on the baseline.
+    public func historyValues() -> [HistoryValue] {
+        guard subscription != nil, model.activityStatus == .ok, let rates = model.rates,
+            freshness.isFresh(model.sampleStamp)
+        else { return [] }
+        return [
+            HistoryValue("disk.read", rates.readBytesPerSecond),
+            HistoryValue("disk.write", rates.writeBytesPerSecond),
+        ]
     }
 
     /// Samples on every tick of `sampler`, starting right away from a fresh baseline, and
