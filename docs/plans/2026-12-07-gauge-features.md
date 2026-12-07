@@ -1968,6 +1968,7 @@ The project was generated once by XcodeGen 2.49 and `project.yml` is not committ
 - `docs/SENSOR_LABELS.md`, only if Task 2 didn't create it
 - Any fixes needed in `App/`
 
+- [ ] **Step 0:** Remove the temporary `where feature.isAvailable` scope from `FeatureRegistryTests.everyFeatureHasItemsWithStyles` (added in Task 0 for the stubs).
 - [ ] **Step 1:** Run the full `swift test`, `scripts/lint.sh` and xcodebuild on the combined branch. Expected: all green.
 - [ ] **Step 2:** Add the CHANGELOG `[Unreleased]` lines collected from every task's "Task 0 needs". Update ARCHITECTURE's settings keys (`sensors.*`, `network.*`, `disk.*`, `battery.*`) and README's feature list.
 - [ ] **Step 3:** On-screen check with the /private/tmp/gauge-dd build, in light and dark mode:
