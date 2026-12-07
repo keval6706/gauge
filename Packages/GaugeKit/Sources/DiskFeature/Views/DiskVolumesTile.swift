@@ -33,10 +33,7 @@ struct DiskVolumesTile: View {
                 Spacer(minLength: 8)
                 Text(verbatim: Self.usageText(volume)).monospacedDigit().foregroundStyle(.secondary).lineLimit(1)
             }
-            ProgressView(value: volume.usedFraction ?? 0)
-                .progressViewStyle(.linear)
-                .tint(GaugeColor.capacity)
-                .dimmedWhenUnavailable(volume.usedFraction == nil)
+            CapacityBar(fraction: volume.usedFraction, color: GaugeColor.capacity)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: Self.accessibilityLabel(volume)))

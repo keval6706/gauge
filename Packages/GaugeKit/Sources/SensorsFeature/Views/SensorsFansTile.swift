@@ -42,9 +42,7 @@ struct SensorsFansTile: View {
             }
             .lineLimit(1)
             .accessibilityElement(children: .combine)
-            ProgressView(value: fraction ?? 0)
-                .tint(GaugeColor.capacity)
-                .dimmedWhenUnavailable(fraction == nil)
+            CapacityBar(fraction: fraction, color: GaugeColor.capacity)
                 .accessibilityHidden(true)
             Text(verbatim: Self.rangeText(fan))
                 .font(.caption)
