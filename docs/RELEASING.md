@@ -145,3 +145,8 @@ Signing with a Developer ID certificate and notarizing the `.dmg` is a later, ad
 change (spec §12.2): add the certificate and notarization credentials as secrets, sign in
 the Build step, notarize and staple the `.dmg`, and remove the library-validation
 entitlement above. The Sparkle key and feed stay as they are.
+
+The certificate carries the Apple account's legal name, and macOS shows that name to users,
+for example in the notice it shows when Launch at login is turned on. Sign only with an
+account whose legal name should appear on Gauge, such as an individual account in the
+maintainer's own name. Until then, releases stay unsigned.
