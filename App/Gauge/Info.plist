@@ -30,6 +30,8 @@
 	<string>Copyright © 2026 Gauge contributors. MIT License.</string>
 	<key>NSLocationUsageDescription</key>
 	<string>Gauge uses Location permission only to show the name of your Wi-Fi network. Your location is never used or stored.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Gauge uses Location permission only to show the name of your Wi-Fi network. Your location is never used or stored.</string>
 	<key>SUPublicEDKey</key>
 	<string>REPLACE_WITH_SPARKLE_PUBLIC_ED_KEY</string>
 	<key>SURequireSignedFeed</key>

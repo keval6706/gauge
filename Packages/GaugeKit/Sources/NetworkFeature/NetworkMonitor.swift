@@ -108,8 +108,10 @@ public final class NetworkMonitor: Feature {
         AnyView(NetworkDetailView(model: model, preferences: preferences))
     }
 
-    /// The dropdown options: inactive adapters and the Wi-Fi name.
-    public var settingsView: AnyView? { AnyView(NetworkSettingsView(preferences: preferences)) }
+    /// The dropdown options: inactive adapters and the Wi-Fi name, with a note when Location is off.
+    public var settingsView: AnyView? {
+        AnyView(NetworkSettingsView(preferences: preferences, locationAccess: locationAccess))
+    }
 
     /// "Open Network Settings…".
     public var menuItems: [DropdownMenuItem] {
