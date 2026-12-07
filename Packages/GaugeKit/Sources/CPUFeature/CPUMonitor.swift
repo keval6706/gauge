@@ -34,7 +34,7 @@ public final class CPUMonitor: Feature {
     public var menuBarItems: [MenuBarItem] {
         let item = MenuBarItem(
             id: "cpu", title: Self.displayName, caption: Self.displayName, symbolName: Self.symbolName,
-            tint: .blue, defaultEnabled: true, widestValueText: "100%",
+            tint: .blue, defaultEnabled: true, widestValueText: Formatters.percent(1),
             warningRule: WarningRule(
                 comparison: .above, range: 0.5...1, step: 0.05, defaultThreshold: 0.9, defaultEnabled: false)
         ) { [model] in

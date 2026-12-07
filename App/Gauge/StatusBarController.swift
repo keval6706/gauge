@@ -128,16 +128,24 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
     private func label(for item: MenuBarItem, options: MenuBarOptions, in statusItem: NSStatusItem)
         -> AnyView
     {
+        // VoiceOver focuses the status button, not the hosted SwiftUI view (its hitTest
+        // returns nil so clicks reach the button), so the button is the item's single
+        // accessibility element: `show` sets its label to the item title, and here the
+        // label mirrors every new reading into the button's accessibility value. The
+        // hosted view is hidden from accessibility so the item isn't announced twice.
         AnyView(
-            LiveMenuBarLabel(item: item, options: options)
-                .fixedSize()
-                .padding(.horizontal, Self.labelPadding)
-                .frame(maxHeight: .infinity)
-                // Weak: the status item owns this view through its button, so a strong
-                // capture would keep removed items (and their SwiftUI graphs) alive.
-                .onGeometryChange(for: CGFloat.self, of: \.size.width) { [weak statusItem] width in
-                    statusItem?.length = width
-                })
+            LiveMenuBarLabel(item: item, options: options) { [weak statusItem] reading in
+                statusItem?.button?.setAccessibilityValue(MenuBarLabel.accessibilityValueText(for: reading))
+            }
+            .accessibilityHidden(true)
+            .fixedSize()
+            .padding(.horizontal, Self.labelPadding)
+            .frame(maxHeight: .infinity)
+            // Weak: the status item owns this view through its button, so a strong
+            // capture would keep removed items (and their SwiftUI graphs) alive.
+            .onGeometryChange(for: CGFloat.self, of: \.size.width) { [weak statusItem] width in
+                statusItem?.length = width
+            })
     }
 
     private static let labelPadding: CGFloat = 4
@@ -192,17 +200,6 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
     func popoverDidClose(_ notification: Notification) {
         guard let popover = notification.object as? NSPopover else { return }
         feature(for: popover)?.detailDidClose()
-    }
-}
-
-/// Renders `item` with a fresh reading on every update. Reading inside `body` lets
-/// Observation track the feature's model, so the label refreshes as samples arrive.
-private struct LiveMenuBarLabel: View {
-    let item: MenuBarItem
-    let options: MenuBarOptions
-
-    var body: some View {
-        MenuBarLabel(item: item, reading: item.reading(), options: options)
     }
 }
 

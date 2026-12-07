@@ -26,6 +26,12 @@ public struct MenuBarLabel: View {
         style.showsOptionalValue ? showValue : true
     }
 
+    /// What VoiceOver reads as the value: the value text, or "No data" when unavailable
+    /// (the visible "—" would be read as "em dash").
+    public static func accessibilityValueText(for reading: MenuBarReading) -> String {
+        reading.valueText ?? String(localized: "No data", bundle: .module)
+    }
+
     /// Whether the item's warning rule triggers for this reading and these options.
     var isWarning: Bool {
         item.warningRule?.isTriggered(
@@ -34,7 +40,7 @@ public struct MenuBarLabel: View {
     }
 
     private var style: MenuBarStyle { item.resolvedStyle(options.style) }
-    private var color: Color { isWarning ? .red : .primary }
+    private var color: Color { menuBarColor(isWarning: isWarning) }
 
     /// The label.
     public var body: some View {
@@ -42,7 +48,7 @@ public struct MenuBarLabel: View {
             .foregroundStyle(.primary)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(item.title))
-            .accessibilityValue(Text(verbatim: reading.valueText ?? Self.placeholder))
+            .accessibilityValue(Text(verbatim: Self.accessibilityValueText(for: reading)))
     }
 
     @ViewBuilder private var content: some View {
@@ -81,12 +87,20 @@ public struct MenuBarLabel: View {
     }
 
     /// The value, trailing-aligned in a slot as wide as `widestValueText` in the same font.
-    private func valueSlot(font: Font?) -> some View {
+    /// With no `font`, the slot keeps the font inherited from its parent.
+    @ViewBuilder private func valueSlot(font: Font?) -> some View {
+        if let font {
+            valueSlot.font(font)
+        } else {
+            valueSlot
+        }
+    }
+
+    private var valueSlot: some View {
         ZStack(alignment: .trailing) {
             Text(verbatim: item.widestValueText).hidden()
             Text(verbatim: reading.valueText ?? Self.placeholder).foregroundStyle(color)
         }
-        .font(font)
         .monospacedDigit()
         .lineLimit(1)
         .fixedSize()

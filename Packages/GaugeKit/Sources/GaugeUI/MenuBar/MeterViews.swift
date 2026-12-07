@@ -6,9 +6,6 @@ private func clampedFraction(_ fraction: Double) -> Double {
     fraction.isFinite ? min(max(fraction, 0), 1) : 0
 }
 
-/// The menu bar's single colour: the foreground, or system red past the warning threshold.
-private func meterColor(isWarning: Bool) -> Color { isWarning ? .red : .primary }
-
 /// A 16 pt circular capacity gauge for the menu bar, using the native SwiftUI `Gauge`.
 public struct MeterRing: View {
     private let fraction: Double
@@ -27,7 +24,7 @@ public struct MeterRing: View {
     public var body: some View {
         Gauge(value: fraction) { EmptyView() }
             .gaugeStyle(.accessoryCircularCapacity)
-            .tint(meterColor(isWarning: isWarning))
+            .tint(menuBarColor(isWarning: isWarning))
             .scaleEffect(Self.size / 40)
             .frame(width: Self.size, height: Self.size)
             .accessibilityValue(Formatters.percent(fraction))
@@ -55,7 +52,7 @@ public struct MeterBar: View {
 
     /// The bar gauge.
     public var body: some View {
-        let color = meterColor(isWarning: isWarning)
+        let color = menuBarColor(isWarning: isWarning)
         ZStack(alignment: .bottom) {
             Rectangle().fill(color.opacity(0.25))
             Rectangle().fill(color).scaleEffect(x: 1, y: fraction, anchor: .bottom)

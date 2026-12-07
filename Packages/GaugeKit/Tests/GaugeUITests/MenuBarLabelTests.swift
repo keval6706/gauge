@@ -70,6 +70,27 @@ import Testing
             !MenuBarLabel(item: .fixture(), reading: reading("95%", 0.95), options: options(.value)).isWarning)
     }
 
+    @Test func accessibilityValueSaysNoDataWhenUnavailable() {
+        #expect(MenuBarLabel.accessibilityValueText(for: reading("38%", 0.38)) == "38%")
+        #expect(MenuBarLabel.accessibilityValueText(for: reading(nil, nil)) == "No data")
+    }
+
+    @Test func liveLabelReportsEachReading() {
+        var current = reading("5%", 0.05)
+        var reported: [MenuBarReading] = []
+        let item = MenuBarItem(
+            id: "x", title: "X", caption: "X", symbolName: "cpu", tint: .blue, defaultEnabled: true,
+            widestValueText: "100%", reading: { current })
+        let view = NSHostingView(
+            rootView: LiveMenuBarLabel(item: item, options: options(.value)) { reported.append($0) })
+        view.layoutSubtreeIfNeeded()
+        #expect(reported == [current])
+        current = reading("7%", 0.07)
+        view.rootView = LiveMenuBarLabel(item: item, options: options(.value)) { reported.append($0) }
+        view.layoutSubtreeIfNeeded()
+        #expect(reported.last == current)
+    }
+
     @Test func styleNamesComeFromTheModuleCatalog() {
         #expect(
             MenuBarStyle.allCases.map { String(localized: $0.displayName) } == [
