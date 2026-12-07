@@ -83,7 +83,7 @@ Work through it in this order:
 | `var isAvailable: Bool` | `false` hides the feature entirely, for example no battery on a Mac mini. |
 | `var menuBarItems: [MenuBarItem]` | One or more items; all of them open this feature's `detailView`. |
 | `var detailView: AnyView` | Popover content: a `DropdownContainer`. |
-| `var settingsView: AnyView?` | Optional **rows only** for the feature's "Dropdown" settings group (toggles, pickers); `nil` if none. The Settings page owns the group and its "Dropdown" header, so do not return a `Section`. |
+| `var settingsView: AnyView?` | Optional rows for the feature's "Dropdown" settings group; `nil` if none. Return bare rows: `Toggle`s, `SettingsPicker`s (not bare `Picker`s) and `LabeledContent`s. Each top-level view, including each view a `ForEach` expands into, is one row with a separator between neighbours, so do not wrap them in a `Form`, `Section` or stack: the Settings page owns the group and its "Dropdown" header. |
 | `var menuItems: [DropdownMenuItem]` | Commands under the tiles, such as "Open Activity Monitor…". Defaults to none. The app appends its own "Gauge Settings…". |
 | `func start(sampler:)` / `stop()` | Begin and end sampling. |
 | `func detailDidOpen()` / `detailDidClose()` | Popover visibility. |
@@ -133,7 +133,9 @@ Field meanings are in [ARCHITECTURE.md](ARCHITECTURE.md#gaugeui-parts). What to 
 
 ### Missing values
 
-There is one rule: text shows the em dash "—", and graphs and meters stay in place (so the menu bar does not jump) but dim. `MenuBarLabel` does this for you from `MenuBarReading.isAvailable`. In the dropdown, `HistoryChart(isAvailable:)` dims itself and tiles show "—" only when a read failed. While no data has arrived yet (for example the first CPU sample, which is only a baseline) tiles show `LoadingIndicator()` instead, `DropdownHeader(isLoading:)` shows a spinner in the value's place and legend values are empty; derive this with `LoadState(status:hasData:)`. the model exposes a property that is `nil` when `status == .unavailable` (`CPUModel.displayedLoad`) and views derive everything from it. `GaugeUI/UnavailableStyle.swift` holds the shared `dimmedWhenUnavailable(_:)` modifier.
+There is one rule: text shows the em dash "—", and graphs and meters stay in place (so the menu bar does not jump) but dim. `MenuBarLabel` does this for you from `MenuBarReading.isAvailable`. In the dropdown, `HistoryChart(isAvailable:)` dims itself and tiles show "—" only when a read failed. While no data has arrived yet (for example the first CPU sample, which is only a baseline) tiles show `LoadingIndicator()` instead, `DropdownHeader(isLoading:)` shows a spinner in the value's place and legend values are empty; derive this with `LoadState(status:hasData:)`. Count data as present only once it is real: CPU's process list is ready only after a process sample has been compared with a baseline that also had processes (`CPUModel.hasProcessSample`), so opening the popover never flashes "No processes to show".
+
+The model exposes a property that is `nil` when `status == .unavailable` (`CPUModel.displayedLoad`), and views derive everything from it. `GaugeUI/UnavailableStyle.swift` holds the shared `dimmedWhenUnavailable(_:)` modifier.
 
 ## The dropdown
 
@@ -218,9 +220,9 @@ Mark values `privacy: .public` only when they contain nothing personal.
 
 The app must look like a first-party Apple utility:
 
-- Use standard SwiftUI controls (`Toggle`, `Picker`, `Form` with `.formStyle(.grouped)`, `List`, `Chart`).
+- Use standard SwiftUI controls (`Toggle`, `List`, `Chart`). In settings rows, use `SettingsPicker` instead of a bare `Picker`. The app lays rows out in its own `SettingsGroup`s (stacked by `SettingsRows`), so never return a `Form` from `settingsView`.
 - Use SF Symbols for every icon, system fonts and text styles, and semantic colors and materials (`.primary`, `.secondary`, `.tint`, `Color(nsColor: .controlAccentColor)`).
-- No custom colors (dropdown colours come from `GaugeColor`), gradients, hand-drawn controls or bespoke chrome. Light and Dark mode, accent color and accessibility settings then work automatically.
+- No custom colors (dropdown colours come from `GaugeColor`), gradients, hand-drawn controls or bespoke chrome. Light and Dark mode, accent color and accessibility settings then work automatically. (The Settings window's glass surfaces are the one app-owned exception; see [ARCHITECTURE.md](ARCHITECTURE.md#native-look).)
 - Give every label and graph an accessibility label and value.
 - Format numbers, percentages and bytes with Foundation format styles (see `Formatters` in `GaugeCore`), not hand-written string code.
 

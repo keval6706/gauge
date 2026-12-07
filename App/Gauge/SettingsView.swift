@@ -3,7 +3,7 @@ import GaugeUI
 import SwiftUI
 
 /// The Settings window, laid out like macOS System Settings: a sidebar with General, one
-/// row per menu bar item and About, and a grouped form for the selected page.
+/// row per menu bar item and About, and the selected page's groups of rows.
 ///
 /// On macOS 26 and later the window is Liquid Glass with a floating glass sidebar panel
 /// (`GlassSettingsLayout`); earlier versions get the classic flush sidebar of a

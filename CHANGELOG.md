@@ -23,4 +23,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Feature contract: `MenuBarItem` gains `summary`, `widestValueText`, `warningRule` and `formatThreshold`; `Feature` gains `menuItems`, and `settingsView` now supplies rows for the page's "Dropdown" group.
 - CPU dropdown rebuilt as the reference feature, with chip name, user/system history, per-core bars, top processes, "Open Activity Monitor…" and options (`CPUPreferences`).
 - Settings window follows System Settings: a page per item with a picture-tile Menu Bar Style picker, "Show in Menu Bar" and warning controls.
+- Settings window in Liquid Glass on macOS 26 and later: a translucent window with a floating glass sidebar panel, the page title in the content and translucent cards. macOS 14–15 get a classic layout with the same page title and opaque cards. Both honour Reduce Transparency and Increase Contrast.
+- Settings parts in `GaugeUI`: `SettingsRows` stacks a group's rows with hairline separators, and `SettingsPicker` lays out a pop-up button row the same on every macOS. A feature's `settingsView` returns bare rows, one per top-level view.
+- Loading spinners: while the first data is on its way (for example the first CPU sample, which is only a baseline), the dropdown header, tiles and legend show a small `LoadingIndicator` or stay empty instead of "—", derived with `LoadState`.
+- The Ring menu bar style is 15 pt across, matching the neighbouring status bar icons.
 - Contributor documentation: README, contributing guide, code of conduct, security policy, architecture, "adding a feature" and private API notes, and GitHub issue and pull request templates.

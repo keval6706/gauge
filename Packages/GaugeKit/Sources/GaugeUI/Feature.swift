@@ -18,9 +18,13 @@ public protocol Feature: AnyObject {
     var menuBarItems: [MenuBarItem] { get }
     /// The popover detail view.
     var detailView: AnyView { get }
-    /// Optional rows for the "Dropdown" group of the feature's Settings pages, such as
-    /// toggles and pickers. The app supplies the group and its header, so return rows
-    /// only, not a `Section`.
+    /// Optional rows for the "Dropdown" group of the feature's Settings pages.
+    ///
+    /// Return bare rows: `Toggle`s, ``SettingsPicker``s (not bare `Picker`s) and
+    /// `LabeledContent`s. Each top-level view, including each view a `ForEach` expands
+    /// into, is one row with a separator between neighbours (see ``SettingsRows``), so
+    /// don't wrap them in a `Form`, `Section` or stack. The app supplies the group and its
+    /// "Dropdown" header.
     var settingsView: AnyView? { get }
     /// Commands shown below the dropdown's tiles, such as "Open Activity Monitor…".
     ///

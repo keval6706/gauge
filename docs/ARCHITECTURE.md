@@ -58,10 +58,16 @@ Features describe; `GaugeUI` renders, so every feature looks the same. Features 
 
 **`Dropdown/`** (who renders what: a feature's `detailView` builds its dropdown from these; the app hosts it in the popover and adds the menu items below it).
 
-- `DropdownContainer` (320 pt, pinned header, scrolling tiles, height capped to the visible screen via `\.dropdownVisibleHeight`), `DropdownHeader` (with `StackedValue`), `Tile`.
+- `DropdownContainer` (320 pt, pinned header, scrolling tiles, height capped to the visible screen via `\.dropdownVisibleHeight`, leaving room for the `\.dropdownMenuItemCount` menu items the app shows below it), `DropdownHeader` (with `StackedValue`), `Tile`.
+- `LoadingIndicator`: the small spinner shown in place of a value or tile content while `LoadState` is `.loading`.
 - `HistoryChart`, `MirroredChart`, `LegendRow` / `LegendItem`, `ProcessRow` with `ProcessIconCache`.
 - `DropdownMenuItem` (returned by `Feature.menuItems`) and `MenuItemRow` (rendered by the app).
 - `GaugeColor`: the one place that maps meanings (user load, download, memory pressure, ...) to system colours.
+
+**`Settings/`** (who renders what: the app's Settings groups stack their rows with these; a feature's `settingsView` uses `SettingsPicker` for its pickers).
+
+- `SettingsRows` / `SettingsRowStack`: the rows of one Settings group, padded, with hairline separators drawn at the window's display scale; `settingsRowInsets(_:)` gives a row its own margins.
+- `SettingsPicker`: a pop-up button row, label leading and button trailing, laid out the same on every macOS.
 
 The walkthrough for using these is in [ADDING_A_FEATURE.md](ADDING_A_FEATURE.md).
 
@@ -100,7 +106,13 @@ Readers throw typed errors (`SystemKitError`). Models catch them, keep the last 
 - `StatusBarController` creates one `NSStatusItem` per enabled `MenuBarItem` of every available feature, each opening its feature's `detailView` in a transient `NSPopover`. It starts a feature when its first item is shown, stops it when its last item is hidden, and forwards popover show/close to `detailDidOpen()` / `detailDidClose()`. `NSStatusItem` and `NSPopover` are used instead of SwiftUI `MenuBarExtra` because scenes cannot be generated from an array and give no open/close callbacks.
 - When no feature item is shown, `StatusBarController` shows one fallback status item (`FallbackStatusItem`, a gauge SF Symbol) whose standard menu offers **Gauge Settings…** and **Quit Gauge**, so the user is never locked out. Reopening the app (Finder, Spotlight) also opens Settings (`AppDelegate.applicationShouldHandleReopen`).
 - SwiftUI's `openSettings` action exists only in a view's environment. AppKit callers use `StatusBarController.openSettings()`, which bumps an observable `SettingsOpener`; an invisible `SettingsOpenerView`, kept inside a status item button, reacts by calling `openSettings`. `SettingsActivation` makes the window come to the front.
-- `SettingsView` and its panes follow the System Settings pattern (sidebar list, grouped `Form`). The window is a standard SwiftUI `Settings` scene. Each item page has a Menu Bar Style group, whose spacing follows the user-pinned spacing rule (see the Settings task in [the plan](plans/2026-12-07-gauge-native-ui.md)) through named constants in `MenuBarPreview` (`topMargin`, `horizontalMargin`) and `StylePicker` (`topSpacing`, `horizontalMargin`, `bottomMargin`), which `ItemSettingsPane` only consumes, with `FormRowInsetReader` aligning the group to the form's rows; and a "Dropdown" group whose header the page owns and whose rows come from `Feature.settingsView`.
+- `SettingsView` and its panes follow the System Settings layout: a sidebar (General, a "Menu Bar Items" section with one row per item, and a "Gauge" section with About) and the selected page. A page is always selected. The window is a standard SwiftUI `Settings` scene with one of two layouts, chosen with `#available(macOS 26, *)`:
+  - `GlassSettingsLayout` (macOS 26 and later): a translucent window (`containerBackground` with a material), a floating glass sidebar panel inset from the window edges, and translucent cards.
+  - `ClassicSettingsLayout` (macOS 14–15): a `NavigationSplitView` with its flush sidebar, and opaque cards.
+
+  Both draw the page title in the content with `SettingsPageTitle` and hide the window's own title. A page is a `SettingsPage` (it scrolls, inset by the layout's `settingsPageMargins`) of `SettingsGroup`s: an optional small title above a card drawn by `settingsSurface(in:)`. A group's rows are stacked by `SettingsRows` (GaugeUI, built on the `SettingsRowStack` layout), which pads each row and draws a hairline between neighbours. Every top-level view in a group is one row, including each view a `ForEach` expands into; a row with its own margins (the style picker strip) sets them with `settingsRowInsets(_:)`. Toggles get `SettingsSwitchToggleStyle` and pickers are `SettingsPicker`s, so every row is laid out by `SettingsRowLabeledContentStyle`, label leading and control trailing, on every macOS.
+
+  Each item page has a Menu Bar Style group, whose spacing follows the user-pinned spacing rule (see the Settings task in [the plan](plans/2026-12-07-gauge-native-ui.md)) through named constants in `MenuBarPreview` (`topMargin`, `horizontalMargin`) and `StylePicker` (`topSpacing`, `bottomMargin`), which `ItemSettingsPane` only consumes; and a "Dropdown" group whose header the page owns and whose rows come from `Feature.settingsView`.
 
 ## Settings keys
 
@@ -115,3 +127,5 @@ One known use case: Gauge runs unprivileged, and `proc_pid_rusage` fails for pro
 ## Native look
 
 All UI uses standard SwiftUI and AppKit controls, SF Symbols, system fonts and semantic colors. See [ADDING_A_FEATURE.md](ADDING_A_FEATURE.md#native-look).
+
+There is one sanctioned exception, and it is app-owned: the Settings window's glass surfaces. `SettingsSurface` (in `App/Gauge/SettingsGroup.swift`) paints the cards and the macOS 26+ sidebar panel with tuned white-opacity fills and rims, and `GlassSettingsLayout` draws its own window chrome, to match the user-approved Liquid Glass design. Both fall back to system colours with Reduce Transparency and Increase Contrast. Features never copy this; their settings rows go inside the app's groups.
