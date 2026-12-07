@@ -32,15 +32,26 @@ struct BatteryDetailView: View {
         }
     }
 
+    /// Whether the graph draws in its live style: while loading too, so it doesn't look
+    /// unavailable during the first second after launch.
+    var isGraphAvailable: Bool { loadState != .unavailable }
+
+    /// The legend's charge: empty while loading (the dot and label stay), "—" when unavailable.
+    var legendValue: String {
+        if let snapshot { return Formatters.percent(snapshot.charge) }
+        return loadState == .loading ? "" : "—"
+    }
+
     private var historyTile: some View {
+        let chargeLabel = LocalizedStringResource("Charge", bundle: .batteryFeature)
         let charge = ChartSeries(
-            id: "charge", color: GaugeColor.battery, label: LocalizedStringResource("Charge", bundle: .batteryFeature),
-            values: model.history.elements)
+            id: "charge", color: GaugeColor.battery, label: chargeLabel, values: model.history.elements)
         return Tile(title: nil) {
             HistoryChart(
                 series: [charge], range: 0...1, stacked: false,
                 label: LocalizedStringResource("Battery charge history", bundle: .batteryFeature),
-                isAvailable: snapshot != nil)
+                isAvailable: isGraphAvailable)
+            LegendRow(items: [LegendItem(color: GaugeColor.battery, label: chargeLabel, value: legendValue)])
         }
     }
 }
