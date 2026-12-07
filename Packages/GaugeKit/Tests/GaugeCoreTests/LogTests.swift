@@ -10,7 +10,7 @@ import Testing
     }
 
     @Test func subsystemFallsBackToTheDefaultIdentifier() {
-        #expect(Log.subsystem(bundleIdentifier: nil) == "io.github.OWNER.gauge")
+        #expect(Log.subsystem(bundleIdentifier: nil) == "io.github.keval6706.gauge")
     }
 
     @Test func loggerCanBeCreatedForAnyCategory() {

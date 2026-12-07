@@ -5,7 +5,7 @@ import SwiftUI
 struct AboutPane: View {
     @Environment(UpdatesModel.self) private var updates
     /// Where the source code lives. Placeholder until the repository is public.
-    static let sourceURL = URL(string: "https://github.com/OWNER/gauge")
+    static let sourceURL = URL(string: "https://github.com/keval6706/gauge")
     private static let iconSide: CGFloat = 88
     /// Space between the icon, name and version lines.
     private static let lineSpacing: CGFloat = 4

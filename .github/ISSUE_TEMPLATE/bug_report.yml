@@ -42,7 +42,7 @@ body:
     id: logs
     attributes:
       label: Logs (optional)
-      description: "Output of `log show --last 5m --predicate 'subsystem == \"io.github.OWNER.gauge\"'` (replace OWNER with the owner in the app's bundle identifier)."
+      description: "Output of `log show --last 5m --predicate 'subsystem == \"io.github.keval6706.gauge\"'`."
       render: shell
     validations:
       required: false

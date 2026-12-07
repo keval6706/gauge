@@ -111,7 +111,7 @@ installed one.
 
 ## 4. The update feed
 
-The app reads `https://github.com/OWNER/gauge/releases/latest/download/appcast.xml`. GitHub
+The app reads `https://github.com/keval6706/gauge/releases/latest/download/appcast.xml`. GitHub
 redirects `releases/latest/download/` to the newest non-prerelease, so each release only
 uploads its own `appcast.xml`, which lists that release alone.
 
