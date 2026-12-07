@@ -6,7 +6,8 @@ private func clampedFraction(_ fraction: Double) -> Double {
     fraction.isFinite ? min(max(fraction, 0), 1) : 0
 }
 
-/// A 16 pt circular capacity gauge for the menu bar, using the native SwiftUI `Gauge`.
+/// A small circular capacity gauge for the menu bar, sized to match SF Symbol
+/// icons in the status bar (about 13 pt across, like the neighbouring icons).
 public struct MeterRing: View {
     private let fraction: Double
     private let isWarning: Bool
@@ -20,17 +21,25 @@ public struct MeterRing: View {
 
     static func clamped(_ fraction: Double) -> Double { clampedFraction(fraction) }
 
-    /// The ring gauge.
+    /// The ring gauge: a faint full track with the filled arc on top, starting at 12 o'clock.
     public var body: some View {
-        Gauge(value: fraction) { EmptyView() }
-            .gaugeStyle(.accessoryCircularCapacity)
-            .tint(menuBarColor(isWarning: isWarning))
-            .scaleEffect(Self.size / 40)
-            .frame(width: Self.size, height: Self.size)
-            .accessibilityValue(Formatters.percent(fraction))
+        let color = menuBarColor(isWarning: isWarning)
+        ZStack {
+            Circle().stroke(color.opacity(Self.trackOpacity), lineWidth: Self.lineWidth)
+            Circle()
+                .trim(from: 0, to: fraction)
+                .stroke(color, style: StrokeStyle(lineWidth: Self.lineWidth, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+        }
+        .padding(Self.lineWidth / 2)
+        .frame(width: Self.diameter, height: Self.diameter)
+        .accessibilityValue(Formatters.percent(fraction))
     }
 
-    private static let size: CGFloat = 16
+    /// Outer diameter, matching the cap height of neighbouring status-bar icons.
+    private static let diameter: CGFloat = 13
+    private static let lineWidth: CGFloat = 2.2
+    private static let trackOpacity: Double = 0.3
 }
 
 /// A thin, 16 pt tall vertical capacity bar for the menu bar, filling from the bottom.
