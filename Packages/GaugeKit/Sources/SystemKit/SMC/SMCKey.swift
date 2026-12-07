@@ -1,5 +1,3 @@
-import Foundation
-
 /// A four-character SMC key or type code, stored as a big-endian `UInt32`.
 public struct SMCKey: Hashable, Sendable, CustomStringConvertible {
     /// The four ASCII bytes packed big-endian.
@@ -17,7 +15,11 @@ public struct SMCKey: Hashable, Sendable, CustomStringConvertible {
 
     /// The key as a four-character string.
     public var description: String {
-        let bytes = (0..<4).map { UInt8(truncatingIfNeeded: rawValue >> UInt32(24 - 8 * $0)) }
-        return String(bytes: bytes, encoding: .utf8) ?? ""
+        String(bigEndianBytes.map { Character(Unicode.Scalar($0)) })
+    }
+
+    /// The four bytes, most significant first; lossless for any raw value.
+    var bigEndianBytes: [UInt8] {
+        (0..<4).map { UInt8(truncatingIfNeeded: rawValue >> UInt32(24 - 8 * $0)) }
     }
 }

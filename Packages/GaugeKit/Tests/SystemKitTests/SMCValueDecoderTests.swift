@@ -25,6 +25,14 @@ private func key(_ s: String) -> SMCKey {
         #expect(SMCKey("abc") == nil)
         #expect(SMCKey("TOO_LONG") == nil)
     }
+    @Test func nonASCIIKeyDescriptionHasFourCharacters() {
+        #expect(SMCKey(rawValue: 0x7569_ffff).description.count == 4)
+        #expect(SMCKey(rawValue: 0x7569_ffff).description == "ui\u{FF}\u{FF}")
+    }
+    @Test func decodesTypeCodeWithNonASCIITail() {
+        let type = SMCKey(rawValue: 0x7569_ffff)
+        #expect(SMCValueDecoder.decode(type: type, bytes: [7], size: 1) == 7)
+    }
     @Test func rejectsNonASCII() { #expect(SMCKey("TC0é") == nil) }
 }
 

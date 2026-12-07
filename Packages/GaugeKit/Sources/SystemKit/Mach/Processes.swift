@@ -1,6 +1,5 @@
 // Hand-written over libproc calls: no maintained Swift library wraps per-process CPU times.
 import Darwin
-import Foundation
 
 /// Cumulative CPU time consumed by one process.
 public struct ProcessCPUTime: Sendable, Equatable {
@@ -59,13 +58,17 @@ public enum Processes {
         var buffer = [UInt8](repeating: 0, count: 256)
         let nameLength = Int(proc_name(pid, &buffer, UInt32(buffer.count)))
         if nameLength > 0 {
-            let name = String(bytes: buffer.prefix(nameLength), encoding: .utf8) ?? ""
+            // Lossy UTF-8 on purpose (see below).
+            // swiftlint:disable:next optional_data_string_conversion
+            let name = String(decoding: buffer.prefix(nameLength), as: UTF8.self)
             if !name.isEmpty { return name }
         }
         var path = [UInt8](repeating: 0, count: 4 * Int(MAXPATHLEN))
         let pathLength = Int(proc_pidpath(pid, &path, UInt32(path.count)))
         if pathLength > 0,
-            let last = String(bytes: path.prefix(pathLength), encoding: .utf8)?
+            // Lossy UTF-8 on purpose: invalid bytes display as U+FFFD instead of dropping the name.
+            // swiftlint:disable:next optional_data_string_conversion
+            let last = String(decoding: path.prefix(pathLength), as: UTF8.self)
                 .split(separator: "/").last
         {
             return String(last)

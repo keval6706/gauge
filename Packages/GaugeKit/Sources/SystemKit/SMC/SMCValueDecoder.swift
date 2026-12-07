@@ -7,8 +7,7 @@ public enum SMCValueDecoder {
     /// Decodes `bytes` of the given SMC `type` and `size`; nil if unsupported or malformed.
     public static func decode(type: SMCKey, bytes: [UInt8], size: Int) -> Double? {
         guard size >= 0, bytes.count >= size else { return nil }
-        let chars = Array(type.description.utf8)
-        guard chars.count == 4 else { return nil }
+        let chars = type.bigEndianBytes
         switch type.description {
         case "flt ":
             guard size == 4 else { return nil }
