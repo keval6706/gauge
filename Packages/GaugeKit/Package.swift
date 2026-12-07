@@ -8,6 +8,7 @@ let package = Package(
         .library(name: "GaugeCore", targets: ["GaugeCore"]),
         .library(name: "SystemKit", targets: ["SystemKit"]),
         .library(name: "GaugeUI", targets: ["GaugeUI"]),
+        .library(name: "CPUFeature", targets: ["CPUFeature"]),
         .executable(name: "sensor-probe", targets: ["sensor-probe"]),
     ],
     dependencies: [
@@ -26,6 +27,9 @@ let package = Package(
             linkerSettings: [.linkedFramework("IOKit")]),
         .target(name: "SystemKit", dependencies: ["CPrivateHID"]),
         .testTarget(name: "SystemKitTests", dependencies: ["SystemKit"]),
+        .target(name: "CPUFeature", dependencies: ["GaugeCore", "GaugeUI", "SystemKit"]),
+        .testTarget(
+            name: "CPUFeatureTests", dependencies: ["CPUFeature", "GaugeCore", "SystemKit"]),
         .executableTarget(
             name: "sensor-probe",
             dependencies: [
