@@ -58,7 +58,7 @@ private struct CPUDetailPreview: View {
     }
 
     var body: some View {
-        CPUDetailView(model: model, preferences: preferences, menuItemCount: 2)
+        CPUDetailView(model: model, preferences: preferences)
             .task {
                 for _ in 0..<sampleCount {
                     await model.sample()

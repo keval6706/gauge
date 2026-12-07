@@ -15,15 +15,13 @@ struct CPUDetailView: View {
 
     let model: CPUModel
     let preferences: CPUPreferences
-    /// How many menu items the app shows below the dropdown, including "Gauge Settings…".
-    let menuItemCount: Int
 
     private var load: CPULoad? { model.displayedLoad }
     /// Loading until the first load arrives (the first sample is only a baseline); unavailable only on a failed read.
     private var loadState: LoadState { LoadState(status: model.status, hasData: load != nil) }
 
     var body: some View {
-        DropdownContainer(maxHeight: nil, menuItemCount: menuItemCount) {
+        DropdownContainer {
             DropdownHeader(
                 title: CPUMonitor.displayName, context: Self.context(for: model.topology),
                 value: load.map { Formatters.percent($0.total) }, unit: nil,

@@ -74,8 +74,7 @@ public final class CPUMonitor: Feature {
 
     /// The popover detail view.
     public var detailView: AnyView {
-        // +1 for the "Gauge Settings…" item the app appends.
-        AnyView(CPUDetailView(model: model, preferences: preferences, menuItemCount: menuItems.count + 1))
+        AnyView(CPUDetailView(model: model, preferences: preferences))
     }
 
     /// The dropdown options: whether to show cores and how many top processes.

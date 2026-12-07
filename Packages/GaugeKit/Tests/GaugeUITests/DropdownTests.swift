@@ -119,6 +119,18 @@ import Testing
         #expect(NSHostingView(rootView: view).fittingSize.height == expected)
     }
 
+    @Test func menuItemCountComesFromTheEnvironmentWhenNotGiven() {
+        let view = DropdownContainer {
+            Text(verbatim: "Header").frame(height: 30)
+        } content: {
+            ForEach(0..<40, id: \.self) { _ in Color.clear.frame(height: 50) }
+        }
+        .environment(\.dropdownVisibleHeight, 600)
+        .environment(\.dropdownMenuItemCount, 5)
+        let expected = DropdownContainer<EmptyView, EmptyView>.maxHeight(forVisibleHeight: 600, menuItemCount: 5)
+        #expect(NSHostingView(rootView: view).fittingSize.height == expected)
+    }
+
     @Test func widthIsFixed() {
         let view = DropdownContainer(maxHeight: 300) {
             EmptyView()

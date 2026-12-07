@@ -5,7 +5,8 @@ import SwiftUI
 /// `NSMenu` — the feature's own items followed by "Gauge Settings…" (⌘,). ⌘Q quits.
 ///
 /// The popover is exactly as tall as this view; the detail view caps itself for the screen
-/// the popover opens on, read from `visibleHeight`.
+/// the popover opens on, read from `visibleHeight`, leaving room for the menu items, whose
+/// count (the feature's plus "Gauge Settings…") it reads from `dropdownMenuItemCount`.
 struct PopoverContent: View {
     let detail: AnyView
     let menuItems: [DropdownMenuItem]
@@ -39,6 +40,7 @@ struct PopoverContent: View {
         .padding(.bottom, Self.bottomPadding)
         .frame(width: DropdownContainer<EmptyView, EmptyView>.width)
         .environment(\.dropdownVisibleHeight, visibleHeight)
+        .environment(\.dropdownMenuItemCount, menuItems.count + 1)
         .background { quitShortcut }
     }
 

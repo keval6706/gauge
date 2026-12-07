@@ -18,8 +18,9 @@ public struct DropdownContainer<Header: View, Content: View>: View {
     private let header: Header
     private let content: Content
     private let maxHeight: CGFloat?
-    private let menuItemCount: Int
+    private let menuItemCount: Int?
     @Environment(\.dropdownVisibleHeight) private var visibleHeight
+    @Environment(\.dropdownMenuItemCount) private var environmentMenuItemCount
 
     /// Creates a dropdown.
     ///
@@ -27,11 +28,13 @@ public struct DropdownContainer<Header: View, Content: View>: View {
     ///   - maxHeight: The tallest the container may be; `nil` derives it with
     ///     ``maxHeight(forVisibleHeight:menuItemCount:)`` from the environment's
     ///     `dropdownVisibleHeight`, or from the main screen's visible height when that is unset.
-    ///   - menuItemCount: How many ``MenuItemRow``s the app shows below the container.
+    ///   - menuItemCount: How many ``MenuItemRow``s the app shows below the container;
+    ///     `nil` reads the environment's `dropdownMenuItemCount`, or assumes 2 when that is unset.
+    ///     Features leave it `nil`: the app counts its own items.
     ///   - header: Usually a ``DropdownHeader``.
     ///   - content: The tiles, stacked vertically.
     public init(
-        maxHeight: CGFloat? = nil, menuItemCount: Int = 2, @ViewBuilder header: () -> Header,
+        maxHeight: CGFloat? = nil, menuItemCount: Int? = nil, @ViewBuilder header: () -> Header,
         @ViewBuilder content: () -> Content
     ) {
         self.maxHeight = maxHeight
@@ -52,7 +55,7 @@ public struct DropdownContainer<Header: View, Content: View>: View {
         maxHeight
             ?? Self.maxHeight(
                 forVisibleHeight: visibleHeight ?? NSScreen.main?.visibleFrame.height ?? 800,
-                menuItemCount: menuItemCount)
+                menuItemCount: menuItemCount ?? environmentMenuItemCount ?? 2)
     }
 
     /// The dropdown.
