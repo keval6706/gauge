@@ -9,7 +9,16 @@ struct HistoryChartView: View {
     let model: HistoryChartModel
     /// The right edge of the time axis: when the points were loaded.
     let now: Date
-    @State private var hover = HistoryHoverTracker()
+    @State private var hover: HistoryHoverTracker
+
+    /// Creates a section; `hoverTime` pins the hover, for previews and rendering tests.
+    init(model: HistoryChartModel, now: Date, hoverTime: Int64? = nil) {
+        self.model = model
+        self.now = now
+        let tracker = HistoryHoverTracker()
+        tracker.time = hoverTime
+        _hover = State(initialValue: tracker)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {

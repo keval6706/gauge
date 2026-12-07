@@ -63,7 +63,8 @@ struct HistoryHoverLayer: View {
             let plot = proxy.plotFrame.map { geometry[$0] } ?? .zero
             Rectangle().fill(.clear).contentShape(Rectangle())
                 .onContinuousHover { phase in
-                    hover.time = Self.time(at: phase, plot: plot, proxy: proxy)
+                    let time = Self.time(at: phase, plot: plot, proxy: proxy)
+                    if hover.time != time { hover.time = time }
                 }
             if let time = hover.time, let current = HistoryHover(model: model, time: time),
                 let ruleX = proxy.position(forX: current.date)
@@ -81,12 +82,24 @@ struct HistoryHoverLayer: View {
                 .offset(x: ruleX)
             HistoryHoverAnnotation(hover: current, style: HistoryChartMath.timeStyle(for: model.range))
                 .fixedSize()
+                .frame(maxHeight: Self.annotationMaxHeight(plotHeight: plot.height), alignment: .top)
+                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                 .alignmentGuide(.leading) { size in onRight ? size.width - (ruleX - 6) : -(ruleX + 6) }
-                .alignmentGuide(.top) { _ in -4 }
+                .alignmentGuide(.top) { _ in -Self.annotationInset }
         }
         .frame(width: plot.width, height: plot.height, alignment: .topLeading)
         .offset(x: plot.minX, y: plot.minY)
         .allowsHitTesting(false)
+    }
+
+    /// Space between the annotation and the top and bottom of the plot.
+    static let annotationInset: CGFloat = 4
+
+    /// The tallest the annotation may be: the plot height less an inset above and below, so
+    /// a label with many series is cut off inside the plot rather than covering the x-axis
+    /// labels and the legend.
+    static func annotationMaxHeight(plotHeight: CGFloat) -> CGFloat {
+        max(plotHeight - 2 * annotationInset, 0)
     }
 
     /// The hovered time in Unix seconds, or `nil` when the pointer left the plot.
