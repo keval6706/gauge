@@ -205,6 +205,20 @@ private func network(_ address: String, primary: String? = "en0") -> NetworkIden
         #expect(client.requestCount(.ipv6) == 2)
     }
 
+    @Test func refreshPutsBothFamiliesIntoLoadingAtOnce() async {
+        let client = FakePublicAddress.both()
+        let model = PublicAddressModel(provider: client)
+        model.open(network: network("192.168.1.20"))
+        #expect(await waitUntil { !model.section.isLoading })
+        model.refresh()
+        #expect(model.ipv4 == .loading)
+        #expect(model.ipv6 == .loading)
+        #expect(model.section.ipv4 == nil)
+        #expect(model.section.isLoading(.ipv4))
+        #expect(model.section.isLoading(.ipv6))
+        #expect(await waitUntil { !model.section.isLoading })
+    }
+
     @Test func refreshIgnoresTheFailureCooldown() async {
         let clock = TestClock()
         let client = FakePublicAddress([.ipv4: .success(.fixtureV4)])

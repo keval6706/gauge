@@ -9,7 +9,8 @@ import os
 ///
 /// Everything is read locally (`getifaddrs`, SystemConfiguration, CoreWLAN). The one
 /// exception is opt-in: with "Show public IP address" on, opening the dropdown asks
-/// freeipapi.com for the public IPv4 and IPv6 addresses (see ``PublicAddressModel``).
+/// freeipapi.com for the public IPv4 and IPv6 addresses, and api64.ipify.org for the IPv6
+/// address only when freeipapi.com can't answer (see ``PublicAddressModel``).
 public final class NetworkMonitor: Feature {
     /// Stable identifier, `"network"`.
     public static let id: FeatureID = "network"
@@ -42,7 +43,7 @@ public final class NetworkMonitor: Feature {
     /// Creates the feature. Pass a custom `reader` or `publicAddress` only in tests or previews.
     public convenience init(
         reader: any NetworkReading = SystemNetworkReader(),
-        publicAddress: any PublicAddressProviding = FreeIPAPIClient()
+        publicAddress: any PublicAddressProviding = FallbackPublicAddress.standard
     ) {
         self.init(
             reader: reader, preferences: NetworkPreferences(), locationAccess: SystemLocationAccess(),

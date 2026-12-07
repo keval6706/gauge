@@ -52,7 +52,7 @@ Gauge has no telemetry: no analytics and no crash reporting. Your readings stay 
 Gauge makes only two kinds of network request, and both need your consent:
 
 - **Update checks** by Sparkle: Gauge asks on its second launch whether to check automatically, and you can change it in Settings → General → Updates. A check downloads `appcast.xml` from GitHub and sends no system profile.
-- **Public address lookup**, off by default: with Settings → Network → "Show public IP address" on, opening the Network dropdown sends one request over IPv4 and one over IPv6 to [freeipapi.com](https://freeipapi.com), and nowhere else. The service sees your public addresses, as any website does; the requests carry no identifier beyond a `Gauge/<version>` User-Agent. Gauge asks again only after your network changes, and never while the dropdown is closed.
+- **Public address lookup**, off by default: with Settings → Network → "Show public IP address" on, opening the Network dropdown sends one request over IPv4 and one over IPv6 to [freeipapi.com](https://freeipapi.com). Only when freeipapi.com can't answer over IPv6, Gauge asks [api64.ipify.org](https://www.ipify.org) for the IPv6 address alone. It contacts nothing else. Each service sees your public addresses, as any website does; the requests carry no identifier beyond a `Gauge/<version>` User-Agent. Gauge asks again only after your network changes, and never while the dropdown is closed.
 
 ## Contributing
 

@@ -2,8 +2,8 @@ import AppKit
 import GaugeUI
 import SwiftUI
 
-/// The Public Address tile: IPv4, IPv6, location and provider, with a spinner until both
-/// lookups finish. An address row copies its address when clicked, and offers "Copy
+/// The Public Address tile: IPv4, IPv6, location and provider, each with a spinner in
+/// place of its value while its lookup runs. An address row copies its address when clicked, and offers "Copy
 /// Address" and "Refresh" from a button shown on hover, a context menu and VoiceOver.
 struct NetworkPublicAddressTile: View {
     let section: PublicAddressSection
@@ -12,11 +12,14 @@ struct NetworkPublicAddressTile: View {
 
     var body: some View {
         Tile(title: LocalizedStringResource("Public Address", bundle: .networkFeature)) {
-            if section.isLoading {
-                LoadingIndicator().frame(maxWidth: .infinity)
+            AddressRow(
+                family: .ipv4, address: section.ipv4, isLoading: section.isLoading(.ipv4), onRefresh: onRefresh)
+            AddressRow(
+                family: .ipv6, address: section.ipv6, isLoading: section.isLoading(.ipv6), onRefresh: onRefresh)
+            if section.detailsLoading {
+                LoadingValueRow(label: LocalizedStringResource("Location", bundle: .networkFeature))
+                LoadingValueRow(label: LocalizedStringResource("Provider", bundle: .networkFeature))
             } else {
-                AddressRow(family: .ipv4, address: section.ipv4, onRefresh: onRefresh)
-                AddressRow(family: .ipv6, address: section.ipv6, onRefresh: onRefresh)
                 ValueRow(label: LocalizedStringResource("Location", bundle: .networkFeature), value: section.location)
                 ValueRow(label: LocalizedStringResource("Provider", bundle: .networkFeature), value: section.provider)
                     .truncationMode(.middle)
@@ -25,11 +28,26 @@ struct NetworkPublicAddressTile: View {
     }
 }
 
+/// A row whose value is still loading: its label, and a spinner where the value goes.
+private struct LoadingValueRow: View {
+    let label: LocalizedStringResource
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(label)
+            Spacer(minLength: 8)
+            LoadingIndicator()
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
 /// An address row: click to copy (it says "Copied" for a moment), with a "More actions"
 /// button that appears while the pointer is over the row (see ``HoverTracker``).
 private struct AddressRow: View {
     let family: IPFamily
     let address: String?
+    let isLoading: Bool
     let onRefresh: () -> Void
 
     @State private var showsCopied = false
@@ -65,7 +83,9 @@ private struct AddressRow: View {
     }
 
     @ViewBuilder private var row: some View {
-        if let address, canCopy {
+        if isLoading {
+            LoadingValueRow(label: label)
+        } else if let address, canCopy {
             Button {
                 copy(address)
             } label: {

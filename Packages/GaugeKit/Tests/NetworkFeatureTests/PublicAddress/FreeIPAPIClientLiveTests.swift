@@ -22,15 +22,20 @@ let runLiveNetwork =
     }
 
     @Test(.tags(.network), .enabled(if: runLiveNetwork)) func looksUpThePublicIPv6Address() async throws {
-        let info = try await FreeIPAPIClient().lookUp(.ipv6)
+        let info = try await FallbackPublicAddress.standard.lookUp(.ipv6)
         #expect(info.family == .ipv6)
+        #expect(IPFamily.ipv6.parses(info.address))
+    }
+
+    @Test(.tags(.network), .enabled(if: runLiveNetwork)) func ipifyAnswersOverIPv6() async throws {
+        let info = try await IpifyClient().lookUp(.ipv6)
         #expect(IPFamily.ipv6.parses(info.address))
     }
 
     @Test func requestTargetsTheApprovedEndpoint() {
         #expect(FreeIPAPIClient.host == "free.freeipapi.com")
         #expect(FreeIPAPIClient.path == "/api/v1/json")
-        #expect(FreeIPAPIClient.timeout == .seconds(5))
-        #expect(FreeIPAPIClient.userAgent.hasPrefix("Gauge/"))
+        #expect(ForcedFamilyHTTPS.timeout == .seconds(5))
+        #expect(ForcedFamilyHTTPS.userAgent.hasPrefix("Gauge/"))
     }
 }

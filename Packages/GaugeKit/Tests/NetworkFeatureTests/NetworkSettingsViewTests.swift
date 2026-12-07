@@ -48,6 +48,9 @@ import Testing
     @Test func footnoteNamesTheService() {
         #expect(
             String(localized: NetworkSettingsView.publicAddressFootnote)
-                == "Gauge asks freeipapi.com for your public addresses when you open the Network dropdown.")
+                == """
+                Gauge asks freeipapi.com for your public addresses when you open the Network dropdown, \
+                and api64.ipify.org for the IPv6 address only when freeipapi.com can't answer.
+                """)
     }
 }

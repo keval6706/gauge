@@ -27,10 +27,12 @@ enum PublicLookup: Equatable, Sendable {
 /// What the Public Address tile shows. Pure, so it is tested without views.
 ///
 /// Location and provider come from the IPv4 answer, falling back to IPv6. The city is left
-/// out: the two families can place the same Mac in different cities.
+/// out: the two families can place the same Mac in different cities. Each row shows a
+/// spinner while its lookup runs, never a stale value or "—".
 struct PublicAddressSection: Equatable {
-    /// Whether to show the spinner: until both families have an answer or have failed.
-    let isLoading: Bool
+    /// Whether the location and provider rows wait for their source: the IPv4 lookup, or
+    /// the IPv6 one when IPv4 failed.
+    let detailsLoading: Bool
     /// The IPv4 address, or `nil` for "—".
     let ipv4: String?
     /// The IPv6 address, or `nil` for "—".
@@ -40,10 +42,20 @@ struct PublicAddressSection: Equatable {
     /// The network's operator and AS number, for example "Reliance Jio Infocomm Limited (AS55836)".
     let provider: String?
 
+    /// The families still looking up; their rows show a spinner instead of a value.
+    private let loading: Set<IPFamily>
+
+    /// Whether any row is still loading.
+    var isLoading: Bool { !loading.isEmpty || detailsLoading }
+
+    /// Whether the row for `family` shows a spinner.
+    func isLoading(_ family: IPFamily) -> Bool { loading.contains(family) }
+
     private static let regionalIndicatorA: UInt32 = 0x1F1E6
 
     init(ipv4: PublicLookup, ipv6: PublicLookup) {
-        isLoading = !(ipv4.isFinished && ipv6.isFinished)
+        loading = Set(IPFamily.allCases.filter { !($0 == .ipv4 ? ipv4 : ipv6).isFinished })
+        detailsLoading = !ipv4.isFinished || (ipv4 == .failed && !ipv6.isFinished)
         self.ipv4 = ipv4.info?.address
         self.ipv6 = ipv6.info?.address
         let details = ipv4.info ?? ipv6.info

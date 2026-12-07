@@ -44,6 +44,22 @@ import Testing
         #expect(PublicAddressSection(ipv4: ipv4, ipv6: ipv6).isLoading)
     }
 
+    @Test func eachRowLoadsOnItsOwn() {
+        let section = PublicAddressSection(ipv4: .loaded(.fixtureV4), ipv6: .loading)
+        #expect(!section.isLoading(.ipv4))
+        #expect(section.isLoading(.ipv6))
+        #expect(section.ipv6 == nil)
+        #expect(!section.detailsLoading)
+        #expect(section.location == "🇮🇳 India · Maharashtra")
+    }
+
+    @Test func detailsLoadUntilTheirSourceFinishes() {
+        #expect(PublicAddressSection(ipv4: .loading, ipv6: .loaded(.fixtureV6)).detailsLoading)
+        #expect(PublicAddressSection(ipv4: .failed, ipv6: .loading).detailsLoading)
+        #expect(!PublicAddressSection(ipv4: .failed, ipv6: .loaded(.fixtureV6)).detailsLoading)
+        #expect(!PublicAddressSection(ipv4: .failed, ipv6: .failed).detailsLoading)
+    }
+
     @Test func flagEmojiComesFromTheCountryCode() {
         #expect(PublicAddressSection.flag("IN") == "🇮🇳")
         #expect(PublicAddressSection.flag("us") == "🇺🇸")

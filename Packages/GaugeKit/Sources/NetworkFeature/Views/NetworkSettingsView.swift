@@ -20,7 +20,10 @@ struct NetworkSettingsView: View {
 
     /// The note under the public address switch, naming the only service Gauge asks.
     static let publicAddressFootnote = LocalizedStringResource(
-        "Gauge asks freeipapi.com for your public addresses when you open the Network dropdown.",
+        """
+        Gauge asks freeipapi.com for your public addresses when you open the Network dropdown, \
+        and api64.ipify.org for the IPv6 address only when freeipapi.com can't answer.
+        """,
         bundle: .networkFeature)
 
     /// The note shown when the name is on but Location is off for Gauge.
