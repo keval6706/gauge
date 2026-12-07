@@ -4,21 +4,26 @@ import SwiftUI
 /// Reports when the pointer enters or leaves the view, even while Gauge isn't the active
 /// app. The dropdown can be open while another app stays frontmost, and SwiftUI's
 /// `onHover` then reports nothing.
-struct HoverTracker: NSViewRepresentable {
+public struct HoverTracker: NSViewRepresentable {
     /// Called with `true` on enter and `false` on exit, and the tracking view, which
     /// covers the tracked area (for placing something beside it).
     let onChange: @MainActor (Bool, NSView) -> Void
 
-    func makeNSView(context: Context) -> TrackingView {
+    /// Creates a tracker that calls `onChange` on enter and exit.
+    public init(onChange: @escaping @MainActor (Bool, NSView) -> Void) {
+        self.onChange = onChange
+    }
+
+    public func makeNSView(context: Context) -> TrackingView {
         TrackingView(onChange: onChange)
     }
 
-    func updateNSView(_ view: TrackingView, context: Context) {
+    public func updateNSView(_ view: TrackingView, context: Context) {
         view.onChange = onChange
     }
 
     /// A view that only tracks the pointer; clicks pass through to the views above it.
-    final class TrackingView: NSView {
+    public final class TrackingView: NSView {
         var onChange: @MainActor (Bool, NSView) -> Void
 
         init(onChange: @escaping @MainActor (Bool, NSView) -> Void) {
@@ -31,7 +36,7 @@ struct HoverTracker: NSViewRepresentable {
             fatalError("init(coder:) is not supported")
         }
 
-        override func updateTrackingAreas() {
+        override public func updateTrackingAreas() {
             super.updateTrackingAreas()
             for area in trackingAreas {
                 removeTrackingArea(area)
@@ -41,10 +46,10 @@ struct HoverTracker: NSViewRepresentable {
                     rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
         }
 
-        override func mouseEntered(with event: NSEvent) { onChange(true, self) }
+        override public func mouseEntered(with event: NSEvent) { onChange(true, self) }
 
-        override func mouseExited(with event: NSEvent) { onChange(false, self) }
+        override public func mouseExited(with event: NSEvent) { onChange(false, self) }
 
-        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+        override public func hitTest(_ point: NSPoint) -> NSView? { nil }
     }
 }
