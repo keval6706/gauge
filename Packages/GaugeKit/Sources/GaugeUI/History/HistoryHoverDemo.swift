@@ -55,6 +55,11 @@
                 fatalError("init(coder:) is not supported")
             }
 
+            isolated deinit {
+                let center = DistributedNotificationCenter.default()
+                observers.forEach(center.removeObserver)
+            }
+
             override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
             override func viewDidMoveToWindow() {

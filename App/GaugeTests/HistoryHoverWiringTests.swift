@@ -17,8 +17,8 @@ final class HistoryHoverWiringTests {
     private let defaults: UserDefaults
     private let settings: SettingsStore
 
-    init() {
-        defaults = UserDefaults(suiteName: Self.suiteName) ?? .standard
+    init() throws {
+        defaults = try #require(UserDefaults(suiteName: Self.suiteName))
         defaults.removePersistentDomain(forName: Self.suiteName)
         settings = SettingsStore(defaults: defaults)
     }

@@ -21,8 +21,8 @@ final class HistorySettingsTests {
     private let store = CountingHistoryStore()
     private let opens = OpenCounter()
 
-    init() {
-        defaults = UserDefaults(suiteName: Self.suiteName) ?? .standard
+    init() throws {
+        defaults = try #require(UserDefaults(suiteName: Self.suiteName))
         defaults.removePersistentDomain(forName: Self.suiteName)
         settings = SettingsStore(defaults: defaults)
     }

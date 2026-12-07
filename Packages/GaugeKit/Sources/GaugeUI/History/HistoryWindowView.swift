@@ -1,7 +1,7 @@
 import GaugeCore
 import SwiftUI
 
-/// The content of the history panel: a range picker above one chart section per spec (spec §5.9).
+/// The content of the history hover popover: a range picker above one chart section per spec (spec §5.9).
 public struct HistoryWindowView: View {
     /// One load: what came back, for which range and charts, and when.
     struct Loaded {
@@ -21,7 +21,7 @@ public struct HistoryWindowView: View {
 
     /// Creates the window content.
     ///
-    /// When `charts` change identity (another feature's history in a reused panel), the old
+    /// When `charts` change identity (another feature's history in the same view), the old
     /// data is dropped and loading starts again.
     ///
     /// - Parameters:

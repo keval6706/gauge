@@ -12,8 +12,8 @@ enum HistoryPreviewData {
         HistoryChartSpec(
             id: "network", title: "Network",
             layout: .mirrored(
-                up: HistoryLine(seriesKey: "net.up", label: "Upload", color: GaugeColor.upload),
-                down: HistoryLine(seriesKey: "net.down", label: "Download", color: GaugeColor.download)),
+                up: HistoryLine(seriesKey: "network.upload", label: "Upload", color: GaugeColor.upload),
+                down: HistoryLine(seriesKey: "network.download", label: "Download", color: GaugeColor.download)),
             scale: .peak(floor: 1e6),
             format: { "\(($0 / 1e6).formatted(.number.precision(.fractionLength(1)))) MB/s" }),
     ]
@@ -34,8 +34,8 @@ enum HistoryPreviewData {
         }
         return [
             "cpu.total": series({ 0.25 + 0.15 * sin($0 * 40) + 0.1 * sin($0 * 7) }, spread: 0.4),
-            "net.up": series({ 4e5 + 3e5 * max(0, sin($0 * 25)) }, spread: 0.6),
-            "net.down": series({ 1.6e6 + 1.2e6 * sin($0 * 11) }, spread: 0.5),
+            "network.upload": series({ 4e5 + 3e5 * max(0, sin($0 * 25)) }, spread: 0.6),
+            "network.download": series({ 1.6e6 + 1.2e6 * sin($0 * 11) }, spread: 0.5),
         ]
     }
 

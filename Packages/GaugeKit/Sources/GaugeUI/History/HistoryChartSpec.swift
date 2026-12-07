@@ -3,7 +3,7 @@ import SwiftUI
 
 /// One plotted series in a history chart.
 public struct HistoryLine: Sendable {
-    /// The stored series key within the feature, such as "net.up".
+    /// The stored series key, fully qualified with the item, such as "network.upload".
     public let seriesKey: String
     /// The series name shown in the legend, hover annotation and summaries.
     public let label: LocalizedStringResource
