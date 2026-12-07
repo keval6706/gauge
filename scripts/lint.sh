@@ -1,5 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+
+# CI and the maintainers use this SwiftLint version; others may report different rules.
+expected_swiftlint="0.65.1"
+actual_swiftlint="$(swiftlint version)"
+echo "SwiftLint ${actual_swiftlint}"
+if [[ "${actual_swiftlint}" != "${expected_swiftlint}" ]]; then
+    echo "warning: expected SwiftLint ${expected_swiftlint}; results may differ from CI" >&2
+fi
+
 swift format lint --strict -r App Packages/GaugeKit/Sources Packages/GaugeKit/Tests
 swiftlint --strict

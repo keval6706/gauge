@@ -2,6 +2,7 @@ disabled_rules:
   - force_unwrapping
   - force_try
   - force_cast
+  - missing_docs
 # Short names (a, b, x) are idiomatic in test fixtures.
 identifier_name:
   min_length: 1

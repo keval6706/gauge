@@ -1,5 +1,7 @@
 opt_in_rules:
   - force_unwrapping
+  # Every public symbol needs a /// doc comment (disabled for Tests/).
+  - missing_docs
 force_try:
   severity: error
 file_length:
