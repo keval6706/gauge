@@ -8,15 +8,26 @@ Rules for any such API:
 - It must fail gracefully: return an empty result or throw a typed error, never crash.
 - Prefer a public API whenever one exists.
 
-## IOHIDEventSystemClient (private)
+## IOHIDEventSystem temperature events (partly private)
 
-**What.** The `IOHIDEventSystemClient*`, `IOHIDServiceClient*` and `IOHIDEvent*` functions in `IOKit.framework`. They are exported by the framework but missing from the public SDK headers.
+**What.** Four functions exported by `IOKit.framework` but missing from the public SDK headers:
 
-**Why.** On Apple Silicon, die and board temperatures are exposed as HID temperature services (usage page `0xff00`, usage `5`). No public API or maintained library provides them.
+| Symbol | Status | Used for |
+|---|---|---|
+| `IOHIDEventSystemClientCreate` | private | creating a full event system client |
+| `IOHIDEventSystemClientSetMatching` | private | limiting services to temperature sensors |
+| `IOHIDServiceClientCopyEvent`, `IOHIDEventRef` | private | reading a sensor's current event |
+| `IOHIDEventGetFloatValue` | private | reading the temperature from the event |
+
+Everything else is public SDK API from `<IOKit/hidsystem/IOHIDEventSystemClient.h>` and `<IOKit/hidsystem/IOHIDServiceClient.h>`: the `IOHIDEventSystemClientRef` and `IOHIDServiceClientRef` types, `IOHIDEventSystemClientCopyServices` and `IOHIDServiceClientCopyProperty`.
+
+The public `IOHIDEventSystemClientCreateSimpleClient` was tried as a replacement for the private create (December 2026, macOS 27.2.1, M4 Max): it lists the same 46 temperature services (`IOHIDServiceClientConformsTo(service, 0xff00, 5)`), but `IOHIDServiceClientCopyEvent` returns no event for any of them, so `sensor-probe --hid` printed 0 sensors instead of 45. Gauge therefore keeps the private create.
+
+**Why.** On Apple Silicon, die and board temperatures are exposed as HID temperature services (usage page `0xff00`, usage `5`). No public API or maintained library provides their values.
 
 **Where.**
 
-- `Packages/GaugeKit/Sources/CPrivateHID/include/CPrivateHID.h` holds the hand-written declarations. The CF types are annotated (`CF_BRIDGED_TYPE`, `CF_RETURNS_RETAINED`) so Swift ARC releases everything the functions return.
+- `Packages/GaugeKit/Sources/CPrivateHID/include/CPrivateHID.h` declares only the private symbols above and includes the public IOKit headers for the rest. The CF types are annotated (`CF_BRIDGED_TYPE`, `CF_RETURNS_RETAINED`) so Swift ARC releases everything the functions return.
 - `Packages/GaugeKit/Sources/SystemKit/HID/HIDSensors.swift` (`HIDSensors.temperatures()`) is the only caller.
 
 **If Apple removes or changes it.** If the symbols disappear the app would fail to link, so the declarations would have to be removed or loaded dynamically. If the API merely stops returning data, `HIDSensors.temperatures()` returns an empty array (no client, no services, or no events) and temperature sensors are hidden. Nothing crashes. Features that depend on temperatures must treat an empty list as "no sensors".

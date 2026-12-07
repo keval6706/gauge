@@ -1,9 +1,11 @@
-// Apple Silicon temperature sensors via the private IOHIDEventSystem API, ported
-// from the smcdump prototype. Hand-written because no maintained library exposes
-// these sensors. CF objects are ARC-managed (see CPrivateHID.h annotations).
+// Apple Silicon temperature sensors through the IOHIDEventSystem, ported from the
+// smcdump prototype. Hand-written because no maintained library exposes these sensors.
+// Creating the client, matching and reading events use private calls (CPrivateHID);
+// service enumeration and properties are public IOKit API. CF objects are ARC-managed.
 
 import CPrivateHID
 import CoreFoundation
+import IOKit.hidsystem
 
 /// One temperature reading from a HID sensor.
 public struct HIDTemperatureSensor: Sendable, Equatable {
