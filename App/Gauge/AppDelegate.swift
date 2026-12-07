@@ -28,9 +28,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let sampler = Sampler(interval: settings.interval)
         let controller = StatusBarController(
             features: features, settings: settings, sampler: sampler)
-        let historyRecorder = HistoryRecorder(sources: features, isEnabled: settings.keepsHistory) {
-            await Self.openHistoryStore()
-        }
+        let historyRecorder = HistoryRecorder(
+            sources: features, isEnabled: settings.keepsHistory,
+            openStore: { await Self.openHistoryStore() },
+            deleteFiles: { try await Self.deleteHistoryFiles() })
         self.sampler = sampler
         self.statusBarController = controller
         self.historyRecorder = historyRecorder
@@ -64,16 +65,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard !isRunningTests else { return nil }
         return await Task.detached(priority: .utility) { () -> HistoryStore? in
             do {
-                let applicationSupport = try FileManager.default.url(
-                    for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-                let directory = HistoryLocation.directory(
-                    applicationSupport: applicationSupport, bundleID: Bundle.main.bundleIdentifier)
-                return try HistoryStore(directory: directory)
+                return try HistoryStore(directory: historyDirectory())
             } catch {
                 logger.error("Couldn't open history; not recording: \(String(describing: error), privacy: .public)")
                 return nil
             }
         }.value
+    }
+
+    /// Deletes history files left on disk when no store is open (history was off at launch, or
+    /// the store couldn't be opened), off the main actor. Does nothing under unit tests.
+    private nonisolated static func deleteHistoryFiles() async throws {
+        guard !isRunningTests else { return }
+        try await Task.detached(priority: .utility) {
+            try HistoryStore.deleteFiles(in: historyDirectory())
+        }.value
+    }
+
+    /// `~/Library/Application Support/<bundle id>`, created if needed.
+    private nonisolated static func historyDirectory() throws -> URL {
+        let applicationSupport = try FileManager.default.url(
+            for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+        return HistoryLocation.directory(
+            applicationSupport: applicationSupport, bundleID: Bundle.main.bundleIdentifier)
     }
 
     private func observeSleepAndWake() {

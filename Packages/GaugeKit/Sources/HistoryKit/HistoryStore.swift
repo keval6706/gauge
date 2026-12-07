@@ -141,22 +141,30 @@ public actor HistoryStore: HistoryStoring {
     }
 
     public func clear() throws {
-        closeAndRemoveFiles()
+        close()
         isDeleted = false
+        try HistoryFiles.removeFiles(of: fileURL)
         database = try HistoryFiles.freshDatabase(at: fileURL)
     }
 
-    public func deleteFiles() {
-        closeAndRemoveFiles()
+    public func deleteFiles() throws {
+        close()
         isDeleted = true
+        try HistoryFiles.removeFiles(of: fileURL)
     }
 
-    private func closeAndRemoveFiles() {
+    /// Deletes the history files in `directory` without opening them, for when no store is open
+    /// (it couldn't be opened, or history was off at launch). Throws if a file stays on disk.
+    /// This touches the disk, so call it off the main actor.
+    public static func deleteFiles(in directory: URL) throws {
+        try HistoryFiles.removeFiles(of: directory.appendingPathComponent(fileName))
+    }
+
+    private func close() {
         database?.close()
         database = nil
         // The ids are gone with the rows; a cached id would point new rows at a missing series.
         seriesIDs = [:]
-        HistoryFiles.removeFiles(of: fileURL)
     }
 
     // MARK: - Writing
@@ -306,7 +314,7 @@ public actor HistoryStore: HistoryStoring {
         Self.logger.error("History database is damaged, starting fresh: \(String(describing: error), privacy: .public)")
         database?.close()
         database = nil
-        HistoryFiles.removeFiles(of: fileURL)
+        try? HistoryFiles.removeFiles(of: fileURL)  // Logged inside.
         do {
             database = try HistoryFiles.freshDatabase(at: fileURL)
         } catch {

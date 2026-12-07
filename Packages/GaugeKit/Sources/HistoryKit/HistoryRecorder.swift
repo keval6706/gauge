@@ -36,6 +36,8 @@ public final class HistoryRecorder {
     /// Opens the store, or returns nil (having logged why) if it can't. It must not do its disk
     /// I/O on the main actor.
     @ObservationIgnored private let openStore: @Sendable () async -> (any HistoryStoring)?
+    /// Deletes the history files when no store is open, off the main actor; throws if they stay.
+    @ObservationIgnored private let deleteFiles: @Sendable () async throws -> Void
     /// The open store; nil while history is off, before it has been opened, or if opening failed.
     private var store: (any HistoryStoring)?
 
@@ -64,14 +66,18 @@ public final class HistoryRecorder {
 
     /// A recorder for `sources` that calls `openStore` whenever it needs a store: when it starts
     /// with history on and each time history is turned on. Nothing is opened while history is off.
+    /// Turning history off with no store open (it never opened, or failed to) calls `deleteFiles`
+    /// instead, so files left by an earlier run are deleted too; it defaults to doing nothing.
     public init(
         sources: [any HistorySource], clock: HistoryClock = .system, isEnabled: Bool,
-        openStore: @escaping @Sendable () async -> (any HistoryStoring)?
+        openStore: @escaping @Sendable () async -> (any HistoryStoring)?,
+        deleteFiles: @escaping @Sendable () async throws -> Void = {}
     ) {
         self.sources = sources
         self.clock = clock
         self.isEnabled = isEnabled
         self.openStore = openStore
+        self.deleteFiles = deleteFiles
     }
 
     /// A recorder that uses `store`, already open (nil when it couldn't be opened). Turning
@@ -80,7 +86,7 @@ public final class HistoryRecorder {
         sources: [any HistorySource], store: (any HistoryStoring)?, clock: HistoryClock = .system,
         isEnabled: Bool
     ) {
-        self.init(sources: sources, clock: clock, isEnabled: isEnabled) { store }
+        self.init(sources: sources, clock: clock, isEnabled: isEnabled, openStore: { store })
         self.store = store
     }
 
@@ -161,11 +167,17 @@ public final class HistoryRecorder {
 
     /// Deletes the history files, even if history was turned back on after asking: turning it
     /// off always deletes what was recorded before, and the open queued after this starts afresh.
+    /// With no store open, deletes whatever files an earlier run left. A failure is logged and
+    /// history stays off.
     private func closeAndDeleteFiles() async {
-        guard let store else { return }
+        let store = self.store
         self.store = nil
         do {
-            try await store.deleteFiles()
+            if let store {
+                try await store.deleteFiles()
+            } else {
+                try await deleteFiles()
+            }
         } catch {
             logOnce(error, "Couldn't delete the history files")
         }

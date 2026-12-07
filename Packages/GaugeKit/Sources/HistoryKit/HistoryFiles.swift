@@ -19,7 +19,8 @@ enum HistoryFiles {
             }
         } catch let error as HistoryStoreError where error.isCorruption {
             logger.error("History database is damaged, starting fresh: \(String(describing: error), privacy: .public)")
-            removeFiles(of: url)
+            // Logged inside; a file that stays put makes the fresh database fail below.
+            try? removeFiles(of: url)
         }
         return try freshDatabase(at: url)
     }
@@ -37,20 +38,25 @@ enum HistoryFiles {
         ["", "-wal", "-shm"].map { URL(fileURLWithPath: url.path + $0) }
     }
 
-    static func removeFiles(of url: URL) {
+    /// Deletes the database file and its companions. Tries every file, logs each failure and
+    /// throws the last one, so a caller knows the history may still be on disk.
+    static func removeFiles(of url: URL) throws {
+        var failure: (any Error)?
         for file in fileSet(of: url) where FileManager.default.fileExists(atPath: file.path) {
             do {
                 try FileManager.default.removeItem(at: file)
             } catch {
                 logger.error("Couldn't delete \(file.lastPathComponent, privacy: .public): \(error, privacy: .public)")
+                failure = error
             }
         }
+        if let failure { throw failure }
     }
 
     /// Moves the file set to `History.unsupported.sqlite`, replacing any earlier one.
     private static func moveAside(_ url: URL) {
         let aside = url.deletingLastPathComponent().appendingPathComponent(HistoryStore.unsupportedFileName)
-        removeFiles(of: aside)
+        try? removeFiles(of: aside)
         for (source, target) in zip(fileSet(of: url), fileSet(of: aside))
         where FileManager.default.fileExists(atPath: source.path) {
             do {
