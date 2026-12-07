@@ -32,6 +32,14 @@ public protocol Feature: AnyObject, HistorySource {
     var menuItems: [DropdownMenuItem] { get }
     /// The charts of this feature's history window, top to bottom; empty for no history window.
     var historyCharts: [HistoryChartSpec] { get }
+    /// The dropdown the menu bar item `itemID` opens. Defaults to ``detailView``; override it
+    /// when the feature's items open different dropdowns.
+    func detailView(for itemID: String) -> AnyView
+    /// The history charts shown on hover over the graph of `itemID`'s dropdown. Defaults to
+    /// ``historyCharts``.
+    func historyCharts(for itemID: String) -> [HistoryChartSpec]
+    /// The "Dropdown" rows of `itemID`'s Settings page. Defaults to ``settingsView``.
+    func settingsView(for itemID: String) -> AnyView?
     /// Begins sampling by subscribing to the shared sampler.
     func start(sampler: Sampler)
     /// Stops sampling and releases subscriptions.
@@ -51,6 +59,15 @@ extension Feature {
 
     /// No history window until the feature describes its charts.
     public var historyCharts: [HistoryChartSpec] { [] }
+
+    /// Every item opens the feature's one dropdown.
+    public func detailView(for itemID: String) -> AnyView { detailView }
+
+    /// Every item's dropdown shows all of the feature's history charts.
+    public func historyCharts(for itemID: String) -> [HistoryChartSpec] { historyCharts }
+
+    /// Every item's Settings page shows the feature's dropdown rows.
+    public func settingsView(for itemID: String) -> AnyView? { settingsView }
 
     /// History is keyed by the feature's own id.
     public var historySourceID: FeatureID { Self.id }

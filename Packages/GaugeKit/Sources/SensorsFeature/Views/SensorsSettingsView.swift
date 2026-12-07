@@ -1,8 +1,8 @@
 import GaugeUI
 import SwiftUI
 
-/// Sensors' rows in the Settings page's Dropdown group: which temperature groups and
-/// whether the fans appear.
+/// The Temperature page's rows in the Settings Dropdown group: which temperature groups
+/// appear.
 struct SensorsSettingsView: View {
     @Bindable var preferences: SensorsPreferences
 
@@ -11,9 +11,6 @@ struct SensorsSettingsView: View {
             Toggle(isOn: isShown(category)) {
                 Text(category.displayName)
             }
-        }
-        Toggle(isOn: $preferences.showFans) {
-            Text("Show fans", bundle: .module)
         }
     }
 

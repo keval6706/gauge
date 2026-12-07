@@ -23,6 +23,8 @@ public final class SensorsModel {
     public private(set) var history: RingBuffer<Double>
     /// Recent fastest-fan speeds in rpm, oldest first.
     public private(set) var fanHistory: RingBuffer<Double>
+    /// Recent speeds of each fan in rpm, oldest first, keyed by fan index.
+    private var fanHistories: [Int: RingBuffer<Double>] = [:]
     /// Health of the data: `.stale` before the first read and after a failed read,
     /// `.unavailable` after repeated failures or if the very first read fails.
     public private(set) var status: SampleStatus = .stale
@@ -32,6 +34,7 @@ public final class SensorsModel {
     @ObservationIgnored public private(set) var sampleStamp = 0
 
     @ObservationIgnored private let reader: any SensorReading
+    @ObservationIgnored private let historyCapacity: Int
     @ObservationIgnored private var lastTimestamp: ContinuousClock.Instant?
     @ObservationIgnored private var consecutiveFailures = 0
     @ObservationIgnored private let logger = Log.logger(category: "sensors")
@@ -39,9 +42,13 @@ public final class SensorsModel {
     /// Creates a model reading from `reader`, keeping `historyCapacity` samples for the graphs.
     public init(reader: any SensorReading, historyCapacity: Int = 300) {
         self.reader = reader
+        self.historyCapacity = historyCapacity
         self.history = RingBuffer(capacity: historyCapacity)
         self.fanHistory = RingBuffer(capacity: historyCapacity)
     }
+
+    /// Recent speeds of the fan at `index` in rpm, oldest first; empty for a fan never read.
+    func fanSamples(index: Int) -> [Double] { fanHistories[index]?.elements ?? [] }
 
     /// The hottest sensor views should show: `nil` when data is unavailable, so they show "—".
     var displayedHottest: Sensor? { status == .unavailable ? nil : hottest }
@@ -81,12 +88,20 @@ public final class SensorsModel {
         hottest = hottestSensor(snapshot.sensors)
         if let hottest { history.append(hottest.celsius) }
         if let fastest = fastestFan(snapshot.fans) { fanHistory.append(fastest.rpm) }
+        recordFanSamples(snapshot.fans)
         sampleStamp += 1
         consecutiveFailures = 0
         if status != .ok {
             logger.info("Sensor readings available")
         }
         status = .ok
+    }
+
+    /// Appends each fan's speed to its own history, for the Fans dropdown's graph.
+    private func recordFanSamples(_ fans: [FanReading]) {
+        for fan in fans {
+            fanHistories[fan.index, default: RingBuffer(capacity: historyCapacity)].append(fan.rpm)
+        }
     }
 
     /// Keeps the last good values, so the UI shows them as stale rather than blanking.

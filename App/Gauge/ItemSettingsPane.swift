@@ -42,7 +42,7 @@ struct ItemSettingsPane: View {
                     }
                 }
             }
-            if let settingsView = entry.feature.settingsView {
+            if let settingsView = entry.feature.settingsView(for: item.id) {
                 Section("Dropdown") {
                     settingsView
                 }

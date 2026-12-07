@@ -5,7 +5,8 @@ import SwiftUI
 import SystemKit
 
 /// Temperatures and fan speeds: the Temperature item (the hottest CPU, GPU or SoC sensor)
-/// and the Fans item (the fastest fan), which share one dropdown.
+/// and the Fans item (the fastest fan). Each item opens its own dropdown, both fed by one
+/// reader and one sampling loop.
 public final class SensorsMonitor: Feature {
     /// Stable identifier, `"sensors"`.
     public static let id: FeatureID = "sensors"
@@ -13,6 +14,19 @@ public final class SensorsMonitor: Feature {
     public static let displayName = LocalizedStringResource("Sensors", bundle: .sensorsFeature)
     /// SF Symbol shown in Settings.
     public static let symbolName = "thermometer.medium"
+
+    /// The dropdown a menu bar item opens.
+    enum Dropdown: Equatable {
+        /// The hottest-temperature graph and the temperatures.
+        case temperature
+        /// The fan-speed graph and the fans.
+        case fans
+    }
+
+    /// The Temperature item's id.
+    static let temperatureItemID = "temperature"
+    /// The Fans item's id.
+    static let fansItemID = "fans"
 
     /// The temperatures the Temperature item's meters and graph span, in °C.
     static let temperatureRange: ClosedRange<Double> = 20...105
@@ -73,7 +87,7 @@ public final class SensorsMonitor: Feature {
 
     private var temperatureItem: MenuBarItem {
         MenuBarItem(
-            id: "temperature", title: Self.resource("Temperature"), caption: Self.resource("Temp"),
+            id: Self.temperatureItemID, title: Self.resource("Temperature"), caption: Self.resource("Temp"),
             summary: Self.resource("The hottest CPU, GPU or SoC sensor."), symbolName: "thermometer.medium",
             tint: .orange, defaultEnabled: true,
             warningRule: Self.temperatureWarningRule,
@@ -83,7 +97,7 @@ public final class SensorsMonitor: Feature {
 
     private var fansItem: MenuBarItem {
         MenuBarItem(
-            id: "fans", title: Self.resource("Fans"), caption: Self.resource("Fans"),
+            id: Self.fansItemID, title: Self.resource("Fans"), caption: Self.resource("Fans"),
             summary: Self.resource("The speed of the fastest fan."), symbolName: "fan", tint: .cyan,
             defaultEnabled: false,
             warningRule: Self.fansWarningRule, formatThreshold: { Formatters.percent($0) },
@@ -110,21 +124,47 @@ public final class SensorsMonitor: Feature {
     static func fansReading(_ model: SensorsModel) -> MenuBarReading {
         let fan = model.displayedFastestFan
         let fraction = fan.flatMap(fanFraction)
-        let topRPM = model.fans.map(\.maximumRPM).filter { $0.isFinite && $0 > 0 }.max() ?? 1
         return MenuBarReading(
             valueText: fan.map { SensorFormat.rpm($0.rpm) }, fraction: fraction, history: model.fanHistory.elements,
-            historyRange: 0...topRPM, warningValue: fraction)
+            historyRange: fanGraphRange(model.fans), warningValue: fraction)
     }
 
-    /// The popover detail view. It reads the temperature unit on every render.
+    /// The speeds fan graphs span: from 0 to the highest maximum speed of any fan.
+    static func fanGraphRange(_ fans: [FanReading]) -> ClosedRange<Double> {
+        0...(fans.map(\.maximumRPM).filter { $0.isFinite && $0 > 0 }.max() ?? 1)
+    }
+
+    /// The dropdown the item `itemID` opens: the fans for the Fans item, the temperatures
+    /// for every other id.
+    static func dropdown(for itemID: String) -> Dropdown {
+        itemID == fansItemID ? .fans : .temperature
+    }
+
+    /// The Temperature item's dropdown. It reads the temperature unit on every render.
     public var detailView: AnyView {
         AnyView(SensorsDetailView(model: model, preferences: preferences, temperatureUnit: temperatureUnit))
     }
 
-    /// The Temperature chart, then the Fans chart on Macs with fans. Both items' dropdowns
-    /// open this one window.
+    /// The Fans dropdown for the Fans item; the temperatures for the Temperature item.
+    public func detailView(for itemID: String) -> AnyView {
+        switch Self.dropdown(for: itemID) {
+        case .temperature: detailView
+        case .fans: AnyView(SensorsFansDetailView(model: model))
+        }
+    }
+
+    /// The Temperature chart, then the Fans chart on Macs with fans.
     public var historyCharts: [HistoryChartSpec] {
         [temperatureChart] + (inventory.fanCount > 0 ? [fansChart] : [])
+    }
+
+    /// Only the chart of the item's own dropdown: Temperature for the Temperature item,
+    /// Fans for the Fans item (none on a fanless Mac).
+    public func historyCharts(for itemID: String) -> [HistoryChartSpec] {
+        switch Self.dropdown(for: itemID) {
+        case .temperature: [temperatureChart]
+        case .fans: inventory.fanCount > 0 ? [fansChart] : []
+        }
     }
 
     /// The hottest sensor and each CPU, GPU and SoC group this Mac has and the user shows,
@@ -138,7 +178,7 @@ public final class SensorsMonitor: Feature {
                 color: Self.historyColor(group.category))
         }
         return HistoryChartSpec(
-            id: "temperature", title: Self.resource("Temperature"), layout: .lines([hottest] + groups),
+            id: Self.temperatureItemID, title: Self.resource("Temperature"), layout: .lines([hottest] + groups),
             scale: .peak(floor: 50),
             format: { [temperatureUnit] in Formatters.temperature(celsius: $0, unit: temperatureUnit()) })
     }
@@ -149,10 +189,10 @@ public final class SensorsMonitor: Feature {
             HistoryLine(
                 seriesKey: Self.fanKey(index),
                 label: LocalizedStringResource("Fan \(index + 1)", bundle: .sensorsFeature),
-                color: GaugeColor.fans[index % GaugeColor.fans.count])
+                color: SensorsFansDetailView.color(index))
         }
         return HistoryChartSpec(
-            id: "fans", title: Self.resource("Fans"), layout: .lines(lines), scale: .peak(floor: 1_000),
+            id: Self.fansItemID, title: Self.resource("Fans"), layout: .lines(lines), scale: .peak(floor: 1_000),
             format: { SensorFormat.rpm($0) })
     }
 
@@ -197,8 +237,16 @@ public final class SensorsMonitor: Feature {
         }
     }
 
-    /// The dropdown options: which temperature groups and whether the fans appear.
+    /// The dropdown options: which temperature groups appear.
     public var settingsView: AnyView? { AnyView(SensorsSettingsView(preferences: preferences)) }
+
+    /// The temperature groups on the Temperature item's page; the Fans dropdown has no options.
+    public func settingsView(for itemID: String) -> AnyView? {
+        switch Self.dropdown(for: itemID) {
+        case .temperature: settingsView
+        case .fans: nil
+        }
+    }
 
     /// Samples on every tick of `sampler`, starting right away. Calling it again replaces
     /// the previous subscription.

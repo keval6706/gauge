@@ -97,4 +97,18 @@ import Testing
         // Data arrived, so the dropdown shows it (and "—" for the hottest) instead of spinning.
         #expect(model.loadState == .ready)
     }
+
+    /// The Fans dropdown's graph draws one line per fan, so each fan keeps its own samples.
+    @Test func eachFanKeepsItsOwnBoundedHistory() async {
+        let results = (0..<4).map { second in
+            Result<SensorSnapshot, any Error>.success(
+                snapshot(fans: [fan(0, rpm: Double(1_000 + second)), fan(1, rpm: Double(2_000 + second))], at: second))
+        }
+        let model = SensorsModel(reader: FakeSensorReader(results), historyCapacity: 3)
+        for _ in results { await model.sample() }
+        #expect(model.fanSamples(index: 0) == [1_001, 1_002, 1_003])
+        #expect(model.fanSamples(index: 1) == [2_001, 2_002, 2_003])
+        #expect(model.fanSamples(index: 2).isEmpty)
+        #expect(model.fanHistory.elements == [2_001, 2_002, 2_003])
+    }
 }

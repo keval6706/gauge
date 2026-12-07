@@ -20,7 +20,21 @@ enum SensorFormat {
     /// A fan speed in whole rpm, for example "1,340 rpm"; non-finite input gives "—".
     static func rpm(_ rpm: Double, locale: Locale = .autoupdatingCurrent) -> String {
         guard rpm.isFinite else { return placeholder }
-        let number = rpm.formatted(.number.precision(.fractionLength(0)).locale(locale))
+        let number = rpmNumber(rpm, locale: locale)
         return String(localized: "\(number) rpm", bundle: .module, locale: locale)
+    }
+
+    /// A fan speed split into a whole-number value and the unit, for the Fans dropdown
+    /// header: 1505 gives ("1,505", "rpm"). Non-finite input gives "—" as the value.
+    static func rpmParts(_ rpm: Double, locale: Locale = .autoupdatingCurrent) -> (value: String, unit: String) {
+        let unit = String(localized: "rpm", bundle: .module, locale: locale)
+        guard rpm.isFinite else { return (placeholder, unit) }
+        return (rpmNumber(rpm, locale: locale), unit)
+    }
+
+    /// A fan speed as a whole number without its unit, for example "1,505"; non-finite gives "—".
+    static func rpmNumber(_ rpm: Double, locale: Locale = .autoupdatingCurrent) -> String {
+        guard rpm.isFinite else { return placeholder }
+        return rpm.formatted(.number.precision(.fractionLength(0)).locale(locale))
     }
 }

@@ -6,12 +6,14 @@ import OSLog
 import SwiftUI
 
 /// Shows one `NSStatusItem` per enabled menu bar item of every available feature,
-/// each opening its feature's detail view in a transient popover.
+/// each opening its own dropdown (its feature's detail view for that item) in a transient popover.
 @MainActor
 final class StatusBarController: NSObject, NSPopoverDelegate {
     /// A live status item and the feature it belongs to.
     private struct Entry {
         let feature: any Feature
+        /// The menu bar item's id; it picks the item's dropdown and history charts.
+        let itemID: String
         let statusItem: NSStatusItem
         let hostingView: StatusItemHostingView
         let popover: NSPopover
@@ -115,9 +117,9 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
             hostingView.autoresizingMask = [.width, .height]
             button.addSubview(hostingView)
         }
-        let (popover, popoverContent) = makePopover(for: feature)
+        let (popover, popoverContent) = makePopover(for: feature, itemID: item.id)
         entries[item.id] = Entry(
-            feature: feature, statusItem: statusItem, hostingView: hostingView,
+            feature: feature, itemID: item.id, statusItem: statusItem, hostingView: hostingView,
             popover: popover, popoverContent: popoverContent)
         creationLog.append(item.id)
     }
@@ -202,15 +204,15 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
 
     /// A transient popover sized to its SwiftUI content, so it is never taller than the
     /// dropdown; ``DropdownPopoverController`` animates size changes while it is shown.
-    private func makePopover(for feature: any Feature)
+    private func makePopover(for feature: any Feature, itemID: String)
         -> (NSPopover, DropdownPopoverController)
     {
         let popover = NSPopover()
         popover.behavior = .transient
         popover.delegate = self
         let content = PopoverContent(
-            detail: feature.detailView, menuItems: feature.menuItems, visibleHeight: nil,
-            historyHover: historyHoverAction(for: feature)
+            detail: feature.detailView(for: itemID), menuItems: feature.menuItems, visibleHeight: nil,
+            historyHover: historyHoverAction(for: feature, itemID: itemID)
         ) { [weak popover] in
             popover?.performClose(nil)
         }
@@ -231,7 +233,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
             entry.popoverContent.setRootView(
                 entry.popoverContent.content.rootView
                     .onScreen(ofVisibleHeight: sender.window?.screen?.visibleFrame.height)
-                    .showingHistory(historyHoverAction(for: entry.feature)))
+                    .showingHistory(historyHoverAction(for: entry.feature, itemID: entry.itemID)))
             DropdownActivation.open(with: activator) {
                 entry.popover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
             } window: {
@@ -244,9 +246,10 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
 
     /// What resting the pointer on `feature`'s dropdown graph does: show its history beside the
     /// dropdown, or nil (the graph stays a plain graph) while history is off, the store isn't
-    /// open, or the feature has no history charts.
-    func historyHoverAction(for feature: any Feature) -> ShowHistoryOnHoverAction? {
-        let charts = feature.historyCharts
+    /// open, or the feature has no history charts. With `itemID`, only the charts of that
+    /// item's dropdown are shown.
+    func historyHoverAction(for feature: any Feature, itemID: String? = nil) -> ShowHistoryOnHoverAction? {
+        let charts = itemID.map(feature.historyCharts(for:)) ?? feature.historyCharts
         guard let historyRecorder, historyRecorder.isEnabled, historyRecorder.isAvailable, !charts.isEmpty else {
             return nil
         }
@@ -263,14 +266,19 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
 
         /// `-history.hoverDemo <feature id>` (DEBUG builds only) opens that feature's dropdown
         /// shortly after launch, where its graph plays a scripted hover (``HistoryHoverDemo``).
+        /// `-dropdown.demoItem <item id>` opens that menu bar item's dropdown instead, for a
+        /// feature whose items open different dropdowns, with or without the hover.
         private func runHistoryHoverDemoIfAsked() {
-            guard !didRunHistoryHoverDemo, let feature = HistoryHoverDemo.feature else { return }
+            let itemID = UserDefaults.standard.string(forKey: "dropdown.demoItem")
+            let feature = HistoryHoverDemo.feature
+            guard !didRunHistoryHoverDemo, itemID != nil || feature != nil else { return }
             didRunHistoryHoverDemo = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
-                guard let self,
-                    let button = self.entries.values.first(where: { type(of: $0.feature).id == feature })?
-                        .statusItem.button
-                else { return }
+                guard let self else { return }
+                let entry =
+                    itemID.flatMap { self.entries[$0] }
+                    ?? self.entries.values.first { type(of: $0.feature).id == feature }
+                guard let button = entry?.statusItem.button else { return }
                 self.togglePopover(button)
             }
         }
@@ -279,7 +287,8 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
     /// Re-reads whether `entry`'s graph shows history, after history was turned on or off.
     private func refreshHistoryHover(_ entry: Entry) {
         entry.popoverContent.setRootView(
-            entry.popoverContent.content.rootView.showingHistory(historyHoverAction(for: entry.feature)))
+            entry.popoverContent.content.rootView.showingHistory(
+                historyHoverAction(for: entry.feature, itemID: entry.itemID)))
     }
 
     private func feature(for popover: NSPopover) -> (any Feature)? {

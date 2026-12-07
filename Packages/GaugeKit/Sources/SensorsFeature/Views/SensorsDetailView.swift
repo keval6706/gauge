@@ -2,13 +2,16 @@ import GaugeCore
 import GaugeUI
 import SwiftUI
 
-/// The Sensors dropdown, shared by the Temperature and Fans items: a hottest-temperature
-/// history, temperatures grouped by category, and the fans (native-ui §5.2).
+/// The Temperature item's dropdown: a hottest-temperature history and temperatures grouped
+/// by category (native-ui §5.2). The fans have their own dropdown, ``SensorsFansDetailView``.
 struct SensorsDetailView: View {
     /// The tiles the dropdown can show, top to bottom.
     enum TileKind: Equatable {
-        case history, temperatures, fans
+        case history, temperatures
     }
+
+    /// The tiles, top to bottom.
+    static let tiles: [TileKind] = [.history, .temperatures]
 
     let model: SensorsModel
     let preferences: SensorsPreferences
@@ -48,7 +51,7 @@ struct SensorsDetailView: View {
                 title: SensorsMonitor.displayName, context: Self.context(hottest: hottest), value: parts?.value,
                 unit: parts?.unit, isLoading: isLoading)
         } content: {
-            ForEach(Self.visibleTiles(fanCount: model.fans.count, showFans: preferences.showFans), id: \.self) { tile in
+            ForEach(Self.tiles, id: \.self) { tile in
                 switch tile {
                 case .history:
                     historyTile(unit: unit)
@@ -56,17 +59,9 @@ struct SensorsDetailView: View {
                     SensorsTemperaturesTile(
                         groups: sensorGroups(model.sensors, hidden: preferences.hiddenGroups), sensors: model.sensors,
                         unit: unit, loadState: model.loadState, isShowingAll: $isShowingAllSensors)
-                case .fans:
-                    SensorsFansTile(fans: model.fans, loadState: model.loadState)
                 }
             }
         }
-    }
-
-    /// The tiles to show: the graph and temperatures always, the fans when the Mac has
-    /// fans and `showFans` is on.
-    static func visibleTiles(fanCount: Int, showFans: Bool) -> [TileKind] {
-        [.history, .temperatures] + (fanCount > 0 && showFans ? [.fans] : [])
     }
 
     /// The header's context line, for example "Hottest: CPU Die 4"; `nil` without a sensor.

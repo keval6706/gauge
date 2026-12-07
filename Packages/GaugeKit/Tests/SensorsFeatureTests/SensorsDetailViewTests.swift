@@ -23,12 +23,6 @@ import os
         return SensorsPreferences(defaults: defaults)
     }
 
-    @Test func tilesAreHistoryTemperaturesThenFans() {
-        #expect(SensorsDetailView.visibleTiles(fanCount: 2, showFans: true) == [.history, .temperatures, .fans])
-        #expect(SensorsDetailView.visibleTiles(fanCount: 0, showFans: true) == [.history, .temperatures])
-        #expect(SensorsDetailView.visibleTiles(fanCount: 2, showFans: false) == [.history, .temperatures])
-    }
-
     @Test func contextNamesTheHottestSensor() {
         #expect(SensorsDetailView.context(hottest: cpuSensor(60, label: "CPU Die 4")) == "Hottest: CPU Die 4")
         #expect(SensorsDetailView.context(hottest: nil) == nil)
