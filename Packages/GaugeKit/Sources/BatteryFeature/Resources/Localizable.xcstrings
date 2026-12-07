@@ -12,7 +12,6 @@
     "Condition" : {},
     "Cycle Count" : {},
     "Discharging" : {},
-    "Fully Charged" : {},
     "Health" : {},
     "Maximum Capacity" : {},
     "Normal" : {},
@@ -20,12 +19,15 @@
     "On Battery · %@ left" : {},
     "On Battery · Calculating…" : {},
     "Open Battery Settings…" : {},
+    "Plugged In · Fully Charged" : {},
     "Plugged In · Not Charging" : {},
     "Power" : {},
     "Power Adapter" : {},
     "Power Source" : {},
     "Service Recommended" : {},
-    "Temperature" : {}
+    "Temperature" : {},
+    "charging" : {},
+    "plugged in" : {}
   },
   "version" : "1.0"
 }

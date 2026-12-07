@@ -18,6 +18,12 @@ public struct MenuBarReading: Sendable, Equatable {
     /// An SF Symbol that replaces the item's own for this reading, for example the battery
     /// level; `nil` shows ``MenuBarItem/symbolName``.
     public var symbolName: String?
+    /// A small symbol drawn over the item's symbol, for example the bolt on a charging
+    /// battery; `nil` draws none.
+    public var symbolOverlay: MenuBarSymbolOverlay?
+    /// A short state VoiceOver reads after the value, for example "charging"; `nil` reads
+    /// the value alone. Already localized.
+    public var spokenStatus: String?
 
     /// Creates a reading.
     public init(
@@ -27,7 +33,9 @@ public struct MenuBarReading: Sendable, Equatable {
         historyRange: ClosedRange<Double> = 0...1,
         warningValue: Double?,
         pair: MenuBarPair? = nil,
-        symbolName: String? = nil
+        symbolName: String? = nil,
+        symbolOverlay: MenuBarSymbolOverlay? = nil,
+        spokenStatus: String? = nil
     ) {
         self.valueText = valueText
         self.fraction = fraction
@@ -36,6 +44,8 @@ public struct MenuBarReading: Sendable, Equatable {
         self.warningValue = warningValue
         self.pair = pair
         self.symbolName = symbolName
+        self.symbolOverlay = symbolOverlay
+        self.spokenStatus = spokenStatus
     }
 
     /// Whether there is a live value.

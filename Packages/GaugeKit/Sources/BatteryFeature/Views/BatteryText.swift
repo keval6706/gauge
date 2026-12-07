@@ -27,7 +27,7 @@ enum BatteryText {
         case .notCharging:
             return String(localized: "Plugged In · Not Charging", bundle: .module)
         case .charged:
-            return String(localized: "Fully Charged", bundle: .module)
+            return String(localized: "Plugged In · Fully Charged", bundle: .module)
         }
     }
 

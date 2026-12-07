@@ -54,26 +54,28 @@ public final class BatteryMonitor: Feature {
         return [item]
     }
 
-    /// The menu bar reading for `model`: the charge and its history. The charge is the
-    /// warning value only on battery power, so a low charge never turns red while plugged in.
+    /// The menu bar reading for `model`: the charge, its history and the battery glyph. The
+    /// charge is the warning value only on battery power, so a low charge never turns red
+    /// while plugged in.
     static func menuBarReading(_ model: BatteryModel) -> MenuBarReading {
         let snapshot = model.displayedSnapshot
         let charge = snapshot?.charge
+        let glyph = snapshot.map(menuBarGlyph)
         return MenuBarReading(
             valueText: charge.map { Formatters.percent($0) }, fraction: charge,
             history: model.history.elements, historyRange: 0...1,
             warningValue: snapshot?.isOnACPower == false ? charge : nil,
-            symbolName: snapshot.map { menuBarSymbolName(charge: $0.charge, state: $0.state) })
+            symbolName: glyph?.levelSymbol, symbolOverlay: glyph?.menuBarOverlay,
+            spokenStatus: glyph?.spokenStatus)
     }
 
-    /// The menu bar symbol for a battery at `charge` (0...1): the level rounded to the
-    /// nearest quarter, as `battery.0percent` to `battery.100percent`, or
-    /// `battery.100percent.bolt` while charging. Out-of-range charges are clamped.
-    static func menuBarSymbolName(charge: Double, state: ChargingState) -> String {
-        if state == .charging { return "battery.100percent.bolt" }
-        let clamped = charge.isFinite ? min(max(charge, 0), 1) : (charge > 0 ? 1 : 0)
-        let level = Int((clamped * 4).rounded(.toNearestOrAwayFromZero)) * 25
-        return "battery.\(level)percent"
+    /// The glyph for `snapshot`, or for the `-battery.debugState` launch argument in DEBUG builds.
+    private static func menuBarGlyph(_ snapshot: BatterySnapshot) -> BatteryGlyph {
+        var power = (isOnACPower: snapshot.isOnACPower, isCharging: snapshot.state == .charging)
+        #if DEBUG
+            if let debugState = BatteryDebugState.current { power = debugState.power }
+        #endif
+        return BatteryGlyph.for(level: snapshot.charge, isOnACPower: power.isOnACPower, isCharging: power.isCharging)
     }
 
     /// The popover detail view.

@@ -13,7 +13,7 @@ import Testing
                 == "On Battery · \(BatteryText.duration(minutes: 192)) left")
         #expect(BatteryText.context(state: .discharging, minutes: nil) == "On Battery · Calculating…")
         #expect(BatteryText.context(state: .notCharging, minutes: nil) == "Plugged In · Not Charging")
-        #expect(BatteryText.context(state: .charged, minutes: nil) == "Fully Charged")
+        #expect(BatteryText.context(state: .charged, minutes: nil) == "Plugged In · Fully Charged")
     }
 
     @Test func conditionUsesSystemSettingsTerms() {

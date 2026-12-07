@@ -40,9 +40,14 @@ public struct MenuBarLabel: View {
 
     /// What VoiceOver reads as the value: the value text, or "No data" when unavailable
     /// (the visible "—" would be read as "em dash"). A pair reads both halves, for example
-    /// "Download 1.2 MB/s, Upload 80 kB/s".
+    /// "Download 1.2 MB/s, Upload 80 kB/s". A live value is followed by the reading's
+    /// ``MenuBarReading/spokenStatus``, for example "80%, charging".
     public static func accessibilityValueText(for reading: MenuBarReading) -> String {
-        guard let pair = reading.pair else { return spokenValue(reading.valueText) }
+        guard let pair = reading.pair else {
+            let value = spokenValue(reading.valueText)
+            guard reading.valueText != nil, let status = reading.spokenStatus else { return value }
+            return String(localized: "\(value), \(status)", bundle: .module)
+        }
         let topLabel = String(localized: pair.top.label)
         let topValue = spokenValue(pair.top.valueText)
         let bottomLabel = String(localized: pair.bottom.label)
@@ -96,7 +101,7 @@ public struct MenuBarLabel: View {
         switch style {
         case .value:
             HStack(alignment: .firstTextBaseline, spacing: Self.symbolSpacing) {
-                Self.symbol(reading.symbolName ?? item.symbolName)
+                Self.symbol(reading.symbolName ?? item.symbolName, overlay: reading.symbolOverlay)
                 valueText(reading.valueText).font(Self.valueFont)
             }
         case .labelValue:
@@ -194,10 +199,18 @@ public struct MenuBarLabel: View {
 
     /// An item symbol set in the menu bar font at medium scale. Placed on the value's
     /// first-text baseline, SF Symbols centre on the cap height like text.
-    static func symbol(_ name: String) -> some View {
-        Image(systemName: name)
+    /// An `overlay` is drawn on the symbol and knocked out of it (see ``MenuBarSymbolOverlay``);
+    /// it changes neither the symbol's size nor its baseline.
+    @ViewBuilder
+    static func symbol(_ name: String, overlay: MenuBarSymbolOverlay? = nil) -> some View {
+        let image = Image(systemName: name)
             .font(Font(NSFont.menuBarFont(ofSize: 0) as CTFont))
             .imageScale(.medium)
+        if let overlay {
+            image.overlay { MenuBarSymbolOverlayView(overlay: overlay) }.compositingGroup()
+        } else {
+            image
+        }
     }
 
     /// A pair-line arrow, in the same small font as its rate.
