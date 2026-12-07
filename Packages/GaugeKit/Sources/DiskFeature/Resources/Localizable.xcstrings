@@ -1,7 +1,20 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-
+    "%@ of %@" : {},
+    "%@ used" : {},
+    "%@ · %@ free" : {},
+    "%@, %@" : {},
+    "Disk" : {},
+    "Disk Image" : {},
+    "Disk activity" : {},
+    "External" : {},
+    "How full the startup disk is." : {},
+    "Network" : {},
+    "Open Disk Utility…" : {},
+    "Read" : {},
+    "Volumes" : {},
+    "Write" : {}
   },
   "version" : "1.0"
 }
