@@ -1,3 +1,11 @@
+/// When in a tick a handler runs.
+public enum SamplerPhase: Sendable {
+    /// With the other samplers.
+    case sample
+    /// After every `.sample` handler of the tick has finished.
+    case afterSample
+}
+
 /// A shared timer that fans a single sampling tick out to every subscriber.
 ///
 /// One `Task` loop on the main actor fires all registered handlers immediately
@@ -18,6 +26,7 @@ public final class Sampler {
     public var isRunning: Bool { loop != nil }
 
     private var handlers: [ObjectIdentifier: @MainActor () async -> Void] = [:]
+    private var afterHandlers: [ObjectIdentifier: @MainActor () async -> Void] = [:]
     private var loop: Task<Void, Never>?
 
     /// Creates a stopped sampler.
@@ -31,9 +40,17 @@ public final class Sampler {
 
     /// Registers `handler` to run on every tick. Keep the returned subscription
     /// alive; cancelling it or letting it deallocate unsubscribes the handler.
-    public func subscribe(_ handler: @escaping @MainActor () async -> Void) -> SamplerSubscription {
+    ///
+    /// `.afterSample` handlers run after every `.sample` handler of the same tick.
+    public func subscribe(
+        phase: SamplerPhase = .sample, _ handler: @escaping @MainActor () async -> Void
+    ) -> SamplerSubscription {
         let subscription = SamplerSubscription(sampler: self)
-        handlers[ObjectIdentifier(subscription)] = handler
+        let id = ObjectIdentifier(subscription)
+        switch phase {
+        case .sample: handlers[id] = handler
+        case .afterSample: afterHandlers[id] = handler
+        }
         return subscription
     }
 
@@ -50,6 +67,7 @@ public final class Sampler {
 
     fileprivate func remove(_ id: ObjectIdentifier) {
         handlers[id] = nil
+        afterHandlers[id] = nil
     }
 
     private func start(fireImmediately: Bool) {
@@ -68,9 +86,16 @@ public final class Sampler {
     }
 
     private func fireAll() async {
-        for (id, handler) in handlers {
+        await fire(\.handlers)
+        await fire(\.afterHandlers)
+    }
+
+    private func fire(_ keyPath: KeyPath<Sampler, [ObjectIdentifier: @MainActor () async -> Void]>)
+        async
+    {
+        for (id, handler) in self[keyPath: keyPath] {
             // A handler may have been cancelled by an earlier one in this pass.
-            guard handlers[id] != nil, !Task.isCancelled else { continue }
+            guard self[keyPath: keyPath][id] != nil, !Task.isCancelled else { continue }
             await handler()
         }
     }

@@ -87,4 +87,18 @@ import Testing
         #expect(s.interval == .milliseconds(30))
         _ = sub
     }
+
+    @Test func afterSampleHandlersRunAfterEverySampleHandler() async throws {
+        let s = Sampler(interval: .seconds(10))
+        var log: [String] = []
+        let after = s.subscribe(phase: .afterSample) { log.append("after") }
+        let a = s.subscribe { log.append("a") }
+        let b = s.subscribe { log.append("b") }
+        s.start()
+        try await Task.sleep(for: .milliseconds(100))
+        s.stop()
+        #expect(Set(log.prefix(2)) == ["a", "b"])
+        #expect(log == Array(log.prefix(2)) + ["after"])
+        _ = (after, a, b)
+    }
 }

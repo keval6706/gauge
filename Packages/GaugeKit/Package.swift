@@ -22,7 +22,8 @@ let package = Package(
     targets: [
         .target(
             name: "GaugeCore",
-            dependencies: [.product(name: "DequeModule", package: "swift-collections")]),
+            dependencies: [.product(name: "DequeModule", package: "swift-collections")],
+            resources: [.process("Resources/Localizable.xcstrings")]),
         .testTarget(name: "GaugeCoreTests", dependencies: ["GaugeCore"]),
         .target(
             name: "GaugeUI", dependencies: ["GaugeCore"],

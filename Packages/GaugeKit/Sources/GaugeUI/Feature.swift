@@ -5,7 +5,7 @@ import SwiftUI
 ///
 /// Uses `AnyView` rather than associated types so the app can hold `[any Feature]`.
 @MainActor
-public protocol Feature: AnyObject {
+public protocol Feature: AnyObject, HistorySource {
     /// Stable identifier used for settings and ordering.
     static var id: FeatureID { get }
     /// User-visible name of the feature.
@@ -46,4 +46,10 @@ extension Feature {
 
     /// No extra menu items: the dropdown shows only the app's own "Gauge Settings…".
     public var menuItems: [DropdownMenuItem] { [] }
+
+    /// History is keyed by the feature's own id.
+    public var historySourceID: FeatureID { Self.id }
+
+    /// Features report nothing to history until they opt in.
+    public func historyValues() -> [HistoryValue] { [] }
 }

@@ -126,4 +126,14 @@ extension SettingsStoreTests {
         d.set(stored, forKey: "item.cpu.warning.threshold")
         #expect(s.warningThreshold(itemID: "cpu", rule: rule) == 0.9)
     }
+
+    @Test func keepsHistoryDefaultsToOnAndPersists() throws {
+        let (d, name) = try makeDefaults()
+        defer { d.removePersistentDomain(forName: name) }
+        let s = SettingsStore(defaults: d)
+        #expect(s.keepsHistory)
+        s.keepsHistory = false
+        #expect(!SettingsStore(defaults: d).keepsHistory)
+        #expect(d.object(forKey: "history.enabled") as? Bool == false)
+    }
 }

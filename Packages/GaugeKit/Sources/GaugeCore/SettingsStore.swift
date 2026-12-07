@@ -8,6 +8,8 @@ public final class SettingsStore {
     private static let intervalKey = "sampling.intervalSeconds"
     private nonisolated static let temperatureUnitKey = "display.temperatureUnit"
 
+    private static let keepsHistoryKey = "history.enabled"
+
     private let defaults: UserDefaults
 
     /// Creates a store reading and writing `defaults`.
@@ -91,6 +93,15 @@ public final class SettingsStore {
             else { return }
             defaults.set(seconds, forKey: Self.intervalKey)
         }
+    }
+
+    /// Whether long-term history is recorded. Defaults to true.
+    public var keepsHistory: Bool {
+        get {
+            guard defaults.object(forKey: Self.keepsHistoryKey) != nil else { return true }
+            return defaults.bool(forKey: Self.keepsHistoryKey)
+        }
+        set { defaults.set(newValue, forKey: Self.keepsHistoryKey) }
     }
 
     /// Display unit for temperatures. Defaults to Celsius, including when the
