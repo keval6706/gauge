@@ -24,10 +24,12 @@ struct SidebarIcon: View {
             }
         }
 
-        var symbolSize: CGFloat {
+        /// The square every symbol is fitted into, so wide symbols (a memory chip, a
+        /// battery) and narrow ones (a thermometer) sit centred at the same visual size.
+        var symbolBox: CGFloat {
             switch self {
-            case .row: 12
-            case .header: 27
+            case .row: 13
+            case .header: 28
             }
         }
     }
@@ -42,7 +44,10 @@ struct SidebarIcon: View {
             .frame(width: size.side, height: size.side)
             .overlay {
                 Image(systemName: symbolName)
-                    .font(.system(size: size.symbolSize, weight: .medium))
+                    .resizable()
+                    .fontWeight(.medium)
+                    .scaledToFit()
+                    .frame(width: size.symbolBox, height: size.symbolBox)
                     .foregroundStyle(.white)
             }
             .accessibilityHidden(true)
