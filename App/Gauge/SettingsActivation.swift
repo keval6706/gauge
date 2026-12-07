@@ -19,6 +19,41 @@ enum SettingsActivation {
     }
 }
 
+/// Opens Settings from AppKit code (menus, the app delegate), which has no SwiftUI
+/// environment and so no `openSettings` action of its own.
+///
+/// `request()` bumps a counter; `SettingsOpenerView`, hosted in the menu bar, observes
+/// it and calls its environment's `openSettings`. Only first-party API is used.
+@MainActor
+@Observable
+final class SettingsOpener {
+    /// How many times Settings has been requested; the view reacts to each change.
+    private(set) var requests = 0
+
+    /// Asks the hosted `SettingsOpenerView` to open Settings.
+    func request() {
+        requests += 1
+    }
+}
+
+/// An invisible view that owns `@Environment(\.openSettings)` on behalf of AppKit
+/// callers. It must stay in a live window, so `StatusBarController` keeps it inside a
+/// status item button.
+struct SettingsOpenerView: View {
+    let opener: SettingsOpener
+
+    @Environment(\.openSettings) private var openSettings
+
+    var body: some View {
+        Color.clear
+            .frame(width: 0, height: 0)
+            .accessibilityHidden(true)
+            .onChange(of: opener.requests) {
+                SettingsActivation.open(with: openSettings)
+            }
+    }
+}
+
 /// Placed in the Settings view hierarchy: brings its window to the front when it is
 /// shown and returns the app to `.accessory` when it closes.
 struct SettingsWindowTracker: NSViewRepresentable {

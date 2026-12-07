@@ -28,11 +28,6 @@ final class SettingsModel {
         }
     }
 
-    /// Unit used to display temperatures.
-    var temperatureUnit: TemperatureUnit {
-        didSet { settings.temperatureUnit = temperatureUnit }
-    }
-
     init(
         features: [any Feature], settings: SettingsStore, sampler: Sampler,
         controller: StatusBarController
@@ -42,7 +37,6 @@ final class SettingsModel {
         self.sampler = sampler
         self.controller = controller
         self.intervalSeconds = Int(settings.interval.components.seconds)
-        self.temperatureUnit = settings.temperatureUnit
         for item in self.features.flatMap(\.menuBarItems) {
             enabled[item.id] = settings.isEnabled(itemID: item.id, default: item.defaultEnabled)
             styles[item.id] = item.storedStyle(in: settings)

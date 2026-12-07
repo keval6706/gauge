@@ -22,12 +22,24 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
     /// Entries keyed by menu bar item id.
     private var entries: [String: Entry] = [:]
     private var startedFeatures: Set<FeatureID> = []
+    /// Shown only while no feature item is, so Settings and Quit stay reachable.
+    private var fallback: FallbackStatusItem?
+    private let settingsOpener = SettingsOpener()
+    /// Hosts `SettingsOpenerView`; it lives in whichever status item button exists.
+    private let settingsHelper: NSHostingView<SettingsOpenerView>
 
     init(features: [any Feature], settings: SettingsStore, sampler: Sampler) {
         self.features = features
         self.settings = settings
         self.sampler = sampler
+        self.settingsHelper = NSHostingView(rootView: SettingsOpenerView(opener: settingsOpener))
         super.init()
+        settingsHelper.frame = .zero
+    }
+
+    /// Opens Settings in front of other apps, from AppKit code.
+    func openSettings() {
+        settingsOpener.request()
     }
 
     /// Re-reads settings: adds, removes and restyles status items, and starts or
@@ -48,6 +60,8 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
             entries[id] = nil
             remove(entry)
         }
+        updateFallback()
+        attachSettingsHelper()
         Self.logger.info("Menu bar shows \(self.entries.count, privacy: .public) item(s)")
     }
 
@@ -89,6 +103,25 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         }
         entry.hostingView.removeFromSuperview()
         NSStatusBar.system.removeStatusItem(entry.statusItem)
+    }
+
+    /// Shows the fallback item exactly when no feature item is shown.
+    private func updateFallback() {
+        if entries.isEmpty, fallback == nil {
+            fallback = FallbackStatusItem { [weak self] in self?.openSettings() }
+        } else if !entries.isEmpty, let fallback {
+            fallback.remove()
+            self.fallback = nil
+        }
+    }
+
+    /// Keeps the Settings helper view in a live status item button. At least one status
+    /// item always exists (a feature item or the fallback).
+    private func attachSettingsHelper() {
+        let button = fallback?.button ?? entries.values.first?.statusItem.button
+        guard let button, settingsHelper.superview !== button else { return }
+        settingsHelper.removeFromSuperview()
+        button.addSubview(settingsHelper)
     }
 
     /// The item's label, resizing the status item to fit whenever its width changes.

@@ -7,13 +7,13 @@
     "Bar" : {
 
     },
-    "Celsius" : {
-
-    },
-    "Fahrenheit" : {
+    "Gauge" : {
 
     },
     "Gauge Settings" : {
+
+    },
+    "Gauge Settings…" : {
 
     },
     "General" : {
@@ -44,9 +44,6 @@
 
     },
     "Style" : {
-
-    },
-    "Temperature unit" : {
 
     },
     "Update interval" : {

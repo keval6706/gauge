@@ -23,6 +23,16 @@ swift test --package-path Packages/GaugeKit
 
 Tests use Swift Testing (`import Testing`). Tests that need real hardware (SMC, HID, Mach) are tagged `.hardware`; set `GAUGE_SKIP_HARDWARE=1` to skip them, as CI does on virtual machines. Pure logic and models driven by fake readers must be unit-tested. New code needs tests (aim for 80% coverage of readers, models and core logic; views are excluded).
 
+## Manual QA
+
+The app target has no automated UI tests. Before a pull request that touches `App/`, run the app from Xcode and check:
+
+- [ ] Each enabled item appears in the menu bar and updates at the chosen interval; clicking it opens its popover, which shows data at once.
+- [ ] Changing an item's style in Settings updates the menu bar immediately.
+- [ ] **No lockout:** turn off every item in Settings. A single Gauge icon (a gauge symbol) appears instead; its menu has **Gauge Settings…** (⌘,) and **Quit Gauge** (⌘Q), and Settings opens in front. Turning an item back on removes the icon.
+- [ ] **Reopen:** with Gauge running, open it again from Finder or Spotlight. The Settings window opens in front.
+- [ ] Settings looks right in Light and Dark mode, and closing it removes Gauge from the Dock and app switcher.
+
 ## Lint and format
 
 ```sh
