@@ -3,9 +3,13 @@ import Darwin
 
 /// Cumulative scheduler ticks for one CPU core.
 public struct CPUTicks: Sendable, Equatable {
+    /// Cumulative user-mode ticks; a UInt32 counter that wraps at 2^32 (use `&-` for deltas).
     public var user: UInt32
+    /// Cumulative kernel-mode ticks; a UInt32 counter that wraps at 2^32 (use `&-` for deltas).
     public var system: UInt32
+    /// Cumulative idle ticks; a UInt32 counter that wraps at 2^32 (use `&-` for deltas).
     public var idle: UInt32
+    /// Cumulative niced user-mode ticks; a UInt32 counter that wraps at 2^32 (use `&-` for deltas).
     public var nice: UInt32
 
     /// Creates a tick sample.

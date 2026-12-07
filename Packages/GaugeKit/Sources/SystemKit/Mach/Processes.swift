@@ -3,8 +3,11 @@ import Darwin
 
 /// Cumulative CPU time consumed by one process.
 public struct ProcessCPUTime: Sendable, Equatable {
+    /// Process identifier.
     public let pid: Int32
+    /// Process name, falling back to the executable file name or "pid <n>".
     public let name: String
+    /// Cumulative user plus system CPU time, in nanoseconds.
     public let cpuTimeNanos: UInt64
 
     /// Creates a process CPU time record.
