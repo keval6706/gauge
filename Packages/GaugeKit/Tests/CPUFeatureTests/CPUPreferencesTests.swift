@@ -1,0 +1,46 @@
+import Foundation
+import Testing
+
+@testable import CPUFeature
+
+@Suite @MainActor struct CPUPreferencesTests {
+    private func freshDefaults() throws -> UserDefaults {
+        try #require(UserDefaults(suiteName: "test.\(UUID())"))
+    }
+
+    @Test func preferencesDefaultsAndValidation() throws {
+        let defaults = try freshDefaults()
+        let preferences = CPUPreferences(defaults: defaults)
+        #expect(preferences.showCores)
+        #expect(preferences.topProcessCount == 5)
+
+        defaults.set(7, forKey: "cpu.topProcessCount")
+        #expect(CPUPreferences(defaults: defaults).topProcessCount == 5)
+    }
+
+    @Test func changesPersistUnderTheirKeys() throws {
+        let defaults = try freshDefaults()
+        let preferences = CPUPreferences(defaults: defaults)
+        preferences.showCores = false
+        preferences.topProcessCount = 0
+
+        #expect(defaults.object(forKey: "cpu.showCores") as? Bool == false)
+        #expect(defaults.object(forKey: "cpu.topProcessCount") as? Int == 0)
+        let reloaded = CPUPreferences(defaults: defaults)
+        #expect(!reloaded.showCores)
+        #expect(reloaded.topProcessCount == 0)
+    }
+
+    @Test func rejectsAProcessCountOutsideTheChoices() throws {
+        let defaults = try freshDefaults()
+        let preferences = CPUPreferences(defaults: defaults)
+        preferences.topProcessCount = 10
+        preferences.topProcessCount = 4
+        #expect(preferences.topProcessCount == 10)
+        #expect(defaults.object(forKey: "cpu.topProcessCount") as? Int == 10)
+    }
+
+    @Test func offersNoneThreeFiveAndTen() {
+        #expect(CPUPreferences.topProcessCountChoices == [0, 3, 5, 10])
+    }
+}

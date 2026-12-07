@@ -11,8 +11,6 @@ import os
 @MainActor
 @Observable
 public final class CPUModel {
-    /// How many processes the detail view lists.
-    static let processLimit = 5
     /// Consecutive failed reads after which data is reported as unavailable.
     static let failuresUntilUnavailable = 3
     /// Shortest interval worth measuring. Kernel tick counters advance in coarse steps,
@@ -35,6 +33,8 @@ public final class CPUModel {
     public private(set) var status: SampleStatus = .stale
     /// Whether to also sample per-process CPU time (more expensive; on while the detail view is open).
     public var includeProcesses = false
+    /// How many of the busiest processes each sample keeps in `topProcesses`.
+    @ObservationIgnored var processLimit = 5
 
     /// The load views should display: `nil` when data is unavailable, so they show "—".
     var displayedLoad: CPULoad? { status == .unavailable ? nil : load }
@@ -91,7 +91,7 @@ public final class CPUModel {
             // interval; comparing it would produce huge wrapped tick deltas. One taken
             // too soon after the previous read is too short to measure.
             guard snapshot.timestamp - previous.timestamp >= Self.minimumInterval else { return }
-            let usage = cpuUsage(from: previous, to: snapshot, processLimit: Self.processLimit)
+            let usage = cpuUsage(from: previous, to: snapshot, processLimit: processLimit)
             load = usage.load
             history.append(usage.load.total)
             loadHistory.append(usage.load)

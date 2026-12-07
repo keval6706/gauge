@@ -1,0 +1,36 @@
+import GaugeUI
+import SwiftUI
+
+/// The Top Processes tile: the busiest processes with their app icons.
+struct CPUProcessesTile: View {
+    /// The processes to list, busiest first.
+    let processes: [ProcessUsage]
+    /// `false` shows "—" instead of stale rows.
+    let isAvailable: Bool
+
+    var body: some View {
+        Tile(title: LocalizedStringResource("Top Processes", bundle: .cpuFeature)) {
+            if processes.isEmpty || !isAvailable {
+                Text(verbatim: "—")
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel(Text("No data", bundle: .module))
+            } else {
+                ForEach(processes) { process in
+                    // Not `Formatters.percent`: a process can use more than one core,
+                    // so values above 100% are meaningful and must not be clamped.
+                    ProcessRow(
+                        pid: process.pid, name: process.name,
+                        value: process.fraction.formatted(.percent.precision(.fractionLength(0))))
+                }
+            }
+            // Without privileges, proc_pid_rusage fails for other users' and system processes.
+            Text("Processes of other users and the system aren't shown.", bundle: .module)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .onChange(of: processes.map(\.pid), initial: true) { _, pids in
+            ProcessIconCache.shared.retain(pids: pids)
+        }
+    }
+}

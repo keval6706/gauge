@@ -1,3 +1,4 @@
+import Foundation
 import GaugeCore
 import GaugeUI
 import Testing
@@ -112,5 +113,51 @@ import Testing
         monitor.detailDidOpen()
         #expect(await waitUntil { reader.includeProcessesRequests == [true] })
         monitor.detailDidClose()
+    }
+    private func preferences(topProcessCount: Int) throws -> CPUPreferences {
+        let defaults = try #require(UserDefaults(suiteName: "test.\(UUID())"))
+        let preferences = CPUPreferences(defaults: defaults)
+        preferences.topProcessCount = topProcessCount
+        return preferences
+    }
+
+    @Test func noProcessSamplingWhenTileHidden() async throws {
+        let reader = FakeCPUReader([])
+        let monitor = CPUMonitor(reader: reader, preferences: try preferences(topProcessCount: 0))
+        monitor.detailDidOpen()
+        #expect(monitor.model.includeProcesses == false)
+        #expect(await waitUntil { reader.readCount >= 1 })
+        #expect(reader.includeProcessesRequests.allSatisfy { !$0 })
+    }
+
+    @Test func hidingTheProcessesTileWhileOpenStopsProcessSampling() async throws {
+        let preferences = try preferences(topProcessCount: 5)
+        let monitor = CPUMonitor(reader: FakeCPUReader([]), preferences: preferences)
+        monitor.detailDidOpen()
+        #expect(monitor.model.includeProcesses)
+
+        preferences.topProcessCount = 0
+        #expect(await waitUntil { !monitor.model.includeProcesses })
+
+        preferences.topProcessCount = 3
+        #expect(await waitUntil { monitor.model.includeProcesses })
+        monitor.detailDidClose()
+        #expect(!monitor.model.includeProcesses)
+    }
+
+    @Test func processLimitFollowsTheTopProcessCount() async throws {
+        let preferences = try preferences(topProcessCount: 10)
+        let monitor = CPUMonitor(reader: FakeCPUReader([]), preferences: preferences)
+        #expect(monitor.model.processLimit == 10)
+        preferences.topProcessCount = 3
+        #expect(await waitUntil { monitor.model.processLimit == 3 })
+    }
+
+    @Test func offersActivityMonitorMenuItem() {
+        #expect(CPUMonitor().menuItems.map(\.id) == ["activityMonitor"])
+    }
+
+    @Test func settingsViewIsProvided() {
+        #expect(CPUMonitor(reader: FakeCPUReader([])).settingsView != nil)
     }
 }

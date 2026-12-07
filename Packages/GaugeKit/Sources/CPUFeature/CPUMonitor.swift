@@ -1,3 +1,4 @@
+import AppKit
 import GaugeCore
 import GaugeUI
 import SwiftUI
@@ -18,13 +19,28 @@ public final class CPUMonitor: Feature {
     /// SF Symbol shown in Settings, `"cpu"`.
     public static let symbolName = "cpu"
 
+    /// Bundle identifier of the app "Open Activity Monitor…" opens.
+    static let activityMonitorBundleID = "com.apple.ActivityMonitor"
+    private nonisolated static let logger = Log.logger(category: "cpu")
+
     /// The feature's observable state.
     let model: CPUModel
+    /// The dropdown's options, shared by the detail and settings views.
+    let preferences: CPUPreferences
     private var subscription: SamplerSubscription?
+    private var isDetailOpen = false
 
     /// Creates the feature. Pass a custom `reader` only in tests or previews.
-    public init(reader: any CPUReading = SystemCPUReader()) {
+    public convenience init(reader: any CPUReading = SystemCPUReader()) {
+        self.init(reader: reader, preferences: CPUPreferences())
+    }
+
+    /// Creates the feature with its options read from `preferences`.
+    init(reader: any CPUReading, preferences: CPUPreferences) {
         self.model = CPUModel(reader: reader)
+        self.preferences = preferences
+        applyPreferences()
+        observePreferences()
     }
 
     /// CPU counters exist on every supported Mac.
@@ -53,10 +69,38 @@ public final class CPUMonitor: Feature {
     }
 
     /// The popover detail view.
-    public var detailView: AnyView { AnyView(CPUDetailView(model: model)) }
+    public var detailView: AnyView {
+        // +1 for the "Gauge Settings…" item the app appends.
+        AnyView(CPUDetailView(model: model, preferences: preferences, menuItemCount: menuItems.count + 1))
+    }
 
-    /// CPU has no settings of its own.
-    public var settingsView: AnyView? { nil }
+    /// The dropdown options: whether to show cores and how many top processes.
+    public var settingsView: AnyView? { AnyView(CPUSettingsView(preferences: preferences)) }
+
+    /// "Open Activity Monitor…".
+    public var menuItems: [DropdownMenuItem] {
+        let openActivityMonitor = DropdownMenuItem(
+            id: "activityMonitor", title: LocalizedStringResource("Open Activity Monitor…", bundle: .cpuFeature)
+        ) {
+            Self.openActivityMonitor()
+        }
+        return [openActivityMonitor]
+    }
+
+    /// Launches Activity Monitor, or brings it to the front if it is running.
+    static func openActivityMonitor() {
+        let workspace = NSWorkspace.shared
+        guard let url = workspace.urlForApplication(withBundleIdentifier: activityMonitorBundleID) else {
+            logger.error("Activity Monitor not found")
+            return
+        }
+        workspace.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration()) { _, error in
+            if let error {
+                logger.error(
+                    "Couldn't open Activity Monitor: \(String(describing: error), privacy: .public)")
+            }
+        }
+    }
 
     /// Samples on every tick of `sampler`, starting right away from a fresh baseline.
     /// Calling it again replaces the previous subscription.
@@ -74,15 +118,39 @@ public final class CPUMonitor: Feature {
         subscription = nil
     }
 
-    /// Starts collecting per-process times while the detail view is visible.
+    /// Starts collecting per-process times while the detail view is visible, unless the
+    /// Top Processes tile is turned off.
     public func detailDidOpen() {
-        model.includeProcesses = true
+        isDetailOpen = true
+        applyPreferences()
         sampleNow()
     }
 
     /// Stops collecting per-process times, which are only shown in the detail view.
     public func detailDidClose() {
-        model.includeProcesses = false
+        isDetailOpen = false
+        applyPreferences()
+    }
+
+    /// Copies the process options into the model: sample processes only while the
+    /// detail view is open and the tile lists at least one.
+    private func applyPreferences() {
+        model.processLimit = preferences.topProcessCount
+        model.includeProcesses = isDetailOpen && preferences.topProcessCount > 0
+    }
+
+    /// Re-applies the options whenever the top-process count changes, even while the
+    /// dropdown is open.
+    private func observePreferences() {
+        withObservationTracking {
+            _ = preferences.topProcessCount
+        } onChange: { [weak self] in
+            // Fires before the new value is stored; apply it on the next main-actor turn.
+            Task { @MainActor [weak self] in
+                self?.applyPreferences()
+                self?.observePreferences()
+            }
+        }
     }
 
     /// Takes a sample now instead of waiting up to one interval for the next tick.

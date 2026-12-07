@@ -1,39 +1,46 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "CPU" : {
-
+    "%@ · %lld cores" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$@ · %2$lld core"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$@ · %2$lld cores"
+                }
+              }
+            }
+          }
+        }
+      }
     },
-    "CPU history" : {
-
-    },
-    "Core %lld" : {
-
-    },
-    "Cores" : {
-
-    },
-    "No data" : {
-
-    },
-    "Processes of other users and the system aren't shown." : {
-
-    },
-    "System" : {
-
-    },
-    "Top Processes" : {
-
-    },
-    "Total" : {
-
-    },
-    "Usage" : {
-
-    },
-    "User" : {
-
-    }
+    "CPU" : {},
+    "CPU history" : {},
+    "Core %lld" : {},
+    "Cores" : {},
+    "Dropdown" : {},
+    "Efficiency core %lld" : {},
+    "Idle" : {},
+    "No data" : {},
+    "None" : {},
+    "Open Activity Monitor…" : {},
+    "Performance core %lld" : {},
+    "Performance · Efficiency" : {},
+    "Processes of other users and the system aren't shown." : {},
+    "Show cores" : {},
+    "System" : {},
+    "Top Processes" : {},
+    "Top processes" : {},
+    "User" : {}
   },
   "version" : "1.0"
 }
