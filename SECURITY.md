@@ -23,4 +23,4 @@ Out of scope: vulnerabilities in macOS itself, or in third-party dependencies th
 
 ## Privacy
 
-Gauge has no telemetry. See the Privacy section of the [README](README.md).
+Gauge has no telemetry. Its only network requests are Sparkle's update check, after consent, and the opt-in public-address lookup to freeipapi.com. See the Privacy section of the [README](README.md).

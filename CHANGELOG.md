@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Network: optional public IPv4 and IPv6 addresses with location and provider in the dropdown (Settings → Network → "Show public IP address", off by default). When on, opening the dropdown asks freeipapi.com, and nothing else; clicking an address copies it.
 - Brand identity: app icon (layered Liquid Glass `.icon` for macOS 26 and later, asset-catalog icon as the macOS 14 and 15 fallback), README banner and a single-colour menu bar mark for the fallback status item.
 - Repository foundation: MIT license, `GaugeKit` Swift package (Swift 6 mode, macOS 14+, Apple Silicon only) and an Xcode app target.
 - `GaugeCore`: ring buffer, Foundation-based formatters, shared `Sampler`, `UserDefaults`-backed `SettingsStore`, `FeatureID`, `MenuBarStyle`, `SampleStatus`, `Log` and the `PrivilegedOperations` seam.
