@@ -14,6 +14,14 @@ struct AboutPane: View {
     /// Space above and below the icon block inside its group.
     private static let blockVerticalPadding: CGFloat = 12
 
+    /// The app's icon as Finder shows it, from the bundle on disk; the running app's icon
+    /// when the bundle can't be found. (The bundle has both `AppIcon.icon` for macOS 26 and
+    /// the asset-catalog icon for macOS 14–15; Icon Services picks the right one.)
+    static func appIcon(bundlePath: String = Bundle.main.bundlePath) -> NSImage {
+        guard FileManager.default.fileExists(atPath: bundlePath) else { return NSApp.applicationIconImage }
+        return NSWorkspace.shared.icon(forFile: bundlePath)
+    }
+
     var body: some View {
         Form {
             Section {
@@ -21,7 +29,7 @@ struct AboutPane: View {
             }
             Section {
                 VStack(spacing: Self.lineSpacing) {
-                    Image(nsImage: NSApp.applicationIconImage)
+                    Image(nsImage: Self.appIcon())
                         .resizable()
                         .frame(width: Self.iconSide, height: Self.iconSide)
                         .accessibilityHidden(true)
