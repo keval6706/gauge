@@ -5,7 +5,8 @@ import Testing
 
 @Suite @MainActor struct CPUPreferencesTests {
     @Test func preferencesDefaultsAndValidation() throws {
-        let defaults = try testDefaults()
+        let (defaults, name) = try testDefaults()
+        defer { defaults.removePersistentDomain(forName: name) }
         let preferences = CPUPreferences(defaults: defaults)
         #expect(preferences.showCores)
         #expect(preferences.topProcessCount == 5)
@@ -15,7 +16,8 @@ import Testing
     }
 
     @Test func changesPersistUnderTheirKeys() throws {
-        let defaults = try testDefaults()
+        let (defaults, name) = try testDefaults()
+        defer { defaults.removePersistentDomain(forName: name) }
         let preferences = CPUPreferences(defaults: defaults)
         preferences.showCores = false
         preferences.topProcessCount = 0
@@ -28,7 +30,8 @@ import Testing
     }
 
     @Test func rejectsAProcessCountOutsideTheChoices() throws {
-        let defaults = try testDefaults()
+        let (defaults, name) = try testDefaults()
+        defer { defaults.removePersistentDomain(forName: name) }
         let preferences = CPUPreferences(defaults: defaults)
         preferences.topProcessCount = 10
         preferences.topProcessCount = 4
@@ -37,7 +40,9 @@ import Testing
     }
 
     @Test func reportsEveryStoredChangeButNotRejectedOnes() throws {
-        let preferences = CPUPreferences(defaults: try testDefaults())
+        let (defaults, name) = try testDefaults()
+        defer { defaults.removePersistentDomain(forName: name) }
+        let preferences = CPUPreferences(defaults: defaults)
         var changes = 0
         preferences.onChange = { changes += 1 }
         preferences.topProcessCount = 3

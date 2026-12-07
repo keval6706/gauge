@@ -23,12 +23,20 @@ import os
     return true
 }
 
-@Suite @MainActor struct SensorsMonitorTests {
+@Suite @MainActor final class SensorsMonitorTests {
+    /// Suites handed out by this test's helpers; cleared when the test's suite instance goes away.
+    private var suiteNames: [String] = []
+
+    isolated deinit {
+        for name in suiteNames { UserDefaults(suiteName: name)?.removePersistentDomain(forName: name) }
+    }
+
     private func makeMonitor(
         _ reader: FakeSensorReader, unit: @escaping @Sendable () -> TemperatureUnit = { .celsius },
         _ test: String = #function
     ) throws -> SensorsMonitor {
-        let defaults = try testDefaults(test)
+        let (defaults, name) = try testDefaults(test)
+        suiteNames.append(name)
         return SensorsMonitor(
             reader: reader, preferences: SensorsPreferences(defaults: defaults), temperatureUnit: unit)
     }

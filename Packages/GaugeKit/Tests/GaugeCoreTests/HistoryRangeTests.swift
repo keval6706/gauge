@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 
 @testable import GaugeCore
@@ -17,5 +18,14 @@ import Testing
         #expect(HistoryRange.day.bucketStart(119) == 60)
         #expect(HistoryRange.day.bucketStart(120) == 120)
         #expect(HistoryRange.hour.bucketStart(-1) == -2)
+    }
+
+    @Test func titlesResolveFromTheCatalog() {
+        let titles = HistoryRange.allCases.map { range in
+            var title = range.title
+            title.locale = Locale(identifier: "en")
+            return String(localized: title)
+        }
+        #expect(titles == ["1 Hour", "24 Hours", "7 Days", "30 Days"])
     }
 }

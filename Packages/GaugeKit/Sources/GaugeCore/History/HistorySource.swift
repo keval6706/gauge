@@ -1,6 +1,7 @@
 /// Something that reports values to long-term history.
 @MainActor
 public protocol HistorySource: AnyObject {
+    /// The feature whose series these values belong to.
     var historySourceID: FeatureID { get }
     /// Fresh values since the last call; [] when not running, stale or unavailable.
     func historyValues() -> [HistoryValue]
@@ -10,6 +11,7 @@ public protocol HistorySource: AnyObject {
 public struct HistoryFreshness: Sendable {
     private var last: Int?
 
+    /// Creates a tracker that has seen no stamp yet.
     public init() {}
 
     /// True the first time `stamp` is seen, false until a different stamp arrives.

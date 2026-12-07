@@ -5,13 +5,16 @@ import Testing
 
 @Suite @MainActor struct SensorsPreferencesTests {
     @Test func defaultsShowEveryGroupAndFans() throws {
-        let preferences = SensorsPreferences(defaults: try testDefaults())
+        let (defaults, name) = try testDefaults()
+        defer { defaults.removePersistentDomain(forName: name) }
+        let preferences = SensorsPreferences(defaults: defaults)
         #expect(preferences.hiddenGroups.isEmpty)
         #expect(preferences.showFans)
     }
 
     @Test func persistsHiddenGroupsAndIgnoresUnknownRawValues() throws {
-        let defaults = try testDefaults()
+        let (defaults, name) = try testDefaults()
+        defer { defaults.removePersistentDomain(forName: name) }
         defaults.set(["cpu", "bogus"], forKey: "sensors.hiddenGroups")
         #expect(SensorsPreferences(defaults: defaults).hiddenGroups == [.cpu])
 
@@ -24,7 +27,9 @@ import Testing
     }
 
     @Test func changesCallOnChange() throws {
-        let preferences = SensorsPreferences(defaults: try testDefaults())
+        let (defaults, name) = try testDefaults()
+        defer { defaults.removePersistentDomain(forName: name) }
+        let preferences = SensorsPreferences(defaults: defaults)
         var calls = 0
         preferences.onChange = { calls += 1 }
         preferences.hiddenGroups = [.soc]

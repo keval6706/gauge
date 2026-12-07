@@ -49,7 +49,8 @@ import Testing
     }
 
     @Test func optionsComeFromSettingsWithItemDefaults() throws {
-        let d = try testDefaults()
+        let (d, name) = try testDefaults()
+        defer { d.removePersistentDomain(forName: name) }
         let s = SettingsStore(defaults: d)
         let item = MenuBarItem.fixture(
             warningRule: WarningRule(
@@ -61,7 +62,8 @@ import Testing
     }
 
     @Test func optionsReflectStoredValues() throws {
-        let d = try testDefaults()
+        let (d, name) = try testDefaults()
+        defer { d.removePersistentDomain(forName: name) }
         let s = SettingsStore(defaults: d)
         let item = MenuBarItem.fixture(
             supportedStyles: [.graph, .ring],
@@ -80,7 +82,8 @@ import Testing
     }
 
     @Test func itemsWithoutAWarningRuleNeverWarn() throws {
-        let d = try testDefaults()
+        let (d, name) = try testDefaults()
+        defer { d.removePersistentDomain(forName: name) }
         let s = SettingsStore(defaults: d)
         s.setWarningEnabled(true, itemID: "x")
         #expect(!MenuBarItem.fixture().options(in: s).warningEnabled)

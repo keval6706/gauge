@@ -5,7 +5,8 @@ import Testing
 
 @Suite @MainActor struct MemoryPreferencesTests {
     @Test func preferencesDefaultsAndValidation() throws {
-        let defaults = try testDefaults()
+        let (defaults, name) = try testDefaults()
+        defer { defaults.removePersistentDomain(forName: name) }
         #expect(MemoryPreferences(defaults: defaults).topProcessCount == 5)
 
         defaults.set(7, forKey: "memory.topProcessCount")
@@ -13,7 +14,8 @@ import Testing
     }
 
     @Test func changesPersistUnderTheirKey() throws {
-        let defaults = try testDefaults()
+        let (defaults, name) = try testDefaults()
+        defer { defaults.removePersistentDomain(forName: name) }
         let preferences = MemoryPreferences(defaults: defaults)
         preferences.topProcessCount = 0
         #expect(defaults.object(forKey: "memory.topProcessCount") as? Int == 0)
@@ -21,7 +23,8 @@ import Testing
     }
 
     @Test func rejectsAProcessCountOutsideTheChoices() throws {
-        let defaults = try testDefaults()
+        let (defaults, name) = try testDefaults()
+        defer { defaults.removePersistentDomain(forName: name) }
         let preferences = MemoryPreferences(defaults: defaults)
         preferences.topProcessCount = 10
         preferences.topProcessCount = 7
@@ -30,7 +33,9 @@ import Testing
     }
 
     @Test func reportsEveryStoredChangeOnce() throws {
-        let preferences = MemoryPreferences(defaults: try testDefaults())
+        let (defaults, name) = try testDefaults()
+        defer { defaults.removePersistentDomain(forName: name) }
+        let preferences = MemoryPreferences(defaults: defaults)
         var changes = 0
         preferences.onChange = { changes += 1 }
         preferences.topProcessCount = 3

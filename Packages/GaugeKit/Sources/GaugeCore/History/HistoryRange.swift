@@ -7,6 +7,7 @@ public enum HistoryRange: Int, CaseIterable, Sendable, Identifiable {
     case week = 2
     case month = 3
 
+    /// The stored tier number.
     public var id: Int { rawValue }
 
     /// Seconds covered by one stored bucket.

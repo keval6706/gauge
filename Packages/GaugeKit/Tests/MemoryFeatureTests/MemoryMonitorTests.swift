@@ -17,9 +17,17 @@ import Testing
     return true
 }
 
-@Suite @MainActor struct MemoryMonitorTests {
+@Suite @MainActor final class MemoryMonitorTests {
+    /// Suites handed out by this test's helpers; cleared when the test's suite instance goes away.
+    private var suiteNames: [String] = []
+
+    isolated deinit {
+        for name in suiteNames { UserDefaults(suiteName: name)?.removePersistentDomain(forName: name) }
+    }
+
     private func preferences(topProcessCount: Int, _ test: String = #function) throws -> MemoryPreferences {
-        let defaults = try testDefaults(test)
+        let (defaults, name) = try testDefaults(test)
+        suiteNames.append(name)
         let preferences = MemoryPreferences(defaults: defaults)
         preferences.topProcessCount = topProcessCount
         return preferences
