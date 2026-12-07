@@ -51,14 +51,23 @@ For the website's `<head>`:
 
 These measurements use a 100 × 100 box:
 
-- **Arc:** centre (50, 52), radius 32, sweeping 240° from 210° to −30°.
+- **Arc:** centre (50, 57), radius 32, sweeping 240° from 210° to −30°. The centre sits below the middle of the box because the arc opens downwards: this puts the mark's outline at y 20.5–77.5, optically centred on the tile.
 - **Coloured part:** ends at 62% of the sweep, at the 61.2° point.
 - **Needle:** runs from the hub towards that end point and is 22 units long.
 - **Stroke widths:** 9 for the arc and 4.2 for the needle.
 - **Hub:** radius 5.5.
 - **Single-colour version:** thicker strokes, so it still reads at 16 px.
+- **macOS tile:** 824 × 824 on a 1024 × 1024 canvas, 100 px from every edge (Apple's icon grid); the drop shadow falls below it.
 
-Every file was generated from these same measurements, so they all match. If you change the mark, change it in every file.
+Every file is generated from these same measurements, so they all match. To change the mark, change the numbers in `scripts/brand/generate.py` and regenerate everything.
+
+## Regenerating the assets
+
+```sh
+python3 scripts/brand/generate.py
+```
+
+This rewrites every file in `brand/` and the app's icons (`App/Gauge/AppIcon.icon/Assets/` and `App/Gauge/Assets.xcassets/AppIcon.appiconset/`). It needs only what comes with macOS and Xcode: Python 3 with Pillow, `swiftc` (the script compiles a small WebKit renderer, so the PNGs look exactly as Safari draws the SVGs) and `iconutil`. The wordmarks use the system font, so render them on a Mac. After regenerating, check the `.icon` in Icon Composer and review the PNG diffs before committing.
 
 ## Don't
 
