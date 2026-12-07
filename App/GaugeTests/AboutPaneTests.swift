@@ -8,6 +8,8 @@ import Testing
         let icon = AboutPane.appIcon(bundlePath: Bundle.main.bundlePath)
         #expect(icon.size.width > 0)
         #expect(icon !== NSApp.applicationIconImage)
+        // Already a bitmap, so SwiftUI can't fall back to Icon Services' placeholder.
+        #expect(!icon.representations.contains { String(describing: type(of: $0)).contains("ISIcon") })
     }
 
     @Test func iconFallsBackToTheApplicationIconWithoutABundle() {

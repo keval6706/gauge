@@ -14,12 +14,22 @@ struct AboutPane: View {
     /// Space above and below the icon block inside its group.
     private static let blockVerticalPadding: CGFloat = 12
 
+    /// The side, in pixels, the icon is rendered at: the shown size at 2x, with room to spare.
+    private static let iconRenderSide: CGFloat = 256
+
     /// The app's icon as Finder shows it, from the bundle on disk; the running app's icon
     /// when the bundle can't be found. (The bundle has both `AppIcon.icon` for macOS 26 and
     /// the asset-catalog icon for macOS 14–15; Icon Services picks the right one.)
+    ///
+    /// Icon Services hands back an image that draws lazily, and SwiftUI draws its generic
+    /// placeholder instead, so the icon is rendered to a bitmap first.
     static func appIcon(bundlePath: String = Bundle.main.bundlePath) -> NSImage {
         guard FileManager.default.fileExists(atPath: bundlePath) else { return NSApp.applicationIconImage }
-        return NSWorkspace.shared.icon(forFile: bundlePath)
+        let icon = NSWorkspace.shared.icon(forFile: bundlePath)
+        let size = NSSize(width: iconRenderSide, height: iconRenderSide)
+        var rect = NSRect(origin: .zero, size: size)
+        guard let bitmap = icon.cgImage(forProposedRect: &rect, context: nil, hints: nil) else { return icon }
+        return NSImage(cgImage: bitmap, size: size)
     }
 
     var body: some View {
