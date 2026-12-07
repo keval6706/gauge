@@ -1,7 +1,20 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-
+    "Battery" : {},
+    "Battery 1" : {},
+    "Battery 2" : {},
+    "Battery 3" : {},
+    "Battery {n}" : {},
+    "CPU" : {},
+    "CPU Die {n}" : {},
+    "GPU" : {},
+    "Memory" : {},
+    "Other" : {},
+    "SSD {n}" : {},
+    "SoC" : {},
+    "SoC Sensor {n}" : {},
+    "Storage" : {}
   },
   "version" : "1.0"
 }
