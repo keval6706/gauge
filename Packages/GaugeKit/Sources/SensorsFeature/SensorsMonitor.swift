@@ -116,9 +116,9 @@ public final class SensorsMonitor: Feature {
             historyRange: 0...topRPM, warningValue: fraction)
     }
 
-    /// The popover detail view, in the current temperature unit.
+    /// The popover detail view. It reads the temperature unit on every render.
     public var detailView: AnyView {
-        AnyView(SensorsDetailView(model: model, preferences: preferences, unit: temperatureUnit()))
+        AnyView(SensorsDetailView(model: model, preferences: preferences, temperatureUnit: temperatureUnit))
     }
 
     /// The dropdown options: which temperature groups and whether the fans appear.

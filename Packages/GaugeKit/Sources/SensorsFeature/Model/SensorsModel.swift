@@ -47,8 +47,9 @@ public final class SensorsModel {
     /// The fastest fan views should show: `nil` when data is unavailable.
     var displayedFastestFan: FanReading? { status == .unavailable ? nil : fastestFan(fans) }
 
-    /// Loading until a temperature or fan arrives; unavailable only after failed reads.
-    var loadState: LoadState { LoadState(status: status, hasData: hottest != nil || !fans.isEmpty) }
+    /// Loading until any sensor or fan arrives; unavailable only after failed reads. Any
+    /// data counts, so a Mac with no CPU, GPU or SoC sensor shows "—" rather than a spinner.
+    var loadState: LoadState { LoadState(status: status, hasData: !sensors.isEmpty || !fans.isEmpty) }
 
     /// Takes one sample and updates the published state.
     public func sample() async {

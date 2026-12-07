@@ -94,6 +94,7 @@ import Testing
         #expect(model.sensors == [battery])
         #expect(model.hottest == nil)
         #expect(model.history.elements.isEmpty)
-        #expect(model.loadState == .loading)
+        // Data arrived, so the dropdown shows it (and "—" for the hottest) instead of spinning.
+        #expect(model.loadState == .ready)
     }
 }

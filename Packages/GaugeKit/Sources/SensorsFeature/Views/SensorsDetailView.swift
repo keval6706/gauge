@@ -12,28 +12,42 @@ struct SensorsDetailView: View {
 
     let model: SensorsModel
     let preferences: SensorsPreferences
-    /// The unit the user chose for temperatures.
-    let unit: TemperatureUnit
+    /// Returns the unit the user chose. Called on every render, because the app builds the
+    /// popover once per status item, so a °C/°F change shows with the next sample.
+    let temperatureUnit: @Sendable () -> TemperatureUnit
 
-    init(model: SensorsModel, preferences: SensorsPreferences, unit: TemperatureUnit) {
+    init(
+        model: SensorsModel, preferences: SensorsPreferences,
+        temperatureUnit: @escaping @Sendable () -> TemperatureUnit
+    ) {
         self.model = model
         self.preferences = preferences
-        self.unit = unit
+        self.temperatureUnit = temperatureUnit
     }
 
     private var hottest: Sensor? { model.displayedHottest }
 
+    /// The header's value and unit symbol in the current unit; `nil` without a hottest sensor.
+    var headerParts: (value: String, unit: String)? {
+        let unit = temperatureUnit()
+        return hottest.map { SensorFormat.temperatureParts(celsius: $0.celsius, unit: unit) }
+    }
+
+    /// Whether the header shows a spinner: only until the first data arrives.
+    var isLoading: Bool { model.loadState == .loading }
+
     var body: some View {
-        let parts = hottest.map { SensorFormat.temperatureParts(celsius: $0.celsius, unit: unit) }
+        let unit = temperatureUnit()
+        let parts = headerParts
         DropdownContainer {
             DropdownHeader(
                 title: SensorsMonitor.displayName, context: Self.context(hottest: hottest), value: parts?.value,
-                unit: parts?.unit, isLoading: model.loadState == .loading)
+                unit: parts?.unit, isLoading: isLoading)
         } content: {
             ForEach(Self.visibleTiles(fanCount: model.fans.count, showFans: preferences.showFans), id: \.self) { tile in
                 switch tile {
                 case .history:
-                    historyTile
+                    historyTile(unit: unit)
                 case .temperatures:
                     SensorsTemperaturesTile(
                         groups: sensorGroups(model.sensors, hidden: preferences.hiddenGroups), sensors: model.sensors,
@@ -61,7 +75,7 @@ struct SensorsDetailView: View {
         String(localized: "Show all \(count) sensors", bundle: .module)
     }
 
-    private var historyTile: some View {
+    private func historyTile(unit: TemperatureUnit) -> some View {
         let series = ChartSeries(
             id: "hottest", color: GaugeColor.temperature, label: Self.resource("Hottest"),
             values: model.history.elements)
@@ -69,7 +83,8 @@ struct SensorsDetailView: View {
             HistoryChart(
                 series: [series],
                 range: SensorsMonitor.temperatureRange, stacked: false, label: Self.resource("Temperature history"),
-                format: { [unit] in Formatters.temperature(celsius: $0, unit: unit) }, isAvailable: hottest != nil)
+                format: { [unit] in Formatters.temperature(celsius: $0, unit: unit) },
+                isAvailable: model.loadState != .unavailable)
             LegendRow(items: [legendItem])
         }
     }
@@ -78,9 +93,10 @@ struct SensorsDetailView: View {
         LegendItem(color: GaugeColor.temperature, label: Self.resource("Hottest"), value: legendValue)
     }
 
-    /// The legend value: empty while loading (the dot and label stay), "—" when unavailable.
-    private var legendValue: String {
-        if let hottest { return Formatters.temperature(celsius: hottest.celsius, unit: unit) }
+    /// The legend value in the current unit: empty while loading (the dot and label stay),
+    /// "—" when unavailable or when no CPU, GPU or SoC sensor exists.
+    var legendValue: String {
+        if let hottest { return Formatters.temperature(celsius: hottest.celsius, unit: temperatureUnit()) }
         return model.loadState == .loading ? "" : "—"
     }
 

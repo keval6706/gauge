@@ -64,7 +64,7 @@ private struct SensorsDetailPreview: View {
     }
 
     var body: some View {
-        SensorsDetailView(model: model, preferences: preferences, unit: .celsius)
+        SensorsDetailView(model: model, preferences: preferences, temperatureUnit: { .celsius })
             .task {
                 for _ in 0..<sampleCount {
                     await model.sample()
