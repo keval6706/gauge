@@ -1,6 +1,6 @@
 # Adding a feature
 
-A feature is a self-contained module that adds one or more items to the menu bar and a popover with details. `CPUFeature` is the reference implementation and the walkthrough below; copy its layout. (The design spec planned a small "Uptime" example for this guide; the real CPU feature replaced it, so the guide describes code that ships.) This guide describes what is in the code today. Read [ARCHITECTURE.md](ARCHITECTURE.md) first.
+A feature is a self-contained module that adds one or more items to the menu bar and a popover with details. `CPUFeature` is the reference implementation and the walkthrough below; copy its layout. This guide describes what is in the code today. Read [ARCHITECTURE.md](ARCHITECTURE.md) first.
 
 ## Naming
 
@@ -18,8 +18,11 @@ Adding a feature touches only the Swift package; the Xcode project never changes
 2. **Package.swift** in `Packages/GaugeKit`: add the feature's target and test target, and add the feature to the `GaugeFeatures` target's dependencies.
 
    ```swift
-   .target(name: "MemoryFeature", dependencies: ["GaugeCore", "GaugeUI", "SystemKit"]),
-   .testTarget(name: "MemoryFeatureTests", dependencies: ["MemoryFeature", "GaugeCore", "SystemKit"]),
+   .target(
+       name: "MemoryFeature", dependencies: ["GaugeCore", "GaugeUI", "SystemKit"],
+       resources: [.process("Resources/Localizable.xcstrings")]),
+   .testTarget(
+       name: "MemoryFeatureTests", dependencies: ["MemoryFeature", "GaugeCore", "GaugeUI", "SystemKit"]),
    // ...
    .target(name: "GaugeFeatures", dependencies: ["GaugeUI", "CPUFeature", "MemoryFeature"]),
    ```
@@ -33,13 +36,14 @@ Adding a feature touches only the Swift package; the Xcode project never changes
    }
    ```
 
-`GaugeFeaturesTests` then checks the new feature automatically: feature ids and menu bar item ids must be unique across the app, and every feature needs at least one item with at least one style.
+`GaugeFeaturesTests` then checks the new feature automatically: feature ids and menu bar item ids must be unique across the app, and every feature has at least one item.
 
 ## Module layout (CPUFeature as the template)
 
 ```
 CPUFeature/
 ├── CPUMonitor.swift            the Feature-conforming class, its menu bar item and menu items
+├── LocalizedStringResource+Module.swift  the `.cpuFeature` bundle helper (see Localization)
 ├── CPUPreferences.swift        the dropdown's options (@Observable, persisted, with onChange)
 ├── Reader/
 │   ├── CPUReading.swift        CPUReading protocol, CPUSnapshot, SystemCPUReader (calls SystemKit)
@@ -59,12 +63,13 @@ CPUFeature/
 
 Work through it in this order:
 
-1. **Reader.** Define a `Sendable` protocol (`CPUReading`) with one blocking `read` that returns an immutable snapshot `struct` and may throw. Provide a real implementation that calls `SystemKit`. If you need a new system call, add it to `SystemKit` (public API preferred; see [PRIVATE_APIS.md](PRIVATE_APIS.md) for private ones) and keep `IOKit` out of the feature module.
-2. **Calculator.** Put all arithmetic (rates, percentages, ranking) in pure functions over snapshots, such as `cpuUsage(from:to:processLimit:)`. Handle counter wrap-around, zero elapsed time and mismatched shapes.
-3. **Model.** A `@MainActor @Observable final class` holding the latest value, a `RingBuffer` for history and a `SampleStatus`. Expose `sample() async`. See "Threading" below.
-4. **Views.** Build the dropdown from the shared GaugeUI parts (see "The dropdown" below). Render the model only; views never read the system. The menu bar needs no view of its own: the app renders every item with the shared `MenuBarLabel`.
-5. **Preferences** (if the dropdown has options). A `@MainActor @Observable` class like `CPUPreferences`, backed by `UserDefaults`, with an `@ObservationIgnored var onChange` callback invoked from each property's `didSet`. The monitor owns it and assigns `onChange` to react to changes that affect sampling (for example turning per-process sampling on or off); views and the settings rows observe it directly. Copy this pattern.
-6. **Monitor.** The class conforming to `Feature` that wires it together.
+1. **Bundle helper.** Add `<Name>Feature/LocalizedStringResource+Module.swift` (copy `CPUFeature`'s) so strings outside views can name the module's bundle; see Localization.
+2. **Reader.** Define a `Sendable` protocol (`CPUReading`) with one blocking `read` that returns an immutable snapshot `struct` and may throw. Provide a real implementation that calls `SystemKit`. If you need a new system call, add it to `SystemKit` (public API preferred; see [PRIVATE_APIS.md](PRIVATE_APIS.md) for private ones) and keep `IOKit` out of the feature module.
+3. **Calculator.** Put all arithmetic (rates, percentages, ranking) in pure functions over snapshots, such as `cpuUsage(from:to:processLimit:)`. Handle counter wrap-around, zero elapsed time and mismatched shapes.
+4. **Model.** A `@MainActor @Observable final class` holding the latest value, a `RingBuffer` for history and a `SampleStatus`. Expose `sample() async`. See "Threading" below.
+5. **Views.** Build the dropdown from the shared GaugeUI parts (see "The dropdown" below). Render the model only; views never read the system. The menu bar needs no view of its own: the app renders every item with the shared `MenuBarLabel`.
+6. **Preferences** (if the dropdown has options). A `@MainActor @Observable` class like `CPUPreferences`, backed by `UserDefaults`, with an `@ObservationIgnored var onChange` callback invoked from each property's `didSet`. The monitor owns it and assigns `onChange` to react to changes that affect sampling (for example turning per-process sampling on or off); views and the settings rows observe it directly. Copy this pattern.
+7. **Monitor.** The class conforming to `Feature` that wires it together.
 
 ## The `Feature` contract
 
@@ -89,14 +94,14 @@ The app (`StatusBarController`) drives the lifecycle; do not start sampling in `
 
 - **`isAvailable`** is read each time the app reloads its status items (at launch and whenever settings change) and when the Settings window lists features. It must be cheap, side-effect free and, in practice, stable for the process lifetime. An unavailable feature is never started and has no items.
 - **`start(sampler:)`** is called when the first of the feature's items becomes visible, and not again until after `stop()`. Subscribe with `sampler.subscribe { ... }` and keep the returned `SamplerSubscription`. Calling `start` twice must replace the old subscription, not stack a second one.
-- **Show data promptly.** A feature can be started long after the sampler (the user enables its item in Settings), so do not wait up to one interval for the next tick: in `start(sampler:)`, reset the model's previous snapshot and take one sample right away (`Task { await model.sample() }`). The reset matters after a `stop()`: without it the first value after a restart would be averaged over the whole pause. Do the same in `detailDidOpen()` so the popover fills in at once. `CPUMonitor` does both; `CPUModel` also drops a snapshot taken less than `minimumInterval` (250 ms) after the previous one, because such a short interval cannot be measured reliably.
+- **Show data promptly.** In `start(sampler:)`, reset the model's previous snapshot and take one sample right away (`Task { await model.sample() }`); without the reset the first value after a `stop()` would be averaged over the whole pause. Do the same in `detailDidOpen()`. `CPUMonitor` does both; `CPUModel` also drops a snapshot taken less than `minimumInterval` (250 ms) after the previous one, because such a short interval cannot be measured reliably.
 - **`stop()`** is called when the feature's last item is hidden. Cancel and release the subscription so no further reads happen.
 - **`detailDidOpen()`** is called after the popover has been shown, and **`detailDidClose()`** after it has closed (`NSPopoverDelegate.popoverDidShow` / `popoverDidClose`). Use them to switch expensive work on and off (`CPUMonitor` turns per-process sampling on only while the popover is open). If an item is removed while its popover is open, `detailDidClose()` is still called. A popover exists only for a feature with visible items, so the feature has already been started; treat the two calls as simple on/off toggles.
 - Everything above happens on the main actor.
 
 ### IDs and keys
 
-- `FeatureID` and every `MenuBarItem.id` must be **unique across the whole app and stable forever**. They are persisted: item ids become `UserDefaults` keys `item.<id>.enabled` and `item.<id>.style` and the status item autosave name `gauge.<id>`. Renaming an id silently resets the user's choices. Use short lowercase ids (`"cpu"`).
+- `FeatureID` and every `MenuBarItem.id` must be **unique across the whole app and stable forever**. They are persisted: item ids become `UserDefaults` keys (the full list is under "Settings keys" in [ARCHITECTURE.md](ARCHITECTURE.md#settings-keys)) and the status item autosave name `gauge.<id>`. Renaming an id silently resets the user's choices. Use short lowercase ids (`"cpu"`).
 - A feature that contributes several items (for example temperature and fans) gives each its own id; each item has its own `reading`.
 
 ### `MenuBarItem` and `MenuBarReading`
@@ -117,12 +122,13 @@ MenuBarItem(
 }
 ```
 
-- `supportedStyles` defaults to every style. List fewer only when some make no sense; **the first entry is the default** and a stored style the item does not support falls back to it. An empty list becomes `[.value]`.
-- `caption` is the short word above the value in Label & Value; `summary` is the sentence under "Show in Menu Bar" in Settings; `tint` colours the item's tile in Settings only, never the menu bar.
-- `widestValueText` is the widest text the value can show, formatted for the user's locale. The label sizes its slot from it, so the item's width never changes as values change. It must be at least as wide as "—".
-- `warningRule` is `nil` for items with no meaningful limit. Otherwise it gives the comparison (`.above` or `.below`), the slider range and step, and the default threshold and on/off state; Settings shows the slider and the label turns system red only when the rule is enabled and `warningValue` is at or past the threshold. `formatThreshold` formats that threshold in the item's unit.
-- The `reading` closure returns a `MenuBarReading`: `valueText` and `fraction` are `nil` when there is no value; `history` and `historyRange` feed the graph style; `warningValue` is what the rule compares. Read the `@Observable` model inside the closure so the label stays live, and capture the model, not `self`.
-- `defaultEnabled` is used until the user changes the toggle. Non-essential features should default to `false`.
+Field meanings are in [ARCHITECTURE.md](ARCHITECTURE.md#guiui-parts). What to remember:
+
+- **The first `supportedStyles` entry is the default**; list fewer than all five only when some make no sense.
+- `widestValueText` must be at least as wide as "—", or the width will change when the value goes missing.
+- `warningRule` is `nil` for items with no meaningful limit (see "Warning rules" below).
+- Read the `@Observable` model inside the `reading` closure so the label stays live, and capture the model, not `self`.
+- Non-essential features should set `defaultEnabled: false`.
 - Menu bar content is template-style (the menu bar's foreground colour); the only colour is the warning red.
 
 ### Missing values
@@ -137,7 +143,7 @@ Every popover is a `DropdownContainer` (320 pt wide, as tall as its content, cap
 2. **Header.** `DropdownHeader(title:context:value:unit:)`: feature name, a context line (CPU: chip name and core count) and the big value. For two headline numbers use the `values: [StackedValue]` initialiser.
 3. **Graph tile.** `Tile(title: nil) { HistoryChart(...) }`, plus a `LegendRow` of `LegendItem`s beneath it (a `LegendItem` colour is optional). Use `MirroredChart` for paired up/down series such as download and upload.
 4. **One or two detail tiles.** `Tile(title:qualifier:)` with your own content, such as `CPUCoresTile` or `CPUProcessesTile`. Rows of processes are `ProcessRow`s; call `ProcessIconCache.shared.retain(pids:)` with the visible pids each update so the icon cache stays bounded. Keep layout maths in pure, tested functions (`CPUCoreBar.bars`), and let a `visibleTiles`-style helper decide which tiles the preferences turn on.
-5. **Menu items.** Return `DropdownMenuItem`s from `menuItems`; the app renders them as `MenuItemRow`s. End a title with "…" if it opens another window or app.
+5. **Menu items.** Return `DropdownMenuItem`s from `menuItems`; the app renders them as `MenuItemRow`s. The optional `shortcut: KeyboardShortcut?` is shown on the right and bound while the dropdown is open. End a title with "…" if it opens another window or app.
 
 Tiles must not add their own shadows, borders or backgrounds; `Tile` supplies the quaternary fill, corner radius and padding.
 
@@ -160,7 +166,7 @@ Give each dropdown a `#Preview` (see `CPUDetailPreviews.swift`) fed by a fake re
 
 ## Warning rules
 
-To let an item turn red: set `warningRule` on the `MenuBarItem` (range and default threshold in the units `warningValue` uses), set `warningValue` in the reading, and pass a `formatThreshold` for the slider label. Settings shows the toggle and slider automatically and persists them as `item.<id>.warning.enabled` and `item.<id>.warning.threshold` (missing keys fall back to the rule's defaults). You write no UI for it.
+A `WarningRule` gives the comparison (`.above` or `.below`), the slider range and step, and the default threshold and on/off state. To let an item turn red, set `warningRule` on the `MenuBarItem` (in the units `warningValue` uses), set `warningValue` in the reading, and pass a `formatThreshold` for the slider label. The label turns system red only when the rule is enabled and the value is at or past the threshold, never while unavailable. Settings shows the toggle and slider and persists them; you write no UI for it.
 
 ## Threading
 
@@ -184,7 +190,15 @@ User-facing strings live in the module's own String Catalog, `Sources/<Name>Feat
 Text("Total", bundle: .module)
 Text("Core \(index + 1)", bundle: .module)                 // catalog key "Core %lld"
 .accessibilityLabel(Text("CPU history", bundle: .module))
-public static let displayName = LocalizedStringResource("CPU", bundle: .atURL(Bundle.module.bundleURL))
+public static let displayName = LocalizedStringResource("CPU", bundle: .cpuFeature)
+```
+
+`LocalizedStringResource` has no `.module` shorthand, so each feature defines its bundle once in `LocalizedStringResource+Module.swift`:
+
+```swift
+extension LocalizedStringResource.BundleDescription {
+    static var memoryFeature: Self { .atURL(Bundle.module.bundleURL) }
+}
 ```
 
 This includes accessibility labels and Swift Charts value labels. Use `Text(verbatim:)` for symbols such as "—". SwiftPM does not extract keys automatically: add each new key to the catalog by hand (or open the catalog in Xcode).

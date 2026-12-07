@@ -51,7 +51,7 @@ Features describe; `GaugeUI` renders, so every feature looks the same. Features 
 
 **`MenuBar/`** (who renders what: the app's `StatusBarController` hosts `LiveMenuBarLabel` in each status item).
 
-- `MenuBarItem`: the feature's description of one item (id, title, caption, summary, symbol, tint, supported styles, `widestValueText`, optional `WarningRule`, `formatThreshold`) plus a `reading` closure.
+- `MenuBarItem`: the feature's description of one item, plus a `reading` closure. `caption` is the short word above the value in Label & Value; `summary` is the sentence under "Show in Menu Bar" in Settings; `tint` colours the item's tile in Settings only, never the menu bar; `supportedStyles` lists the styles offered, the first being the default (a stored style not supported falls back to it); `widestValueText` is the widest value text, locale-formatted, from which the label's slot width is fixed; `warningRule` (an optional `WarningRule`) and `formatThreshold` drive the red warning and its Settings slider.
 - `MenuBarReading`: the current value text, fraction, history and warning value.
 - `MenuBarOptions`: the user's choices for the item (`style`, `showValue`, warning on/off and threshold), read from `SettingsStore`.
 - `MenuBarLabel` / `LiveMenuBarLabel`: render an item's reading in one of five `MenuBarStyle` cases (`value`, `labelValue`, `graph`, `ring`, `bar`) using `Sparkline` and the meter views, in the menu bar's foreground colour (system red past a `WarningRule`), in a fixed-width slot sized from `widestValueText`.
@@ -89,7 +89,7 @@ Readers throw typed errors (`SystemKitError`). Models catch them, keep the last 
 - The UI, `Feature` objects, models and the `Sampler` are all `@MainActor`. `Sampler` runs one `Task` loop on the main actor.
 - Blocking reads run off the main actor (`Task.detached(priority: .utility)` inside the model), return a `Sendable` snapshot, and the model assigns its state back on the main actor.
 - Expensive reads happen only when needed: `CPUModel.includeProcesses` is switched on by `detailDidOpen()` and off by `detailDidClose()`, so process enumeration runs only while the popover is open.
-- Features show data promptly: `start(sampler:)` resets the model's previous snapshot and samples at once, and `detailDidOpen()` samples at once, instead of waiting for the next tick.
+- Features show data promptly instead of waiting for the next tick; see [ADDING_A_FEATURE.md](ADDING_A_FEATURE.md#lifecycle).
 - The package builds in Swift 6 language mode with strict concurrency; shared types are `Sendable` or main-actor isolated.
 
 ## App layer
@@ -100,7 +100,7 @@ Readers throw typed errors (`SystemKitError`). Models catch them, keep the last 
 - `StatusBarController` creates one `NSStatusItem` per enabled `MenuBarItem` of every available feature, each opening its feature's `detailView` in a transient `NSPopover`. It starts a feature when its first item is shown, stops it when its last item is hidden, and forwards popover show/close to `detailDidOpen()` / `detailDidClose()`. `NSStatusItem` and `NSPopover` are used instead of SwiftUI `MenuBarExtra` because scenes cannot be generated from an array and give no open/close callbacks.
 - When no feature item is shown, `StatusBarController` shows one fallback status item (`FallbackStatusItem`, a gauge SF Symbol) whose standard menu offers **Gauge Settings…** and **Quit Gauge**, so the user is never locked out. Reopening the app (Finder, Spotlight) also opens Settings (`AppDelegate.applicationShouldHandleReopen`).
 - SwiftUI's `openSettings` action exists only in a view's environment. AppKit callers use `StatusBarController.openSettings()`, which bumps an observable `SettingsOpener`; an invisible `SettingsOpenerView`, kept inside a status item button, reacts by calling `openSettings`. `SettingsActivation` makes the window come to the front.
-- `SettingsView` and its panes follow the System Settings pattern (sidebar list, grouped `Form`). The window is a standard SwiftUI `Settings` scene. Each item page has a Menu Bar Style group, whose spacing (14 / 14 / 16 / 14 pt) is set by named constants in `StylePicker` and `ItemSettingsPane`, with `FormRowInsetReader` aligning it to the form's rows; and a "Dropdown" group whose header the page owns and whose rows come from `Feature.settingsView`.
+- `SettingsView` and its panes follow the System Settings pattern (sidebar list, grouped `Form`). The window is a standard SwiftUI `Settings` scene. Each item page has a Menu Bar Style group, whose spacing follows the user-pinned spacing rule (see the Settings task in [the plan](plans/2026-12-07-gauge-native-ui.md)) through named constants in `MenuBarPreview` (`topMargin`, `horizontalMargin`) and `StylePicker` (`topSpacing`, `horizontalMargin`, `bottomMargin`), which `ItemSettingsPane` only consumes, with `FormRowInsetReader` aligning the group to the form's rows; and a "Dropdown" group whose header the page owns and whose rows come from `Feature.settingsView`.
 
 ## Settings keys
 
