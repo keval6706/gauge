@@ -23,7 +23,8 @@ public struct ShowHistoryOnHoverAction {
     public let feature: FeatureID
     /// The feature's history charts, top to bottom.
     public let charts: [HistoryChartSpec]
-    let selection: HistoryRangeSelection
+    /// The range, shared by every dropdown so it is kept for the session.
+    public let selection: HistoryRangeSelection
     let load: HistoryLoader
     let openSettings: @MainActor () -> Void
 

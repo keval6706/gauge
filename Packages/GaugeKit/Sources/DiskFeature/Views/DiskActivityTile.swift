@@ -23,7 +23,7 @@ struct DiskActivityTile: View {
                 peak: Self.peak(history), label: Self.resource("Disk activity"),
                 format: { Formatters.bytesPerSecond($0) }, isAvailable: rates != nil
             )
-            .opensHistory(of: DiskMonitor.id)
+            .showsHistoryOnHover(of: DiskMonitor.id)
             LegendRow(items: [
                 LegendItem(
                     color: GaugeColor.diskRead, label: Self.resource("Read"), value: rate(rates?.readBytesPerSecond)),

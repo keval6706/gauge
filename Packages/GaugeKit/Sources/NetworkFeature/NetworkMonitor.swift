@@ -149,7 +149,8 @@ public final class NetworkMonitor: Feature {
     /// The stored series of the download rate, bytes per second.
     static let downloadSeriesKey = "network.download"
 
-    /// One chart: upload above the zero line and download mirrored below it (spec §8.4).
+    /// One chart: download above the zero line and upload mirrored below it, as in the
+    /// dropdown's graph and the approved hover popover.
     public var historyCharts: [HistoryChartSpec] {
         let upload = HistoryLine(
             seriesKey: Self.uploadSeriesKey, label: LocalizedStringResource("Upload", bundle: .networkFeature),
@@ -158,7 +159,7 @@ public final class NetworkMonitor: Feature {
             seriesKey: Self.downloadSeriesKey, label: LocalizedStringResource("Download", bundle: .networkFeature),
             color: GaugeColor.download)
         let chart = HistoryChartSpec(
-            id: "network", title: Self.displayName, layout: .mirrored(up: upload, down: download),
+            id: "network", title: Self.displayName, layout: .mirrored(up: download, down: upload),
             scale: .peak(floor: NetworkModel.chartFloor), format: { RateFormat.rate($0) })
         return [chart]
     }

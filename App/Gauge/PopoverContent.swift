@@ -12,6 +12,8 @@ struct PopoverContent: View {
     let menuItems: [DropdownMenuItem]
     /// The visible height of the status item's screen, set each time the popover is shown.
     let visibleHeight: CGFloat?
+    /// Shows the feature's history on hover over its graph; nil while it can't be shown.
+    let historyHover: ShowHistoryOnHoverAction?
     /// Closes the popover after a menu item's action runs.
     let dismiss: @MainActor () -> Void
 
@@ -24,7 +26,17 @@ struct PopoverContent: View {
 
     /// A copy of this content for a popover opening on a screen `visibleHeight` points tall.
     func onScreen(ofVisibleHeight visibleHeight: CGFloat?) -> PopoverContent {
-        PopoverContent(detail: detail, menuItems: menuItems, visibleHeight: visibleHeight, dismiss: dismiss)
+        PopoverContent(
+            detail: detail, menuItems: menuItems, visibleHeight: visibleHeight, historyHover: historyHover,
+            dismiss: dismiss)
+    }
+
+    /// A copy of this content whose graph shows history on hover with `historyHover`, or
+    /// doesn't when nil.
+    func showingHistory(_ historyHover: ShowHistoryOnHoverAction?) -> PopoverContent {
+        PopoverContent(
+            detail: detail, menuItems: menuItems, visibleHeight: visibleHeight, historyHover: historyHover,
+            dismiss: dismiss)
     }
 
     var body: some View {
@@ -41,6 +53,7 @@ struct PopoverContent: View {
         .frame(width: DropdownContainer<EmptyView, EmptyView>.width)
         .environment(\.dropdownVisibleHeight, visibleHeight)
         .environment(\.dropdownMenuItemCount, menuItems.count + 1)
+        .environment(\.showHistoryOnHover, historyHover)
         .background { quitShortcut }
     }
 

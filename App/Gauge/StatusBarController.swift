@@ -1,6 +1,7 @@
 import AppKit
 import GaugeCore
 import GaugeUI
+import HistoryKit
 import OSLog
 import SwiftUI
 
@@ -34,12 +35,17 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
     private let activator: any DropdownActivating
     /// Hosts `SettingsOpenerView`; it lives in whichever status item button exists.
     private let settingsHelper: NSHostingView<SettingsOpenerView>
+    /// Records history; nil when the dropdowns never show it.
+    private let historyRecorder: HistoryRecorder?
+    /// The range picked in any history popover, kept for the session.
+    private let historySelection = HistoryRangeSelection()
 
     init(
         features: [any Feature], settings: SettingsStore, sampler: Sampler,
-        activator: any DropdownActivating = AppDropdownActivator()
+        historyRecorder: HistoryRecorder? = nil, activator: any DropdownActivating = AppDropdownActivator()
     ) {
         self.features = features
+        self.historyRecorder = historyRecorder
         self.activator = activator
         self.settings = settings
         self.sampler = sampler
@@ -60,6 +66,9 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
     /// shown items changes, every item is removed and created again right to left. An item
     /// turned on later then lands in its place instead of at the far left.
     func reload() {
+        #if DEBUG
+            defer { runHistoryHoverDemoIfAsked() }
+        #endif
         var wanted: [(item: MenuBarItem, feature: any Feature)] = []
         for feature in features where feature.isAvailable {
             let shown = feature.menuBarItems.filter {
@@ -71,6 +80,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         let wantedIDs = wanted.map(\.item.id)
         if wantedIDs == displayedItemIDs {
             for (item, _) in wanted { restyle(item) }
+            entries.values.forEach(refreshHistoryHover)
         } else {
             removeAllItems()
             for (item, feature) in wanted.reversed() { create(item, of: feature) }
@@ -199,7 +209,8 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         popover.behavior = .transient
         popover.delegate = self
         let content = PopoverContent(
-            detail: feature.detailView, menuItems: feature.menuItems, visibleHeight: nil
+            detail: feature.detailView, menuItems: feature.menuItems, visibleHeight: nil,
+            historyHover: historyHoverAction(for: feature)
         ) { [weak popover] in
             popover?.performClose(nil)
         }
@@ -218,14 +229,58 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         } else {
             // Cap the dropdown for the screen this status item is on, not the main screen.
             // Set synchronously on the root view so the popover opens at its final size.
-            entry.popoverContent.rootView = entry.popoverContent.rootView.onScreen(
-                ofVisibleHeight: sender.window?.screen?.visibleFrame.height)
+            // History is checked again on every open: the store opens after launch.
+            entry.popoverContent.rootView = entry.popoverContent.rootView
+                .onScreen(ofVisibleHeight: sender.window?.screen?.visibleFrame.height)
+                .showingHistory(historyHoverAction(for: entry.feature))
             DropdownActivation.open(with: activator) {
                 entry.popover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
             } window: {
                 entry.popover.contentViewController?.view.window
             }
         }
+    }
+
+    // MARK: - History
+
+    /// What resting the pointer on `feature`'s dropdown graph does: show its history beside the
+    /// dropdown, or nil (the graph stays a plain graph) while history is off, the store isn't
+    /// open, or the feature has no history charts.
+    func historyHoverAction(for feature: any Feature) -> ShowHistoryOnHoverAction? {
+        let charts = feature.historyCharts
+        guard let historyRecorder, historyRecorder.isEnabled, historyRecorder.isAvailable, !charts.isEmpty else {
+            return nil
+        }
+        return ShowHistoryOnHoverAction(
+            feature: type(of: feature).id, charts: charts, selection: historySelection,
+            load: HistoryHoverLoading.loader(recorder: historyRecorder)
+        ) { [weak self] in
+            self?.openSettings()
+        }
+    }
+
+    #if DEBUG
+        private var didRunHistoryHoverDemo = false
+
+        /// `-history.hoverDemo <feature id>` (DEBUG builds only) opens that feature's dropdown
+        /// shortly after launch, where its graph plays a scripted hover (``HistoryHoverDemo``).
+        private func runHistoryHoverDemoIfAsked() {
+            guard !didRunHistoryHoverDemo, let feature = HistoryHoverDemo.feature else { return }
+            didRunHistoryHoverDemo = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+                guard let self,
+                    let button = self.entries.values.first(where: { type(of: $0.feature).id == feature })?
+                        .statusItem.button
+                else { return }
+                self.togglePopover(button)
+            }
+        }
+    #endif
+
+    /// Re-reads whether `entry`'s graph shows history, after history was turned on or off.
+    private func refreshHistoryHover(_ entry: Entry) {
+        entry.popoverContent.rootView = entry.popoverContent.rootView.showingHistory(
+            historyHoverAction(for: entry.feature))
     }
 
     private func feature(for popover: NSPopover) -> (any Feature)? {

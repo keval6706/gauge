@@ -26,12 +26,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let settings = SettingsStore()
         let features = FeatureRegistry.makeAll()
         let sampler = Sampler(interval: settings.interval)
-        let controller = StatusBarController(
-            features: features, settings: settings, sampler: sampler)
         let historyRecorder = HistoryRecorder(
             sources: features, isEnabled: settings.keepsHistory,
             openStore: { await Self.openHistoryStore() },
             deleteFiles: { try await Self.deleteHistoryFiles() })
+        let controller = StatusBarController(
+            features: features, settings: settings, sampler: sampler, historyRecorder: historyRecorder)
         self.sampler = sampler
         self.statusBarController = controller
         self.historyRecorder = historyRecorder

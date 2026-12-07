@@ -25,7 +25,9 @@ struct NetworkHistoryTile: View {
                     id: "upload", color: GaugeColor.upload, label: Self.resource("Upload"),
                     values: model.uploadHistory.elements),
                 peak: model.chartPeak, label: Self.resource("Network history"),
-                format: { RateFormat.rate($0) }, isAvailable: usage != nil)
+                format: { RateFormat.rate($0) }, isAvailable: usage != nil
+            )
+            .showsHistoryOnHover(of: NetworkMonitor.id)
             LegendRow(items: [
                 LegendItem(color: GaugeColor.download, label: Self.resource("Download"), value: rate(usage?.download)),
                 LegendItem(color: GaugeColor.upload, label: Self.resource("Upload"), value: rate(usage?.upload)),

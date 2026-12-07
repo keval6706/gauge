@@ -86,7 +86,7 @@ struct SensorsDetailView: View {
                 format: { [unit] in Formatters.temperature(celsius: $0, unit: unit) },
                 isAvailable: model.loadState != .unavailable
             )
-            .opensHistory(of: SensorsMonitor.id)
+            .showsHistoryOnHover(of: SensorsMonitor.id)
             LegendRow(items: [legendItem])
         }
     }

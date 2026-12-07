@@ -92,7 +92,9 @@ import Testing
         monitor.stop()
     }
 
-    @Test func historyChartIsMirroredUploadAboveDownload() throws {
+    /// Download above and upload below, as in the dropdown's graph and the approved hover
+    /// prototype.
+    @Test func historyChartIsMirroredDownloadAboveUpload() throws {
         let (monitor, _) = try makeMonitor([])
         #expect(monitor.historyCharts.count == 1)
         let chart = try #require(monitor.historyCharts.first)
@@ -102,10 +104,10 @@ import Testing
             Issue.record("Expected a mirrored layout, got \(chart.layout)")
             return
         }
-        #expect(up.seriesKey == "network.upload")
-        #expect(String(localized: up.label) == "Upload")
-        #expect(down.seriesKey == "network.download")
-        #expect(String(localized: down.label) == "Download")
+        #expect(up.seriesKey == "network.download")
+        #expect(String(localized: up.label) == "Download")
+        #expect(down.seriesKey == "network.upload")
+        #expect(String(localized: down.label) == "Upload")
         #expect(chart.scale == .peak(floor: 1_000_000))
         #expect(chart.format(2_000_000) == RateFormat.rate(2_000_000))
     }

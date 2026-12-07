@@ -23,7 +23,7 @@ struct MemoryPressureTile: View {
                 range: 0...1, stacked: false, label: resource("Memory pressure history"),
                 isAvailable: usage != nil
             )
-            .opensHistory(of: MemoryMonitor.id)
+            .showsHistoryOnHover(of: MemoryMonitor.id)
             LegendRow(items: [
                 LegendItem(color: color, label: resource("Pressure"), value: percent(usage?.pressureFraction))
             ])

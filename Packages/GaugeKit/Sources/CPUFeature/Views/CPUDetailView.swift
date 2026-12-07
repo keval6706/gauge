@@ -70,7 +70,7 @@ struct CPUDetailView: View {
                 ],
                 range: 0...1, stacked: true, label: Self.resource("CPU history"), isAvailable: load != nil
             )
-            .opensHistory(of: CPUMonitor.id)
+            .showsHistoryOnHover(of: CPUMonitor.id)
             LegendRow(items: [
                 LegendItem(color: GaugeColor.systemLoad, label: Self.resource("System"), value: percent(load?.system)),
                 LegendItem(color: GaugeColor.userLoad, label: Self.resource("User"), value: percent(load?.user)),
