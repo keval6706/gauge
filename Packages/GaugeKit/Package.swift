@@ -37,7 +37,7 @@ let package = Package(
             name: "CPUFeature", dependencies: ["GaugeCore", "GaugeUI", "SystemKit"],
             resources: [.process("Resources/Localizable.xcstrings")]),
         .testTarget(
-            name: "CPUFeatureTests", dependencies: ["CPUFeature", "GaugeCore", "SystemKit"]),
+            name: "CPUFeatureTests", dependencies: ["CPUFeature", "GaugeCore", "GaugeUI", "SystemKit"]),
         // The feature registry: depends on every feature module (one entry per feature).
         .target(name: "GaugeFeatures", dependencies: ["GaugeUI", "CPUFeature"]),
         .testTarget(name: "GaugeFeaturesTests", dependencies: ["GaugeFeatures", "GaugeUI"]),

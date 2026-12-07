@@ -37,16 +37,3 @@ struct FeatureSettingsPane: View {
         Binding(get: { model.style(item) }, set: { model.setStyle($0, item) })
     }
 }
-
-extension MenuBarStyle {
-    /// User-visible name shown in the style picker.
-    var displayName: LocalizedStringResource {
-        switch self {
-        case .value: "Symbol & Value"
-        case .labelValue: "Label & Value"
-        case .graph: "Graph"
-        case .ring: "Ring"
-        case .bar: "Bar"
-        }
-    }
-}

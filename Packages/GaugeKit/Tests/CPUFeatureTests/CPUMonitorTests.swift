@@ -1,4 +1,5 @@
 import GaugeCore
+import GaugeUI
 import Testing
 
 @testable import CPUFeature
@@ -37,7 +38,30 @@ import Testing
         // Resolved from the module's string catalog, not the app's.
         #expect(String(localized: CPUMonitor.displayName) == "CPU")
         #expect(monitor.menuBarItems.map(\.id) == ["cpu"])
-        #expect(monitor.menuBarItems.first?.supportedStyles == [.value, .graph, .ring, .bar])
+        let item = monitor.menuBarItems.first
+        #expect(item?.supportedStyles == MenuBarStyle.allCases)
+        #expect(item?.widestValueText == "100%")
+        #expect(
+            item?.warningRule
+                == WarningRule(
+                    comparison: .above, range: 0.5...1, step: 0.05, defaultThreshold: 0.9, defaultEnabled: false))
+    }
+
+    @Test func menuBarReadingIsUnavailableUntilLoadIsKnown() async throws {
+        let monitor = CPUMonitor(
+            reader: FakeCPUReader([
+                .success(snapshot(busy: 0, idle: 0, at: 0)), .success(snapshot(busy: 10, idle: 30, at: 1)),
+            ]))
+        let item = try #require(monitor.menuBarItems.first)
+        #expect(item.reading() == MenuBarReading(valueText: nil, fraction: nil, history: [], warningValue: nil))
+
+        await monitor.model.sample()
+        await monitor.model.sample()
+        #expect(
+            item.reading()
+                == MenuBarReading(
+                    valueText: Formatters.percent(0.25), fraction: 0.25, history: [0.25], historyRange: 0...1,
+                    warningValue: 0.25))
     }
 
     @Test func startSamplesOnTicksAndStopUnsubscribes() async {

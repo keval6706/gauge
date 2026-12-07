@@ -1,0 +1,66 @@
+import GaugeCore
+import SwiftUI
+
+/// A single item a feature can show in the menu bar.
+///
+/// The item describes *what* to show; ``MenuBarLabel`` decides *how*, so every feature
+/// renders every style the same way.
+@MainActor
+public struct MenuBarItem: Identifiable {
+    /// Unique identifier of the item, also its settings key.
+    public let id: String
+    /// User-visible title, shown in Settings and read by VoiceOver.
+    public let title: LocalizedStringResource
+    /// The short label above the value in the Label & Value style, for example "CPU".
+    public let caption: LocalizedStringResource
+    /// SF Symbol shown in the Symbol & Value style.
+    public let symbolName: String
+    /// Colour of the item's tile in Settings. Never used in the menu bar.
+    public let tint: Color
+    /// Whether the item is shown before the user customises anything.
+    public let defaultEnabled: Bool
+    /// Display styles the item can render; never empty, and the first is the default.
+    public let supportedStyles: [MenuBarStyle]
+    /// The widest value text expected, for example "100%". The value slot is sized
+    /// for it so the item's width doesn't change as values change.
+    public let widestValueText: String
+    /// When the item turns red, or `nil` if it has no meaningful limit.
+    public let warningRule: WarningRule?
+    /// Returns the current reading. Called while rendering, so values read from an
+    /// `@Observable` model keep the label live.
+    public let reading: @MainActor () -> MenuBarReading
+
+    /// Creates a menu bar item. An empty `supportedStyles` falls back to `[.value]`.
+    public init(
+        id: String,
+        title: LocalizedStringResource,
+        caption: LocalizedStringResource,
+        symbolName: String,
+        tint: Color,
+        defaultEnabled: Bool,
+        supportedStyles: [MenuBarStyle] = MenuBarStyle.allCases,
+        widestValueText: String,
+        warningRule: WarningRule? = nil,
+        reading: @escaping @MainActor () -> MenuBarReading
+    ) {
+        self.id = id
+        self.title = title
+        self.caption = caption
+        self.symbolName = symbolName
+        self.tint = tint
+        self.defaultEnabled = defaultEnabled
+        self.supportedStyles = supportedStyles.isEmpty ? [.value] : supportedStyles
+        self.widestValueText = widestValueText
+        self.warningRule = warningRule
+        self.reading = reading
+    }
+
+    /// Returns `stored` if this item supports it, otherwise the item's default style.
+    public func resolvedStyle(_ stored: MenuBarStyle?) -> MenuBarStyle {
+        guard let stored, supportedStyles.contains(stored) else { return defaultStyle }
+        return stored
+    }
+
+    /// The first supported style (`init` guarantees there is one).
+    var defaultStyle: MenuBarStyle { supportedStyles.first ?? .value }
+}

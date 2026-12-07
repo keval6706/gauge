@@ -30,15 +30,26 @@ public final class CPUMonitor: Feature {
     /// CPU counters exist on every supported Mac.
     public var isAvailable: Bool { true }
 
-    /// A single "CPU" item, available in every menu bar style.
+    /// A single "CPU" item showing total load, available in every menu bar style.
     public var menuBarItems: [MenuBarItem] {
         let item = MenuBarItem(
-            id: "cpu", title: Self.displayName, defaultEnabled: true,
-            supportedStyles: [.value, .graph, .ring, .bar]
-        ) { [model] style in
-            AnyView(CPUMenuBarLabel(model: model, style: style))
+            id: "cpu", title: Self.displayName, caption: Self.displayName, symbolName: Self.symbolName,
+            tint: .blue, defaultEnabled: true, widestValueText: "100%",
+            warningRule: WarningRule(
+                comparison: .above, range: 0.5...1, step: 0.05, defaultThreshold: 0.9, defaultEnabled: false)
+        ) { [model] in
+            Self.menuBarReading(model)
         }
         return [item]
+    }
+
+    /// The menu bar reading for `model`: total load, its history, and the load fraction
+    /// as the warning value.
+    static func menuBarReading(_ model: CPUModel) -> MenuBarReading {
+        let total = model.displayedLoad?.total
+        return MenuBarReading(
+            valueText: total.map { Formatters.percent($0) }, fraction: total,
+            history: model.history.elements, historyRange: 0...1, warningValue: total)
     }
 
     /// The popover detail view.

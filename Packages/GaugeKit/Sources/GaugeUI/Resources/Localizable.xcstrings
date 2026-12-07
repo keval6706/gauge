@@ -1,10 +1,25 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Bar" : {
+
+    },
+    "Graph" : {
+
+    },
+    "Label & Value" : {
+
+    },
     "No data" : {
 
     },
+    "Ring" : {
+
+    },
     "Sample" : {
+
+    },
+    "Symbol & Value" : {
 
     },
     "Trend" : {

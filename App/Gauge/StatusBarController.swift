@@ -70,15 +70,15 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
     // MARK: - Status items
 
     private func show(_ item: MenuBarItem, of feature: any Feature) {
-        let style = item.storedStyle(in: settings)
+        let options = item.options(in: settings)
         if let entry = entries[item.id] {
-            entry.hostingView.rootView = label(for: item, style: style, in: entry.statusItem)
+            entry.hostingView.rootView = label(for: item, options: options, in: entry.statusItem)
             return
         }
         let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         statusItem.autosaveName = "gauge.\(item.id)"
         let hostingView = StatusItemHostingView(
-            rootView: label(for: item, style: style, in: statusItem))
+            rootView: label(for: item, options: options, in: statusItem))
         if let button = statusItem.button {
             button.setAccessibilityLabel(String(localized: item.title))
             button.target = self
@@ -125,11 +125,11 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
     }
 
     /// The item's label, resizing the status item to fit whenever its width changes.
-    private func label(for item: MenuBarItem, style: MenuBarStyle, in statusItem: NSStatusItem)
+    private func label(for item: MenuBarItem, options: MenuBarOptions, in statusItem: NSStatusItem)
         -> AnyView
     {
         AnyView(
-            item.label(style)
+            LiveMenuBarLabel(item: item, options: options)
                 .fixedSize()
                 .padding(.horizontal, Self.labelPadding)
                 .frame(maxHeight: .infinity)
@@ -192,6 +192,17 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
     func popoverDidClose(_ notification: Notification) {
         guard let popover = notification.object as? NSPopover else { return }
         feature(for: popover)?.detailDidClose()
+    }
+}
+
+/// Renders `item` with a fresh reading on every update. Reading inside `body` lets
+/// Observation track the feature's model, so the label refreshes as samples arrive.
+private struct LiveMenuBarLabel: View {
+    let item: MenuBarItem
+    let options: MenuBarOptions
+
+    var body: some View {
+        MenuBarLabel(item: item, reading: item.reading(), options: options)
     }
 }
 

@@ -39,7 +39,7 @@ final class SettingsModel {
         self.intervalSeconds = Int(settings.interval.components.seconds)
         for item in self.features.flatMap(\.menuBarItems) {
             enabled[item.id] = settings.isEnabled(itemID: item.id, default: item.defaultEnabled)
-            styles[item.id] = item.storedStyle(in: settings)
+            styles[item.id] = item.options(in: settings).style
         }
     }
 

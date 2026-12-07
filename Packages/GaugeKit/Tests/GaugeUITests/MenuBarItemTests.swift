@@ -6,20 +6,21 @@ import Testing
 @testable import GaugeUI
 
 @Suite @MainActor struct MenuBarItemTests {
+    @Test func itemsOfferAllStylesByDefault() {
+        let item = MenuBarItem.fixture()
+        #expect(item.supportedStyles == MenuBarStyle.allCases)
+        #expect(item.resolvedStyle(nil) == .value)
+    }
+
     @Test func resolvedStyleFallsBackToFirstSupported() {
-        let item = MenuBarItem(
-            id: "x", title: "X", defaultEnabled: true, supportedStyles: [.value, .ring]
-        ) { _ in AnyView(EmptyView()) }
+        let item = MenuBarItem.fixture(supportedStyles: [.value, .ring])
         #expect(item.resolvedStyle(.ring) == .ring)
         #expect(item.resolvedStyle(.graph) == .value)
         #expect(item.resolvedStyle(nil) == .value)
     }
 
     @Test func emptySupportedStylesDefaultsToValue() {
-        let item = MenuBarItem(
-            id: "x", title: "X", defaultEnabled: true, supportedStyles: []
-        ) { _ in AnyView(EmptyView()) }
-        #expect(item.supportedStyles == [.value])
+        #expect(MenuBarItem.fixture(supportedStyles: []).supportedStyles == [.value])
     }
 
     @Test func meterFractionClampsAndRejectsNonFinite() {
@@ -30,19 +31,47 @@ import Testing
         #expect(MeterBar.clamped(0.25) == 0.25)
     }
 
-    @Test func storedStyleReadsSettingsAndFallsBackToDefault() throws {
+    @Test func optionsComeFromSettingsWithItemDefaults() throws {
         let suite = "MenuBarItemTests.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        let settings = SettingsStore(defaults: defaults)
-        let item = MenuBarItem(
-            id: "x", title: "X", defaultEnabled: true, supportedStyles: [.graph, .ring]
-        ) { _ in AnyView(EmptyView()) }
+        let d = try #require(UserDefaults(suiteName: suite))
+        defer { d.removePersistentDomain(forName: suite) }
+        let s = SettingsStore(defaults: d)
+        let item = MenuBarItem.fixture(
+            warningRule: WarningRule(
+                comparison: .above, range: 0.5...1, step: 0.05, defaultThreshold: 0.9, defaultEnabled: true))
+        let o = item.options(in: s)
+        #expect(o == MenuBarOptions(style: .value, showValue: false, warningEnabled: true, warningThreshold: 0.9))
+        d.set("bogus", forKey: "item.\(item.id).style")
+        #expect(item.options(in: s).style == .value)
+    }
 
-        #expect(item.storedStyle(in: settings) == .graph)
-        settings.setStyle(.ring, itemID: "x")
-        #expect(item.storedStyle(in: settings) == .ring)
-        settings.setStyle(.bar, itemID: "x")
-        #expect(item.storedStyle(in: settings) == .graph)
+    @Test func optionsReflectStoredValues() throws {
+        let suite = "MenuBarItemTests.\(UUID().uuidString)"
+        let d = try #require(UserDefaults(suiteName: suite))
+        defer { d.removePersistentDomain(forName: suite) }
+        let s = SettingsStore(defaults: d)
+        let item = MenuBarItem.fixture(
+            supportedStyles: [.graph, .ring],
+            warningRule: WarningRule(
+                comparison: .above, range: 0.5...1, step: 0.05, defaultThreshold: 0.9, defaultEnabled: false))
+        #expect(item.options(in: s).style == .graph)
+        s.setStyle(.ring, itemID: "x")
+        s.setShowValue(true, itemID: "x")
+        s.setWarningEnabled(true, itemID: "x")
+        s.setWarningThreshold(0.7, itemID: "x")
+        #expect(
+            item.options(in: s)
+                == MenuBarOptions(style: .ring, showValue: true, warningEnabled: true, warningThreshold: 0.7))
+        s.setStyle(.bar, itemID: "x")
+        #expect(item.options(in: s).style == .graph)
+    }
+
+    @Test func itemsWithoutAWarningRuleNeverWarn() throws {
+        let suite = "MenuBarItemTests.\(UUID().uuidString)"
+        let d = try #require(UserDefaults(suiteName: suite))
+        defer { d.removePersistentDomain(forName: suite) }
+        let s = SettingsStore(defaults: d)
+        s.setWarningEnabled(true, itemID: "x")
+        #expect(!MenuBarItem.fixture().options(in: s).warningEnabled)
     }
 }
