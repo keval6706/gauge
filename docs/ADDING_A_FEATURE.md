@@ -85,6 +85,8 @@ Work through it in this order:
 | `var detailView: AnyView` | Popover content: a `DropdownContainer`. |
 | `var settingsView: AnyView?` | Optional rows for the feature's "Dropdown" settings group; `nil` if none. Return bare rows: `Toggle`s, `SettingsPicker`s (not bare `Picker`s) and `LabeledContent`s. Each top-level view, including each view a `ForEach` expands into, becomes one row of the page's "Dropdown" `Section` in a grouped `Form`, so do not wrap them in a `Form`, `Section` or stack: the Settings page owns the section and its header. |
 | `var menuItems: [DropdownMenuItem]` | Commands under the tiles, such as "Open Activity Monitor…". Defaults to none. The app appends its own "Gauge Settings…". |
+| `var historyCharts: [HistoryChartSpec]` | Optional. The charts the history window shows for this feature. Defaults to none. |
+| `func historyValues() -> [HistoryValue]` | Optional. The values to record this tick. Defaults to none. |
 | `func start(sampler:)` / `stop()` | Begin and end sampling. |
 | `func detailDidOpen()` / `detailDidClose()` | Popover visibility. |
 
@@ -165,6 +167,17 @@ Use `GaugeColor`, never a custom colour. Each name maps to a system colour:
 ### Previews
 
 Give each dropdown a `#Preview` (see `CPUDetailPreviews.swift`) fed by a fake reader, covering the normal, unavailable and many-core or small-screen cases, so layout and Light/Dark can be checked in Xcode without running the app.
+
+## History
+
+History is optional. A feature opts in by implementing `historyValues()` and `historyCharts`; the default for both is empty, so a feature without them records nothing. See [ARCHITECTURE.md](ARCHITECTURE.md#history) for how it is stored. Feature modules never import `HistoryKit`.
+
+1. **Declare `historyCharts`.** One `HistoryChartSpec` per chart in the history window. Each names the series keys it draws and how to scale and format them (for paired up/down series, use the mirrored layout).
+2. **Implement `historyValues()`.** Return `HistoryValue`s only when the model has a fresh, OK sample since the last call. Use `sampleStamp` and `HistoryFreshness` to tell. A failed read must record nothing, not repeat the last value.
+3. **Choose stable series keys.** `<item>.<name>`, for example `network.upload`. Never change a key once shipped, as with settings keys.
+4. **Record only what the closed dropdown already reads.** History must add no system reads. Do not record values that need a permission or an open dropdown (the Wi-Fi name, the public address, process lists).
+5. **Open the window from the graph.** Apply `.opensHistory(of:)` to the dropdown's graph so a click opens the history window.
+6. **Write the four standard tests.** Keys are stable and unique; `historyValues()` returns nothing before the first sample; it returns nothing for a stale or failed read; it returns the expected values after a fresh one.
 
 ## Warning rules
 

@@ -22,6 +22,8 @@ Dependencies point downward only.
 │ GaugeCore  Sampler, RingBuffer, Formatters, SettingsStore│  no SwiftUI/AppKit
 │            FeatureID, MenuBarStyle, WarningRule,         │
 │            SampleStatus, Log, PrivilegedOperations       │
+│ HistoryKit HistoryStore, HistoryRecorder, tier maths     │  no SwiftUI/AppKit; the only
+│            (beside GaugeCore, depends on it)             │  importer of SQLite3
 ├──────────────────────────────────────────────────────────┤
 │ SystemKit  SMC, HID, Mach (CPU, processes), Memory,      │  the only layer that touches
 │            Sensors, Network, Storage, Power              │
@@ -33,11 +35,12 @@ Target dependencies in `Packages/GaugeKit/Package.swift`:
 
 - `GaugeCore` depends only on `swift-collections` (`DequeModule`).
 - `GaugeUI` depends on `GaugeCore`.
+- `HistoryKit` depends on `GaugeCore` and links `sqlite3` (the system library; no new package).
 - `SystemKit` depends on `CPrivateHID` and links `SystemConfiguration` and `CoreWLAN`. `CPrivateHID` links `IOKit`.
 - `CPUFeature`, `MemoryFeature`, `SensorsFeature`, `NetworkFeature`, `DiskFeature` and `BatteryFeature` each depend on `GaugeCore`, `GaugeUI` and `SystemKit`. `SensorsFeature` also bundles `SensorLabels.json` (see [SENSOR_LABELS.md](SENSOR_LABELS.md)); `NetworkFeature` links `CoreLocation`, used only for the opt-in Wi-Fi network name. `NetworkFeature` is also the only module that makes a network request of its own: with the opt-in `network.showPublicAddress` on, `FreeIPAPIClient` asks `https://free.freeipapi.com/api/v1/json` for the public address, once over IPv4 and once over IPv6 (an `NWConnection` with TLS and the IP version forced, 5 s timeout each), and, only when that IPv6 lookup fails, `IpifyClient` asks `https://api64.ipify.org/?format=json` over IPv6 for the address alone (`FallbackPublicAddress`). It contacts nothing else. `PublicAddressModel` asks only while the Network dropdown is open: on the first open and after a network change (primary interface or addresses, from the snapshots the feature already reads). Answers and failures are cached per network; a family that failed (both sources, for IPv6) is retried on an open only after a 10-minute cooldown. The Refresh action asks again at once, at most every 3 s. Answers are untrusted input: the HTTP status, `ipVersion` and address family are checked and text is capped. Apart from this and Sparkle's update check after consent, Gauge makes no network requests.
 - `GaugeFeatures` depends on `GaugeUI` and every feature module, and holds `FeatureRegistry`.
 - `sensor-probe` (executable) depends on `SystemKit` and `swift-argument-parser`.
-- The package's library products are `GaugeCore`, `GaugeUI` and `GaugeFeatures`; the app target links exactly these three. Adding a feature therefore never changes the Xcode project.
+- The package's library products are `GaugeCore`, `GaugeUI`, `GaugeFeatures` and `HistoryKit`; the app target links exactly these four. Adding a feature therefore never changes the Xcode project.
 
 ### Features
 
@@ -57,10 +60,11 @@ An unavailable feature (for example Battery on a desktop Mac, or Sensors with no
 ### Dependency rules
 
 1. Feature modules depend on `GaugeCore`, `GaugeUI` and `SystemKit`, and never on each other.
-2. `GaugeCore` and `SystemKit` never import SwiftUI or AppKit.
-3. Only `SystemKit` imports `IOKit` or `CPrivateHID`.
+2. `GaugeCore`, `HistoryKit` and `SystemKit` never import SwiftUI or AppKit.
+3. Only `SystemKit` imports `IOKit` or `CPrivateHID`. Only `HistoryKit` imports `SQLite3`.
 4. Only `GaugeFeatures` imports feature modules; the app sees features only as `any Feature`.
 5. Everything is `internal` unless the next layer up needs it; every `public` symbol has a `///` doc comment.
+6. Feature modules never import `HistoryKit`. A feature only describes what to record (see [ADDING_A_FEATURE.md](ADDING_A_FEATURE.md#history)); the app owns the recorder.
 
 ## GaugeUI parts
 
@@ -101,6 +105,12 @@ Using the CPU feature as the example:
 3. **Pure calculation** (`cpuUsage(from:to:processLimit:)`). Turns two snapshots into load figures. It has no side effects and is unit-tested directly.
 4. **Model** (`CPUModel`, `@MainActor @Observable`). Holds the latest value, a `RingBuffer` history and a `SampleStatus`.
 5. **Views** (`CPUDetailView` and its tiles) render the model and never read the system themselves. The menu bar label is the shared `MenuBarLabel`, fed by the item's `MenuBarReading`.
+6. **History recorder** (`HistoryKit`). After every feature has sampled, the `Sampler` runs an after-sample phase. The `HistoryRecorder` calls `historyValues()` on each running feature, stamps the values with one clock reading, and folds them into in-memory buckets. It reads nothing from the system itself.
+
+```
+Sampler tick ──▶ every Feature samples ──▶ after-sample phase ──▶ HistoryRecorder ──▶ HistoryStore ──▶ History.sqlite
+ (main actor)        (as above)             historyValues()        (main actor)         (actor)        (every 30 s)
+```
 
 ### Errors and status
 
@@ -112,6 +122,7 @@ Readers throw typed errors (`SystemKitError`). Models catch them, keep the last 
 - Blocking reads run off the main actor (`Task.detached(priority: .utility)` inside the model), return a `Sendable` snapshot, and the model assigns its state back on the main actor.
 - Expensive reads happen only when needed: `CPUModel.includeProcesses` is switched on by `detailDidOpen()` and off by `detailDidClose()`, so process enumeration runs only while the popover is open.
 - Features show data promptly instead of waiting for the next tick; see [ADDING_A_FEATURE.md](ADDING_A_FEATURE.md#lifecycle).
+- `HistoryRecorder` is `@MainActor` and only folds values into memory. `HistoryStore` is an `actor` that owns the SQLite connection, so all database work runs off the main actor, in the background. Gauge flushes to it every 30 s, and on sleep, on quit and before a history query.
 - The package builds in Swift 6 language mode with strict concurrency; shared types are `Sendable` or main-actor isolated.
 
 ## App layer
@@ -137,7 +148,33 @@ Feature keys (they never change once shipped):
 - Sensors: `sensors.hiddenGroups` (an array of hidden category raw values) and `sensors.showFans`.
 - Network: `network.showWiFiName` (default off; switching it on is the only thing that asks for Location permission) `network.showInactiveAdapters` (default on) and `network.showPublicAddress` (default off; when on, opening the dropdown sends the public-address lookup to freeipapi.com, and to api64.ipify.org for the IPv6 address only when freeipapi.com can't answer; these are the only requests the feature makes).
 - Disk and Battery: no keys of their own beyond the per-item `item.disk.*` and `item.battery.*` keys.
+- History: `history.enabled` (default on). Turning it off deletes the history files.
 - Updates: Gauge stores no `updates.*` keys. The automatic-check choice and the last check date are Sparkle's own defaults (`SUEnableAutomaticChecks`, `SULastCheckTime`) in Gauge's domain, written only through Sparkle; Info.plist sets neither, so Sparkle asks on the second launch.
+
+## History
+
+Design: [history design spec](specs/2026-12-07-history-design.md). `HistoryKit` keeps up to 30 days of readings in one SQLite file.
+
+- **File.** `~/Library/Application Support/<bundle id>/History.sqlite`, plus SQLite's `-wal` and `-shm` files. SQLite is the system `libsqlite3`, wrapped in one file so no other code sees it.
+- **Tiers.** Four levels of detail. Each bucket stores min, average and max, so a short spike survives into the coarser tiers.
+
+  | Tier | Resolution | Kept for |
+  |---|---|---|
+  | 1 | 2 s | 1 hour |
+  | 2 | 1 min | 24 hours |
+  | 3 | 5 min | 7 days |
+  | 4 | 30 min | 30 days |
+
+  Each tier is rolled up from the next finer tier, never from raw samples. Old rows are trimmed after the rollup.
+- **Series keys.** `<item>.<name>`, for example `network.upload`. Like settings keys, they never change once shipped.
+- **Flush cadence.** Values collect in memory and are written every 30 s, and on sleep, on quit, before a history query and when history is turned off. A crash loses at most the last unflushed 30 s.
+- **Gaps.** Nothing is stored when nothing was recorded. The reader splits the data into segments where buckets are further apart than `max(3 × resolution, 15 s)`, and charts do not draw across a gap. On wake from sleep the recorder skips one tick, so rates are not averaged over the sleep.
+- **Clock handling.** Times are UTC Unix seconds from an injected clock. A wall clock that jumps back by more than 60 s is treated as the truth: rows in the future are deleted. A jump forward is just a gap.
+- **Corrupt or unreadable file.** The file is checked at open. If it is corrupt, Gauge deletes it and starts a new one, and logs the error. A file from a newer Gauge is renamed to `History.unsupported.sqlite` and a fresh one is started. If the store cannot be opened at all, recording turns itself off and the history window says so; Gauge keeps running.
+- **Keep history off.** The files (`History.sqlite`, `-wal`, `-shm`) are deleted, including leftovers that were never opened. No file is created while history is off. The one-run launch argument `-history.enabled NO` never deletes anything.
+- **Clear History….** Replaces the file with a fresh, empty one.
+- **Tests.** App tests never touch the real Application Support folder.
+- **Network.** History adds no network access.
 
 ## Privileged helper seam
 

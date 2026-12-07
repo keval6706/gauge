@@ -49,6 +49,8 @@ No tool other than Xcode is required to build and run. Tests run from the termin
 
 Gauge has no telemetry: no analytics and no crash reporting. Your readings stay on your Mac. Logs go to the macOS unified log on your machine and are never uploaded.
 
+Gauge keeps up to 30 days of readings for the items shown in the menu bar. They are stored in `~/Library/Application Support/<bundle id>/History.sqlite` on this Mac only, and are never uploaded or sent anywhere. History adds no network access. Settings → General → "Keep history" turns it off, which deletes the file (and its `-wal` and `-shm` files). "Clear History…" replaces the file with an empty one at any time. If history is off, Gauge creates no file.
+
 Gauge makes only two kinds of network request, and both need your consent:
 
 - **Update checks** by Sparkle: Gauge asks on its second launch whether to check automatically, and you can change it in Settings → General → Updates. A check downloads `appcast.xml` from GitHub and sends no system profile.
