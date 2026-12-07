@@ -13,6 +13,9 @@ public struct MenuItemRow: View {
         self.dismiss = dismiss
     }
 
+    /// The height of one row, used to reserve room below the tiles.
+    public nonisolated static var rowHeight: CGFloat { 22 }
+
     /// The shortcut as menus show it, modifiers in menu order (⌃⌥⇧⌘) then the key, e.g. "⌘,".
     public nonisolated static func shortcutText(_ shortcut: KeyboardShortcut) -> String {
         let modifiers: [(EventModifiers, String)] = [
@@ -25,7 +28,8 @@ public struct MenuItemRow: View {
     private nonisolated static func keyText(_ key: KeyEquivalent) -> String {
         let named: [(KeyEquivalent, String)] = [
             (.return, "↩"), (.escape, "⎋"), (.delete, "⌫"), (.deleteForward, "⌦"), (.tab, "⇥"),
-            (.space, "Space"), (.upArrow, "↑"), (.downArrow, "↓"), (.leftArrow, "←"), (.rightArrow, "→"),
+            (.space, String(localized: "Space", bundle: .module)), (.upArrow, "↑"), (.downArrow, "↓"),
+            (.leftArrow, "←"), (.rightArrow, "→"),
             (.home, "↖"), (.end, "↘"), (.pageUp, "⇞"), (.pageDown, "⇟"), (.clear, "⌧"),
         ]
         return named.first { $0.0 == key }?.1 ?? String(key.character).uppercased()
@@ -48,8 +52,7 @@ public struct MenuItemRow: View {
             }
             .foregroundStyle(isHovered ? AnyShapeStyle(Color.white) : AnyShapeStyle(.primary))
             .padding(.horizontal, 9)
-            .padding(.vertical, 3)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: Self.rowHeight, alignment: .leading)
             .background(
                 isHovered ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(Color.clear),
                 in: RoundedRectangle(cornerRadius: 5, style: .continuous)
@@ -59,6 +62,7 @@ public struct MenuItemRow: View {
         .buttonStyle(.plain)
         .keyboardShortcut(item.shortcut)
         .onHover { isHovered = $0 }
+        .onDisappear { isHovered = false }
         .padding(.horizontal, 5)
     }
 }

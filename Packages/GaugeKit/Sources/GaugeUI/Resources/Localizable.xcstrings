@@ -1,6 +1,9 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@: %@" : {
+
+    },
     "Bar" : {
 
     },
@@ -23,6 +26,9 @@
 
     },
     "Series" : {
+
+    },
+    "Space" : {
 
     },
     "Symbol & Value" : {

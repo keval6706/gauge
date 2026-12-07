@@ -40,14 +40,15 @@ public struct Tile<Content: View>: View {
     private var titleRow: some View {
         HStack(alignment: .firstTextBaseline) {
             if let title {
-                Text(title).accessibilityAddTraits(.isHeader)
+                Text(title)
+                    .font(.caption.smallCaps().weight(.semibold))
+                    .accessibilityAddTraits(.isHeader)
             }
             Spacer(minLength: 8)
             if let qualifier {
-                Text(verbatim: qualifier).lineLimit(1)
+                Text(verbatim: qualifier).font(.caption).lineLimit(1)
             }
         }
-        .font(.caption.smallCaps().weight(.semibold))
         .foregroundStyle(.secondary)
     }
 }

@@ -4,11 +4,28 @@ import SwiftUI
 ///
 /// Typography follows spec §5.1: name in `.headline`, context in `.caption` `.secondary`,
 /// value in ≈26 pt light monospaced digits with the unit smaller and `.secondary`.
-/// A missing value shows "—".
+/// A missing value shows "—" (read as "No data"). VoiceOver reads the name once, as a heading.
 public struct DropdownHeader: View {
+    /// One of several values stacked on the right of the header, such as the network download rate.
+    public struct StackedValue: Sendable {
+        /// The SF Symbol drawn before the value, for example "arrow.down".
+        public let symbol: String
+        /// What VoiceOver calls the value, for example "Download".
+        public let label: LocalizedStringResource
+        /// The formatted value, for example "4.2 MB/s".
+        public let value: String
+
+        /// Creates a stacked value.
+        public init(symbol: String, label: LocalizedStringResource, value: String) {
+            self.symbol = symbol
+            self.label = label
+            self.value = value
+        }
+    }
+
     private enum Values {
         case single(value: String?, unit: String?)
-        case stacked([(symbol: String, value: String)])
+        case stacked([StackedValue])
     }
 
     private let title: LocalizedStringResource
@@ -33,8 +50,8 @@ public struct DropdownHeader: View {
     /// - Parameters:
     ///   - title: The feature name.
     ///   - context: A short line under the name, already localized.
-    ///   - values: One row per value: an SF Symbol name (for example "arrow.down") and the formatted value.
-    public init(title: LocalizedStringResource, context: String?, values: [(symbol: String, value: String)]) {
+    ///   - values: The values, top to bottom.
+    public init(title: LocalizedStringResource, context: String?, values: [StackedValue]) {
         self.title = title
         self.context = context
         self.values = .stacked(values)
@@ -65,19 +82,25 @@ public struct DropdownHeader: View {
             }
             .monospacedDigit()
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(title))
-            .accessibilityValue(
+            .accessibilityLabel(
                 value.map { Text(verbatim: $0 + (unit ?? "")) } ?? Text("No data", bundle: .module))
         case .stacked(let rows):
             VStack(alignment: .trailing, spacing: 0) {
                 ForEach(rows.indices, id: \.self) { index in
-                    HStack(spacing: 4) {
-                        Image(systemName: rows[index].symbol).foregroundStyle(.secondary).font(.caption)
-                        Text(verbatim: rows[index].value).font(.system(size: 15, weight: .light))
-                    }
-                    .monospacedDigit()
+                    stackedRow(rows[index])
                 }
             }
         }
+    }
+
+    private func stackedRow(_ row: StackedValue) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: row.symbol).foregroundStyle(.secondary).font(.caption)
+            Text(verbatim: row.value).font(.system(size: 15, weight: .light))
+        }
+        .monospacedDigit()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(row.label))
+        .accessibilityValue(Text(verbatim: row.value))
     }
 }

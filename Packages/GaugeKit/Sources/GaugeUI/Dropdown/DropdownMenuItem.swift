@@ -4,7 +4,7 @@ import SwiftUI
 ///
 /// Features return these from ``Feature/menuItems``; the app appends its own
 /// "Gauge Settings…" item and renders each one with ``MenuItemRow``.
-public struct DropdownMenuItem: Identifiable {
+public struct DropdownMenuItem: Identifiable, Sendable {
     /// Stable identifier, unique within one dropdown.
     public let id: String
     /// The item's title; end it with "…" when the action opens another window or app.

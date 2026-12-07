@@ -4,28 +4,33 @@ import SwiftUI
 /// Remembers each process's icon so ticks and scrolling don't query AppKit again.
 ///
 /// Call ``retain(pids:)`` with the pids of the latest process list so entries for exited
-/// processes are dropped and the cache can't grow without bound.
+/// processes are dropped. As a backstop the cache empties itself once it holds `limit` icons.
 @MainActor
 public final class ProcessIconCache {
     /// The cache used by ``ProcessRow``.
     public static let shared = ProcessIconCache()
 
+    private let limit: Int
     private var icons: [Int32: NSImage] = [:]
+    private lazy var genericIcon = NSWorkspace.shared.icon(for: .unixExecutable)
 
-    /// Creates an empty cache.
-    public init() {}
+    /// Creates an empty cache that holds at most `limit` icons.
+    public init(limit: Int = 256) {
+        self.limit = max(limit, 1)
+    }
 
     /// The number of cached icons.
     var count: Int { icons.count }
 
-    /// The app's icon for `pid`, or the generic executable icon for daemons and exited processes.
+    /// The app's icon for `pid`, or the shared generic executable icon for daemons and exited processes.
     public func icon(for pid: Int32) -> NSImage {
         if let cached = icons[pid] {
             return cached
         }
-        let icon =
-            NSRunningApplication(processIdentifier: pid)?.icon
-            ?? NSWorkspace.shared.icon(for: .unixExecutable)
+        if icons.count >= limit {
+            icons.removeAll(keepingCapacity: true)
+        }
+        let icon = NSRunningApplication(processIdentifier: pid)?.icon ?? genericIcon
         icons[pid] = icon
         return icon
     }

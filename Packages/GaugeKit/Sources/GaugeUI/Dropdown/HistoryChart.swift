@@ -1,19 +1,22 @@
-import Charts
 import SwiftUI
 
-/// One line in a dropdown graph: its identity, colour and samples, oldest first.
+/// One line in a dropdown graph: its identity, colour, VoiceOver name and samples, oldest first.
 public struct ChartSeries: Identifiable, Sendable {
     /// Stable identifier, unique within one chart, for example "user".
     public let id: String
     /// The series colour; use a ``GaugeColor`` member.
     public let color: Color
+    /// The name VoiceOver reads before the series' latest value, for example "User";
+    /// `nil` reads the value alone.
+    public let label: LocalizedStringResource?
     /// The samples, oldest first. Series of different lengths are aligned on the newest sample.
     public let values: [Double]
 
     /// Creates a series.
-    public init(id: String, color: Color, values: [Double]) {
+    public init(id: String, color: Color, label: LocalizedStringResource? = nil, values: [Double]) {
         self.id = id
         self.color = color
+        self.label = label
         self.values = values
     }
 }
@@ -42,10 +45,14 @@ public struct StackedPoint: Hashable, Sendable {
 ///
 /// With `stacked`, each series sits on top of the ones before it (CPU system on user);
 /// otherwise every series is drawn from the bottom of `range`, overlapping.
+/// VoiceOver reads the chart as one element: `label`, then each series' latest raw value.
 public struct HistoryChart: View {
     private let series: [ChartSeries]
     private let range: ClosedRange<Double>
     private let stacked: Bool
+    private let label: LocalizedStringResource
+    private let format: @Sendable (Double) -> String
+    private let isAvailable: Bool
 
     /// Creates a history chart.
     ///
@@ -53,10 +60,36 @@ public struct HistoryChart: View {
     ///   - series: The series to draw, bottom to top.
     ///   - range: The y-axis domain; values outside it are clamped.
     ///   - stacked: Whether series accumulate on top of each other.
-    public init(series: [ChartSeries], range: ClosedRange<Double>, stacked: Bool) {
+    ///   - label: What VoiceOver calls the chart, for example "CPU history".
+    ///   - format: Formats a raw sample for VoiceOver; defaults to a whole percentage of 1.
+    ///   - isAvailable: `false` dims the chart and reads "No data" (spec §5.1 "Unavailable").
+    public init(
+        series: [ChartSeries], range: ClosedRange<Double>, stacked: Bool, label: LocalizedStringResource,
+        format: @escaping @Sendable (Double) -> String = HistoryChart.percentText, isAvailable: Bool = true
+    ) {
         self.series = series
         self.range = range
         self.stacked = stacked
+        self.label = label
+        self.format = format
+        self.isAvailable = isAvailable
+    }
+
+    /// `value` as a whole percentage of 1, for example 0.27 → "27%".
+    public nonisolated static func percentText(_ value: Double) -> String {
+        value.formatted(.percent.precision(.fractionLength(0)))
+    }
+
+    /// One VoiceOver phrase per series with a finite sample: its label and latest raw value.
+    public nonisolated static func accessibilitySummary(
+        _ series: [ChartSeries], format: (Double) -> String
+    ) -> [String] {
+        series.compactMap { line in
+            guard let latest = line.values.last(where: \.isFinite) else { return nil }
+            let value = format(latest)
+            guard let label = line.label else { return value }
+            return String(localized: "\(String(localized: label)): \(value)", bundle: .module)
+        }
     }
 
     /// Cumulative bands per sample index, series in order, aligned on the newest sample.
@@ -76,7 +109,7 @@ public struct HistoryChart: View {
         return points
     }
 
-    /// Bands from `baseline` to each sample, aligned on the newest sample.
+    /// Bands from `baseline` to each finite sample, aligned on the newest sample.
     nonisolated static func overlaidPoints(_ series: [ChartSeries], baseline: Double) -> [StackedPoint] {
         let length = series.map(\.values.count).max() ?? 0
         return series.flatMap { line in
@@ -102,55 +135,9 @@ public struct HistoryChart: View {
             colors: Dictionary(series.map { ($0.id, $0.color) }, uniquingKeysWith: { first, _ in first }),
             sampleCount: series.map(\.values.count).max() ?? 0,
             domain: range,
-            showsCentreLine: false)
-    }
-}
-
-/// The shared Swift Charts body of ``HistoryChart`` and ``MirroredChart``.
-struct AreaLineChart: View {
-    let points: [StackedPoint]
-    let colors: [String: Color]
-    let sampleCount: Int
-    let domain: ClosedRange<Double>
-    let showsCentreLine: Bool
-
-    private func clamped(_ value: Double) -> Double {
-        min(max(value, domain.lowerBound), domain.upperBound)
-    }
-
-    var body: some View {
-        Chart {
-            if showsCentreLine {
-                RuleMark(y: .value(Text("Value", bundle: .module), 0))
-                    .foregroundStyle(Color(nsColor: .separatorColor))
-                    .lineStyle(StrokeStyle(lineWidth: 1))
-            }
-            ForEach(points, id: \.self) { point in
-                let color = colors[point.series] ?? .accentColor
-                AreaMark(
-                    x: .value(Text("Sample", bundle: .module), point.index),
-                    yStart: .value(Text("Value", bundle: .module), clamped(point.lower)),
-                    yEnd: .value(Text("Value", bundle: .module), clamped(point.upper)),
-                    series: .value(Text("Series", bundle: .module), point.series)
-                )
-                .foregroundStyle(color.opacity(0.3))
-                .interpolationMethod(.monotone)
-                LineMark(
-                    x: .value(Text("Sample", bundle: .module), point.index),
-                    y: .value(Text("Value", bundle: .module), clamped(point.upper)),
-                    series: .value(Text("Series", bundle: .module), point.series)
-                )
-                .foregroundStyle(color)
-                .lineStyle(StrokeStyle(lineWidth: 1.5))
-                .interpolationMethod(.monotone)
-            }
-        }
-        .chartXAxis(.hidden)
-        .chartYAxis(.hidden)
-        .chartLegend(.hidden)
-        .chartXScale(domain: 0...max(sampleCount - 1, 1))
-        .chartYScale(domain: domain)
-        .frame(height: 60)
-        .accessibilityLabel(Text("History", bundle: .module))
+            showsCentreLine: false,
+            label: label,
+            summary: isAvailable ? Self.accessibilitySummary(series, format: format) : [],
+            isAvailable: isAvailable)
     }
 }

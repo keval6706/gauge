@@ -24,16 +24,16 @@ private struct SampleDropdown: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            DropdownContainer(maxHeight: maxHeight) {
+            DropdownContainer(maxHeight: maxHeight, menuItemCount: menuItems.count) {
                 DropdownHeader(title: "CPU", context: "Apple M4 Max · 14 cores", value: "38", unit: "%")
             } content: {
                 Tile(title: nil) {
                     HistoryChart(
                         series: [
-                            ChartSeries(id: "user", color: GaugeColor.userLoad, values: user),
-                            ChartSeries(id: "system", color: GaugeColor.systemLoad, values: system),
+                            ChartSeries(id: "user", color: GaugeColor.userLoad, label: "User", values: user),
+                            ChartSeries(id: "system", color: GaugeColor.systemLoad, label: "System", values: system),
                         ],
-                        range: 0...1, stacked: true)
+                        range: 0...1, stacked: true, label: "CPU history")
                     LegendRow(items: [
                         LegendItem(color: GaugeColor.systemLoad, label: "System", value: "11%"),
                         LegendItem(color: GaugeColor.userLoad, label: "User", value: "27%"),
@@ -41,9 +41,9 @@ private struct SampleDropdown: View {
                 }
                 Tile(title: "Network", qualifier: "Peak 4.2 MB/s") {
                     MirroredChart(
-                        up: ChartSeries(id: "down", color: GaugeColor.download, values: user),
-                        down: ChartSeries(id: "up", color: GaugeColor.upload, values: system),
-                        range: 0...1)
+                        up: ChartSeries(id: "down", color: GaugeColor.download, label: "Download", values: user),
+                        down: ChartSeries(id: "up", color: GaugeColor.upload, label: "Upload", values: system),
+                        peak: 1, label: "Network history", format: HistoryChart.percentText)
                 }
                 Tile(title: "Top Processes") {
                     ForEach(processes, id: \.pid) { process in
@@ -70,7 +70,10 @@ private struct SampleDropdown: View {
 #Preview("Network header") {
     DropdownHeader(
         title: "Network", context: "Wi-Fi · Home",
-        values: [(symbol: "arrow.down", value: "4.2 MB/s"), (symbol: "arrow.up", value: "310 KB/s")]
+        values: [
+            DropdownHeader.StackedValue(symbol: "arrow.down", label: "Download", value: "4.2 MB/s"),
+            DropdownHeader.StackedValue(symbol: "arrow.up", label: "Upload", value: "310 KB/s"),
+        ]
     )
     .padding()
     .frame(width: 320)
