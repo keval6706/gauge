@@ -1,7 +1,33 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-
+    "%@ Mbps" : {},
+    "%@ dBm" : {},
+    "%@ · %@" : {},
+    "2.4 GHz" : {},
+    "5 GHz" : {},
+    "6 GHz" : {},
+    "Channel %lld" : {},
+    "Channel %lld (%@)" : {},
+    "Download" : {},
+    "Download and upload rates across Wi-Fi and Ethernet." : {},
+    "Downloaded" : {},
+    "Interfaces" : {},
+    "Network" : {},
+    "Network history" : {},
+    "No data" : {},
+    "No network adapters" : {},
+    "Not Connected" : {},
+    "Off" : {},
+    "Open Network Settings…" : {},
+    "Peak %@" : {},
+    "Public IP" : {},
+    "Show Wi-Fi network name" : {},
+    "Show adapters that aren't connected" : {},
+    "This Session" : {},
+    "Upload" : {},
+    "Uploaded" : {},
+    "macOS asks for Location permission to reveal the Wi-Fi name. Gauge never uses or stores your location." : {}
   },
   "version" : "1.0"
 }
