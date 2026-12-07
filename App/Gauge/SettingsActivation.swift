@@ -66,10 +66,20 @@ struct SettingsWindowTracker: NSViewRepresentable {
 final class SettingsWindowTrackerView: NSView {
     private var closeObserver: (any NSObjectProtocol)?
 
+    /// Gives the window an (empty) unified toolbar, as System Settings has. Without a
+    /// toolbar the Settings scene gets a plain title bar: small corners, a small grey
+    /// title and none of the macOS 26+ glass chrome.
+    private static func adoptSystemSettingsChrome(_ window: NSWindow) {
+        guard window.toolbar == nil else { return }
+        window.toolbar = NSToolbar(identifier: "io.github.gauge.settings")
+        window.toolbarStyle = .unified
+    }
+
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         stopObserving()
         guard let window else { return }
+        Self.adoptSystemSettingsChrome(window)
         NSApp.setActivationPolicy(.regular)
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)

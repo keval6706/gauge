@@ -38,7 +38,7 @@ struct SidebarIcon: View {
 
     var body: some View {
         RoundedRectangle(cornerRadius: size.cornerRadius, style: .continuous)
-            .fill(tint)
+            .fill(tint.gradient)
             .frame(width: size.side, height: size.side)
             .overlay {
                 Image(systemName: symbolName)
