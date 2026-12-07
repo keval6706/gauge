@@ -106,4 +106,41 @@ import Testing
         #expect(reader.includeProcessesRequests == [true, true])
         #expect(model.topProcesses == [ProcessUsage(pid: 7, name: "busy", fraction: 0.5)])
     }
+
+    @Test func resetMakesTheNextSampleOnlyABaseline() async {
+        let model = CPUModel(
+            reader: FakeCPUReader([
+                .success(snapshot(busy: 0, idle: 0, at: 0)), .success(snapshot(busy: 10, idle: 10, at: 1)),
+                // After a pause: comparing with the snapshot at 1 s would average over the pause.
+                .success(snapshot(busy: 110, idle: 10, at: 100)), .success(snapshot(busy: 110, idle: 20, at: 101)),
+            ]))
+        await model.sample()
+        await model.sample()
+        #expect(model.load?.total == 0.5)
+
+        model.reset()
+        #expect(!model.hasBaseline)
+        await model.sample()
+        #expect(model.load?.total == 0.5)
+        #expect(model.history.elements == [0.5])
+
+        await model.sample()
+        #expect(model.load?.total == 0)
+        #expect(model.history.elements == [0.5, 0])
+    }
+
+    @Test func snapshotCloserThanTheMinimumIntervalIsIgnored() async {
+        let model = CPUModel(
+            reader: FakeCPUReader([
+                .success(snapshot(busy: 0, idle: 0, at: .zero)),
+                // Too close to measure: tick counters have a coarse resolution.
+                .success(snapshot(busy: 10, idle: 0, at: .milliseconds(50))),
+                .success(snapshot(busy: 10, idle: 30, at: .seconds(1))),
+            ]))
+        await model.sample()
+        await model.sample()
+        #expect(model.load == nil)
+        await model.sample()
+        #expect(model.load?.total == 0.25)
+    }
 }

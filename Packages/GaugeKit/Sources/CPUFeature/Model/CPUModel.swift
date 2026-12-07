@@ -14,6 +14,10 @@ public final class CPUModel {
     static let processLimit = 5
     /// Consecutive failed reads after which data is reported as unavailable.
     static let failuresUntilUnavailable = 3
+    /// Shortest interval worth measuring. Kernel tick counters advance in coarse steps,
+    /// so two reads a few milliseconds apart (an immediate sample right after a tick)
+    /// would give a meaningless load; such a snapshot is dropped and the older one kept.
+    static let minimumInterval: Duration = .milliseconds(250)
 
     /// Load over the most recent sampling interval; `nil` until two samples succeed.
     public private(set) var load: CPULoad?
@@ -41,6 +45,18 @@ public final class CPUModel {
         self.history = RingBuffer(capacity: historyCapacity)
     }
 
+    /// Whether a previous snapshot exists to compare the next sample with.
+    var hasBaseline: Bool { previous != nil }
+
+    /// Forgets the previous snapshot, so the next sample is only a new baseline.
+    ///
+    /// Call it when sampling resumes after a pause; otherwise the first load would be
+    /// averaged over the whole pause. The last values stay visible until then.
+    public func reset() {
+        previous = nil
+        consecutiveFailures = 0
+    }
+
     /// Takes one sample and updates the published state.
     public func sample() async {
         switch await Self.read(from: reader, includeProcesses: includeProcesses) {
@@ -63,8 +79,9 @@ public final class CPUModel {
     private func record(_ snapshot: CPUSnapshot) {
         if let previous {
             // A read that finished out of order (or at the same instant) has no valid
-            // interval; comparing it would produce huge wrapped tick deltas.
-            guard snapshot.timestamp > previous.timestamp else { return }
+            // interval; comparing it would produce huge wrapped tick deltas. One taken
+            // too soon after the previous read is too short to measure.
+            guard snapshot.timestamp - previous.timestamp >= Self.minimumInterval else { return }
             let usage = cpuUsage(from: previous, to: snapshot, processLimit: Self.processLimit)
             load = usage.load
             history.append(usage.load.total)

@@ -47,11 +47,14 @@ public final class CPUMonitor: Feature {
     /// CPU has no settings of its own.
     public var settingsView: AnyView? { nil }
 
-    /// Samples on every tick of `sampler`. Calling it again replaces the previous subscription.
+    /// Samples on every tick of `sampler`, starting right away from a fresh baseline.
+    /// Calling it again replaces the previous subscription.
     public func start(sampler: Sampler) {
+        model.reset()
         subscription = sampler.subscribe { [weak model] in
             await model?.sample()
         }
+        sampleNow()
     }
 
     /// Stops sampling.
@@ -63,10 +66,16 @@ public final class CPUMonitor: Feature {
     /// Starts collecting per-process times while the detail view is visible.
     public func detailDidOpen() {
         model.includeProcesses = true
+        sampleNow()
     }
 
     /// Stops collecting per-process times, which are only shown in the detail view.
     public func detailDidClose() {
         model.includeProcesses = false
+    }
+
+    /// Takes a sample now instead of waiting up to one interval for the next tick.
+    private func sampleNow() {
+        Task { [model] in await model.sample() }
     }
 }

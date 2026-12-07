@@ -53,7 +53,7 @@ struct CPUDetailView: View {
     }
 
     private var processesSection: some View {
-        Section("Top Processes") {
+        Section {
             if model.topProcesses.isEmpty || load == nil {
                 placeholder
             } else {
@@ -65,6 +65,13 @@ struct CPUDetailView: View {
                         value: process.fraction.formatted(.percent.precision(.fractionLength(0))))
                 }
             }
+        } header: {
+            Text("Top Processes")
+        } footer: {
+            // Without privileges, proc_pid_rusage fails for other users' and system processes.
+            Text("Processes of other users and the system aren't shown.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
     }
 

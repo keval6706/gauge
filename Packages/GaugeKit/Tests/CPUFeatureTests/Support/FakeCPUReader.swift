@@ -37,8 +37,15 @@ private let origin = ContinuousClock.Instant.now
 func snapshot(busy: UInt32, idle: UInt32, processes: [ProcessCPUTime] = [], at seconds: Int)
     -> CPUSnapshot
 {
+    snapshot(busy: busy, idle: idle, processes: processes, at: .seconds(seconds))
+}
+
+/// A one-core snapshot taken `offset` after a fixed origin.
+func snapshot(busy: UInt32, idle: UInt32, processes: [ProcessCPUTime] = [], at offset: Duration)
+    -> CPUSnapshot
+{
     CPUSnapshot(
         cores: [CPUTicks(user: busy, system: 0, idle: idle, nice: 0)],
         processes: processes,
-        timestamp: origin + .seconds(seconds))
+        timestamp: origin + offset)
 }

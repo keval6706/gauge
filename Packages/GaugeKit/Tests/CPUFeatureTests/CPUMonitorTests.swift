@@ -60,4 +60,31 @@ import Testing
         #expect(reader.readCount == reads)
         probe.cancel()
     }
+
+    @Test func startSamplesImmediatelyAndDropsTheBaselineFromBeforeStop() async {
+        let reader = FakeCPUReader([
+            .success(snapshot(busy: 0, idle: 0, at: 0)), .success(snapshot(busy: 0, idle: 0, at: 1)),
+        ])
+        let monitor = CPUMonitor(reader: reader)
+        // Never started: any read comes from `start(sampler:)` itself, not from a tick.
+        let sampler = Sampler(interval: .seconds(60))
+
+        monitor.start(sampler: sampler)
+        #expect(await waitUntil { monitor.model.hasBaseline })
+        #expect(reader.readCount == 1)
+
+        monitor.stop()
+        monitor.start(sampler: sampler)
+        #expect(!monitor.model.hasBaseline)
+        #expect(await waitUntil { reader.readCount == 2 })
+        monitor.stop()
+    }
+
+    @Test func openingTheDetailSamplesProcessesImmediately() async {
+        let reader = FakeCPUReader([])
+        let monitor = CPUMonitor(reader: reader)
+        monitor.detailDidOpen()
+        #expect(await waitUntil { reader.includeProcessesRequests == [true] })
+        monitor.detailDidClose()
+    }
 }

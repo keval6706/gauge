@@ -66,6 +66,7 @@ Readers throw typed errors (`SystemKitError`). Models catch them, keep the last 
 - The UI, `Feature` objects, models and the `Sampler` are all `@MainActor`. `Sampler` runs one `Task` loop on the main actor.
 - Blocking reads run off the main actor (`Task.detached(priority: .utility)` inside the model), return a `Sendable` snapshot, and the model assigns its state back on the main actor.
 - Expensive reads happen only when needed: `CPUModel.includeProcesses` is switched on by `detailDidOpen()` and off by `detailDidClose()`, so process enumeration runs only while the popover is open.
+- Features show data promptly: `start(sampler:)` resets the model's previous snapshot and samples at once, and `detailDidOpen()` samples at once, instead of waiting for the next tick.
 - The package builds in Swift 6 language mode with strict concurrency; shared types are `Sendable` or main-actor isolated.
 
 ## App layer
@@ -84,6 +85,8 @@ Readers throw typed errors (`SystemKitError`). Models catch them, keep the last 
 ## Privileged helper seam
 
 `GaugeCore.PrivilegedOperations` is a protocol with a `NoPrivilegedOperations` implementation that offers nothing. A future root helper would implement it without touching feature modules. None ships today.
+
+One known use case: Gauge runs unprivileged, and `proc_pid_rusage` fails for processes of other users and the system, so the CPU popover's Top Processes lists only the user's own processes (its footer says so). A full process list needs the helper.
 
 ## Native look
 

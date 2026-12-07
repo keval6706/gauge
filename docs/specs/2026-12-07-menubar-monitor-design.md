@@ -136,7 +136,7 @@ Adding a feature therefore means: (1) a module folder, (2) a target + product en
 ### 5.5 Data sources per feature (all public APIs unless noted)
 | Feature | Source |
 |---|---|
-| CPU | `host_processor_info` (per-core ticks), `proc_listallpids` + `proc_pid_rusage` (top processes) |
+| CPU | `host_processor_info` (per-core ticks), `proc_listallpids` + `proc_pid_rusage` (top processes; without privileges `proc_pid_rusage` fails for other users' and system processes, so the list covers the user's own processes only and the popover says so) |
 | Memory | `host_statistics64(HOST_VM_INFO64)`, `sysctl vm.swapusage`, `kern.memorystatus_vm_pressure_level` |
 | Sensors | SMC via `AppleSMC` user client (undocumented but stable since 2006); HID temps (**private**) |
 | Network | `getifaddrs` `if_data` byte counters |
@@ -144,7 +144,7 @@ Adding a feature therefore means: (1) a module folder, (2) a target + product en
 | Battery | `IOPSCopyPowerSourcesInfo`, `AppleSmartBattery` registry properties |
 
 ### 5.6 Reserved seam: privileged helper (post-v1)
-`GaugeCore` defines `protocol PrivilegedOperations` (e.g. `setFanTarget`, `powerMetrics`). v1 ships a `NoPrivilegedOperations` implementation. A later `Helper/` target (LaunchDaemon via `SMAppService`, XPC with code-signing requirement checks) will implement it without touching feature modules.
+`GaugeCore` defines `protocol PrivilegedOperations` (e.g. `setFanTarget`, `powerMetrics`, and a full process list that includes other users' and system processes). v1 ships a `NoPrivilegedOperations` implementation. A later `Helper/` target (LaunchDaemon via `SMAppService`, XPC with code-signing requirement checks) will implement it without touching feature modules.
 
 ### 5.7 Error handling
 - Readers `throw` typed errors (`SystemKitError`). Models catch, keep the last good value, and expose `status: .ok / .stale / .unavailable`. UI shows "—" for unavailable, never crashes.
