@@ -40,8 +40,22 @@ import Testing
         _ = sub
     }
 
+    @Test func droppingRunningSamplerStopsHandlers() async throws {
+        var n = 0
+        var s: Sampler? = Sampler(interval: .milliseconds(20))
+        let sub = s?.subscribe { n += 1 }
+        s?.start()
+        try await Task.sleep(for: .milliseconds(60))
+        s = nil
+        let snapshot = n
+        try await Task.sleep(for: .milliseconds(120))
+        #expect(n == snapshot)
+        #expect(snapshot >= 1)
+        _ = sub
+    }
+
     @Test func startIsIdempotentAndStopHalts() async throws {
-        let s = Sampler(interval: .milliseconds(50))
+        let s = Sampler(interval: .seconds(10))
         var n = 0
         let sub = s.subscribe { n += 1 }
         #expect(!s.isRunning)

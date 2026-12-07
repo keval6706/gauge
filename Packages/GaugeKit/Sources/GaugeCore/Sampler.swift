@@ -25,6 +25,10 @@ public final class Sampler {
         self.interval = interval
     }
 
+    isolated deinit {
+        loop?.cancel()
+    }
+
     /// Registers `handler` to run on every tick. Keep the returned subscription
     /// alive; cancelling it or letting it deallocate unsubscribes the handler.
     public func subscribe(_ handler: @escaping @MainActor () async -> Void) -> SamplerSubscription {
@@ -54,7 +58,9 @@ public final class Sampler {
         loop = Task { [weak self] in
             var fire = fireImmediately
             while !Task.isCancelled {
-                if fire { await self?.fireAll() }
+                // Hold a strong reference only for the duration of one tick.
+                guard let sampler = self else { return }
+                if fire { await sampler.fireAll() }
                 fire = true
                 do { try await Task.sleep(for: interval) } catch { return }
             }

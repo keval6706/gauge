@@ -4,13 +4,13 @@ import Testing
 @testable import GaugeCore
 
 @Suite @MainActor struct SettingsStoreTests {
-    private func makeDefaults() -> (UserDefaults, String) {
+    private func makeDefaults() throws -> (UserDefaults, String) {
         let name = "test.gauge.\(UUID())"
-        return (UserDefaults(suiteName: name) ?? .standard, name)
+        return (try #require(UserDefaults(suiteName: name)), name)
     }
 
-    @Test func settingsDefaultsAndValidation() {
-        let (d, name) = makeDefaults()
+    @Test func settingsDefaultsAndValidation() throws {
+        let (d, name) = try makeDefaults()
         defer { d.removePersistentDomain(forName: name) }
         let s = SettingsStore(defaults: d)
         #expect(s.isEnabled(itemID: "cpu", default: true))
@@ -24,8 +24,8 @@ import Testing
         #expect(s.temperatureUnit == .celsius)
     }
 
-    @Test func invalidIntervalIsIgnored() {
-        let (d, name) = makeDefaults()
+    @Test func invalidIntervalIsIgnored() throws {
+        let (d, name) = try makeDefaults()
         defer { d.removePersistentDomain(forName: name) }
         let s = SettingsStore(defaults: d)
         s.interval = .seconds(5)
@@ -34,8 +34,8 @@ import Testing
         #expect(d.integer(forKey: "sampling.intervalSeconds") == 5)
     }
 
-    @Test func temperatureUnitPersistsAndFallsBack() {
-        let (d, name) = makeDefaults()
+    @Test func temperatureUnitPersistsAndFallsBack() throws {
+        let (d, name) = try makeDefaults()
         defer { d.removePersistentDomain(forName: name) }
         let s = SettingsStore(defaults: d)
         s.temperatureUnit = .fahrenheit
@@ -45,8 +45,8 @@ import Testing
         #expect(s.temperatureUnit == .celsius)
     }
 
-    @Test func itemKeyFormat() {
-        let (d, name) = makeDefaults()
+    @Test func itemKeyFormat() throws {
+        let (d, name) = try makeDefaults()
         defer { d.removePersistentDomain(forName: name) }
         let s = SettingsStore(defaults: d)
         s.setEnabled(true, itemID: "gpu")
