@@ -21,7 +21,7 @@ struct BatteryDetailView: View {
     var body: some View {
         DropdownContainer {
             DropdownHeader(
-                title: LocalizedStringResource("Battery", bundle: .batteryFeature),
+                title: BatteryMonitor.displayName,
                 context: snapshot.map { BatteryText.context(state: $0.state, minutes: $0.minutesRemaining) },
                 value: snapshot.map { Formatters.percent($0.charge) }, unit: nil,
                 isLoading: loadState == .loading)
