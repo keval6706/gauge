@@ -128,4 +128,6 @@ One known use case: Gauge runs unprivileged, and `proc_pid_rusage` fails for pro
 
 All UI uses standard SwiftUI and AppKit controls, SF Symbols, system fonts and semantic colors. See [ADDING_A_FEATURE.md](ADDING_A_FEATURE.md#native-look).
 
+Where the [native UI spec](specs/2026-12-07-native-ui-design.md) and the code differ, the code follows later user rulings: Settings uses the cards and rows above instead of a grouped `Form`, its sidebar ends with a "Gauge" section holding an About row, and the Ring style is 15 pt across, not 16 pt.
+
 There is one sanctioned exception, and it is app-owned: the Settings window's glass surfaces. `SettingsSurface` (in `App/Gauge/SettingsGroup.swift`) paints the cards and the macOS 26+ sidebar panel with tuned white-opacity fills and rims, and `GlassSettingsLayout` draws its own window chrome, to match the user-approved Liquid Glass design. Both fall back to system colours with Reduce Transparency and Increase Contrast. Features never copy this; their settings rows go inside the app's groups.
