@@ -2,7 +2,8 @@
 ///
 /// Like a submenu: the popover opens once the pointer has rested on the anchor for the show
 /// delay, and closes once the pointer has left both the anchor and the popover for the grace
-/// period. Esc closes it first; it then stays closed until the pointer leaves the anchor.
+/// period. Esc closes it first; pressed over the anchor, it then stays closed until the pointer
+/// leaves the anchor.
 public struct HoverPopoverState: Sendable, Equatable {
     /// What the controller does with its pending timer after an event.
     public enum Command: Sendable, Equatable {
@@ -80,11 +81,13 @@ public struct HoverPopoverState: Sendable, Equatable {
     }
 
     /// Esc was pressed: whether the popover takes it (it is shown, so it closes) rather than
-    /// the dropdown, as with nested menus. Taking it keeps the popover closed until the pointer
-    /// leaves the anchor.
+    /// the dropdown, as with nested menus. Pressed with the pointer on the anchor, it keeps the
+    /// popover closed until the pointer leaves the anchor.
     public mutating func escapePressed() -> Bool {
         guard isVisible else { return false }
-        allowsShow = false
+        // Only while the pointer is on the anchor: closing can make it report entering again.
+        // From the popover, moving back onto the anchor opens it again.
+        allowsShow = !isAnchorHovered
         return true
     }
 

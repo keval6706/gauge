@@ -93,6 +93,21 @@ import Testing
         #expect(state.showDelayPassed())
     }
 
+    /// Esc pressed with the pointer on the popover, not the graph: moving straight back onto
+    /// the graph opens it again.
+    @Test func escapeFromThePopoverLetsTheGraphReopenIt() {
+        var state = HoverPopoverState()
+        _ = shown(&state)
+        _ = state.anchorHovered(false)
+        _ = state.popoverHovered(true)
+        let escaped = state.escapePressed()
+        #expect(escaped)
+        state.didDismiss()
+        let command = state.anchorHovered(true)
+        #expect(command == .scheduleShow)
+        #expect(state.showDelayPassed())
+    }
+
     @Test func keyCodesOtherThanEscapeAreLeftAlone() {
         #expect(HoverPopoverState.isEscape(53))
         #expect(!HoverPopoverState.isEscape(36))

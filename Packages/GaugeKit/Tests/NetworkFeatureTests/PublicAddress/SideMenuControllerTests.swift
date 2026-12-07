@@ -1,3 +1,4 @@
+import GaugeUI
 import Testing
 
 @testable import NetworkFeature
@@ -14,12 +15,22 @@ import Testing
         #expect(!controller.isVisible)
     }
 
-    @Test func reportsVisibilityChangesThroughTheSharedController() {
+    /// The handler set on the side menu is the shared controller's, so the row hears when
+    /// the menu appears and disappears.
+    @Test func handsTheVisibilityHandlerToTheSharedController() throws {
         let controller = SideMenuController()
         var reported: [Bool] = []
         controller.onVisibilityChange = { reported.append($0) }
-        #expect(controller.onVisibilityChange != nil)
-        controller.dismiss()
-        #expect(reported.isEmpty)
+        let handler = try #require(controller.onVisibilityChange)
+        handler(true)
+        handler(false)
+        #expect(reported == [true, false])
+        controller.onVisibilityChange = nil
+        #expect(controller.onVisibilityChange == nil)
+    }
+
+    /// Like a submenu, the side menu opens on the right of the dropdown when it fits.
+    @Test func opensOnTheRightLikeASubmenu() {
+        #expect(SideMenuController.side == .right)
     }
 }

@@ -29,6 +29,9 @@ enum SideMenuPlacement {
 /// also closes after an item is chosen.
 @MainActor
 final class SideMenuController {
+    /// The side of the dropdown the menu opens on when it fits, like a submenu.
+    static let side: HoverPopoverSide = .right
+
     /// Called when the menu appears or disappears, so the row can keep its highlight.
     var onVisibilityChange: ((Bool) -> Void)? {
         get { popover.onVisibilityChange }
@@ -36,7 +39,7 @@ final class SideMenuController {
     }
 
     private var items: [SideMenuItem] = []
-    private lazy var popover = HoverPopoverController<SideMenuView>(prefers: .right) { [weak self] _ in
+    private lazy var popover = HoverPopoverController<SideMenuView>(prefers: Self.side) { [weak self] _ in
         guard let self else { return nil }
         return SideMenuView(items: items) { [weak self] item in
             item.action()
