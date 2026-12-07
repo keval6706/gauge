@@ -2,10 +2,9 @@ import GaugeCore
 import GaugeUI
 import SwiftUI
 
-/// The Interfaces tile: one block per Wi-Fi or Ethernet adapter, then the public IP when known.
+/// The Interfaces tile: one block per Wi-Fi or Ethernet adapter.
 struct NetworkInterfacesTile: View {
     let rows: [InterfaceRow]
-    let publicAddress: String?
     let loadState: LoadState
 
     /// The lines under a connected adapter: its address, then the Wi-Fi link details.
@@ -24,9 +23,6 @@ struct NetworkInterfacesTile: View {
                 ForEach(rows) { row in
                     block(for: row)
                 }
-            }
-            if let publicAddress {
-                ValueRow(label: LocalizedStringResource("Public IP", bundle: .networkFeature), value: publicAddress)
             }
         }
     }

@@ -3,10 +3,12 @@ import GaugeUI
 import SwiftUI
 
 /// The Network dropdown: ↓/↑ rates, a mirrored history chart, each adapter's rates and
-/// address, and the totals for this session (native-ui spec §5.2).
+/// address, the public addresses when that option is on, and the totals for this session
+/// (native-ui spec §5.2).
 struct NetworkDetailView: View {
     let model: NetworkModel
     let preferences: NetworkPreferences
+    let publicAddresses: PublicAddressModel
 
     private var usage: NetworkUsage? { model.displayedUsage }
 
@@ -33,8 +35,10 @@ struct NetworkDetailView: View {
         } content: {
             NetworkHistoryTile(model: model)
             NetworkInterfacesTile(
-                rows: rows, publicAddress: model.publicAddress,
-                loadState: LoadState(status: model.status, hasData: model.latest != nil))
+                rows: rows, loadState: LoadState(status: model.status, hasData: model.latest != nil))
+            if preferences.showPublicAddress {
+                NetworkPublicAddressTile(section: publicAddresses.section)
+            }
             NetworkSessionTile(received: model.sessionReceived, sent: model.sessionSent)
         }
     }

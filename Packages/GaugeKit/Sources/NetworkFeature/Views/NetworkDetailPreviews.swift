@@ -52,6 +52,15 @@ private final class PreviewNetworkReader: NetworkReading {
     }
 }
 
+/// A public-address provider for previews that answers with documentation addresses.
+private struct PreviewPublicAddress: PublicAddressProviding {
+    func lookUp(_ family: IPFamily) async throws -> PublicAddressInfo {
+        PublicAddressInfo(
+            family: family, address: family == .ipv4 ? "203.0.113.7" : "2001:db8::1", countryCode: "NZ",
+            countryName: "New Zealand", regionName: "Wellington", asn: "64500", organization: "Example Networks")
+    }
+}
+
 /// The Network dropdown fed by a ``PreviewNetworkReader`` until it has some history.
 private struct NetworkDetailPreview: View {
     let model: NetworkModel
@@ -60,15 +69,20 @@ private struct NetworkDetailPreview: View {
     let preferences = NetworkPreferences(
         defaults: UserDefaults(suiteName: "preview.network.\(UUID())") ?? .standard)
 
+    /// Lookups that never reach the network.
+    let publicAddresses = PublicAddressModel(provider: PreviewPublicAddress())
+
     /// - Parameter sampleCount: How many samples to take; 0 leaves the dropdown in its loading state.
     init(fails: Bool = false, sampleCount: Int = 60) {
         self.sampleCount = sampleCount
         model = NetworkModel(reader: PreviewNetworkReader(fails: fails))
         model.includeWiFi = true
+        preferences.showPublicAddress = true
+        publicAddresses.open(network: nil)
     }
 
     var body: some View {
-        NetworkDetailView(model: model, preferences: preferences)
+        NetworkDetailView(model: model, preferences: preferences, publicAddresses: publicAddresses)
             .task {
                 for _ in 0..<sampleCount {
                     await model.sample()

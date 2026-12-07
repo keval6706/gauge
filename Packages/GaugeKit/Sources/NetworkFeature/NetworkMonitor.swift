@@ -7,9 +7,9 @@ import os
 /// Network download and upload rates across Wi-Fi and Ethernet, plus each adapter's
 /// address and the totals for this session.
 ///
-/// Everything is read locally (`getifaddrs`, SystemConfiguration, CoreWLAN): this feature
-/// makes no network requests. A public address appears only if a
-/// ``PublicAddressProviding`` is injected.
+/// Everything is read locally (`getifaddrs`, SystemConfiguration, CoreWLAN). The one
+/// exception is opt-in: with "Show public IP address" on, opening the dropdown asks
+/// freeipapi.com for the public IPv4 and IPv6 addresses (see ``PublicAddressModel``).
 public final class NetworkMonitor: Feature {
     /// Stable identifier, `"network"`.
     public static let id: FeatureID = "network"
@@ -28,17 +28,21 @@ public final class NetworkMonitor: Feature {
     /// The dropdown's options, shared by the detail and settings views.
     let preferences: NetworkPreferences
     private let locationAccess: any LocationAccess
-    private let publicAddress: any PublicAddressProviding
+    /// The public-address lookups, made only while the dropdown is open and the option is on.
+    let publicAddresses: PublicAddressModel
+    /// Whether the dropdown is open.
+    private var isDetailOpen = false
+    /// The public address option as last seen.
+    private var showedPublicAddress: Bool
     private var subscription: SamplerSubscription?
     /// The Wi-Fi name option as last seen, so a change to it (not to another option) is noticed.
     private var showedWiFiName: Bool
     private let logger = Log.logger(category: "network")
 
-    /// Creates the feature. Pass a custom `reader` only in tests or previews; pass your
-    /// own `publicAddress` provider to show a public IP (v1 ships none).
+    /// Creates the feature. Pass a custom `reader` or `publicAddress` only in tests or previews.
     public convenience init(
         reader: any NetworkReading = SystemNetworkReader(),
-        publicAddress: any PublicAddressProviding = NoPublicAddress()
+        publicAddress: any PublicAddressProviding = FreeIPAPIClient()
     ) {
         self.init(
             reader: reader, preferences: NetworkPreferences(), locationAccess: SystemLocationAccess(),
@@ -53,10 +57,14 @@ public final class NetworkMonitor: Feature {
         self.model = NetworkModel(reader: reader)
         self.preferences = preferences
         self.locationAccess = locationAccess
-        self.publicAddress = publicAddress
+        self.publicAddresses = PublicAddressModel(provider: publicAddress)
         self.showedWiFiName = preferences.showWiFiName
+        self.showedPublicAddress = preferences.showPublicAddress
         preferences.onChange = { [weak self] in
             self?.preferencesDidChange()
+        }
+        model.onSnapshot = { [weak self] snapshot in
+            self?.snapshotDidArrive(snapshot)
         }
     }
 
@@ -105,7 +113,7 @@ public final class NetworkMonitor: Feature {
 
     /// The popover detail view.
     public var detailView: AnyView {
-        AnyView(NetworkDetailView(model: model, preferences: preferences))
+        AnyView(NetworkDetailView(model: model, preferences: preferences, publicAddresses: publicAddresses))
     }
 
     /// The dropdown options: inactive adapters and the Wi-Fi name, with a note when Location is off.
@@ -140,26 +148,51 @@ public final class NetworkMonitor: Feature {
         subscription = nil
     }
 
-    /// Reads Wi-Fi state while the detail view is visible, samples at once and asks the
-    /// public-address seam (which, by default, answers `nil` without a request).
+    /// Reads Wi-Fi state while the detail view is visible, samples at once and, with the
+    /// option on, looks up the public addresses not yet cached for this network.
     public func detailDidOpen() {
         model.includeWiFi = true
+        isDetailOpen = true
         sampleNow()
-        Task { [model, publicAddress] in await model.refreshPublicAddress(using: publicAddress) }
+        if preferences.showPublicAddress {
+            publicAddresses.open(network: model.latest.map(NetworkIdentity.init))
+        }
     }
 
-    /// Stops reading Wi-Fi state, which is only shown in the detail view.
+    /// Stops reading Wi-Fi state, which is only shown in the detail view, and cancels
+    /// public-address lookups in flight.
     public func detailDidClose() {
         model.includeWiFi = false
+        isDetailOpen = false
+        publicAddresses.close()
+    }
+
+    /// Lets the public addresses notice a network change; they refetch only while open.
+    private func snapshotDidArrive(_ snapshot: NetworkSnapshot) {
+        guard preferences.showPublicAddress else { return }
+        publicAddresses.observe(network: NetworkIdentity(snapshot), isOpen: isDetailOpen)
     }
 
     /// Asks for Location permission, the only path that does, when the user has just
     /// turned on the Wi-Fi name and the app isn't yet allowed to read it.
     private func preferencesDidChange() {
+        publicAddressOptionDidChange()
         let turnedOn = preferences.showWiFiName && !showedWiFiName
         showedWiFiName = preferences.showWiFiName
         guard turnedOn, !locationAccess.isAuthorized else { return }
         locationAccess.requestAccess()
+    }
+
+    /// Looks up the public addresses when the option is turned on with the dropdown open,
+    /// and forgets them when it is turned off.
+    private func publicAddressOptionDidChange() {
+        guard preferences.showPublicAddress != showedPublicAddress else { return }
+        showedPublicAddress = preferences.showPublicAddress
+        if !showedPublicAddress {
+            publicAddresses.reset()
+        } else if isDetailOpen {
+            publicAddresses.open(network: model.latest.map(NetworkIdentity.init))
+        }
     }
 
     /// Opens the Network pane, or System Settings itself when the pane URL is refused.

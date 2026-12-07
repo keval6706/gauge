@@ -36,8 +36,6 @@ public final class NetworkModel {
     public private(set) var status: SampleStatus = .stale
     /// Whether to also read the Wi-Fi state (on while the detail view is open).
     public var includeWiFi = false
-    /// The public address from the injected provider; `nil` unless one supplies it.
-    public private(set) var publicAddress: String?
 
     /// The usage views should display: `nil` when data is unavailable, so they show "—".
     public var displayedUsage: NetworkUsage? { status == .unavailable ? nil : usage }
@@ -47,6 +45,9 @@ public final class NetworkModel {
     public var chartPeak: Double {
         max(Self.chartFloor, downloadHistory.elements.max() ?? 0, uploadHistory.elements.max() ?? 0)
     }
+
+    /// Called with each snapshot stored in ``latest``, so the monitor can notice a network change.
+    @ObservationIgnored var onSnapshot: (@MainActor (NetworkSnapshot) -> Void)?
 
     @ObservationIgnored private let reader: any NetworkReading
     @ObservationIgnored private var previous: NetworkSnapshot?
@@ -82,11 +83,6 @@ public final class NetworkModel {
         }
     }
 
-    /// Asks `provider` for the public address and stores its answer.
-    public func refreshPublicAddress(using provider: any PublicAddressProviding) async {
-        publicAddress = await provider.publicAddress()
-    }
-
     /// Runs the (blocking) read on a background thread so the main actor stays responsive.
     private nonisolated static func read(
         from reader: any NetworkReading, includeWiFi: Bool
@@ -102,7 +98,10 @@ public final class NetworkModel {
             // too-soon snapshot still carries fresh Wi-Fi state for the dropdown.
             let interval = snapshot.timestamp - previous.timestamp
             guard interval >= Self.minimumInterval, let usage = networkUsage(from: previous, to: snapshot) else {
-                if interval >= .zero { latest = snapshot }
+                if interval >= .zero {
+                    latest = snapshot
+                    onSnapshot?(snapshot)
+                }
                 return
             }
             self.usage = usage
@@ -118,6 +117,7 @@ public final class NetworkModel {
             logger.info("Network readings available")
         }
         status = .ok
+        onSnapshot?(snapshot)
     }
 
     /// Keeps the last good values, so the UI shows them as stale rather than blanking.

@@ -128,12 +128,4 @@ private func en0(in bytesIn: UInt32, out bytesOut: UInt32, at seconds: Int) -> R
         await model.sample()
         #expect(reader.includeWiFiRequests == [false, true])
     }
-
-    @Test func publicAddressComesOnlyFromTheProvider() async {
-        let model = NetworkModel(reader: FakeNetworkReader([]))
-        await model.refreshPublicAddress(using: NoPublicAddress())
-        #expect(model.publicAddress == nil)
-        await model.refreshPublicAddress(using: FakePublicAddress("203.0.113.7"))
-        #expect(model.publicAddress == "203.0.113.7")
-    }
 }

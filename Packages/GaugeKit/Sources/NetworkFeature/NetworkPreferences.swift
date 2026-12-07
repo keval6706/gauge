@@ -3,7 +3,8 @@ import Observation
 
 /// The Network dropdown's options, stored in `UserDefaults`.
 ///
-/// Keys never change once shipped: `network.showWiFiName` and `network.showInactiveAdapters`.
+/// Keys never change once shipped: `network.showWiFiName`, `network.showInactiveAdapters` and
+/// `network.showPublicAddress`.
 /// Owned by the monitor, passed to the detail and settings views; the monitor reacts to
 /// changes through ``onChange``.
 @MainActor
@@ -12,6 +13,7 @@ final class NetworkPreferences {
     private enum Key {
         static let showWiFiName = "network.showWiFiName"
         static let showInactiveAdapters = "network.showInactiveAdapters"
+        static let showPublicAddress = "network.showPublicAddress"
     }
 
     /// Whether the dropdown shows the Wi-Fi network name. Off by default: turning it on is
@@ -31,6 +33,15 @@ final class NetworkPreferences {
         }
     }
 
+    /// Whether the dropdown shows the public IPv4 and IPv6 addresses. Off by default: it is
+    /// the only option that sends requests, to freeipapi.com, and only while the dropdown is open.
+    var showPublicAddress: Bool {
+        didSet {
+            defaults.set(showPublicAddress, forKey: Key.showPublicAddress)
+            onChange?()
+        }
+    }
+
     /// Called after every stored change, once the new value is readable.
     @ObservationIgnored var onChange: (@MainActor () -> Void)?
 
@@ -41,5 +52,6 @@ final class NetworkPreferences {
         self.defaults = defaults
         self.showWiFiName = defaults.object(forKey: Key.showWiFiName) as? Bool ?? false
         self.showInactiveAdapters = defaults.object(forKey: Key.showInactiveAdapters) as? Bool ?? true
+        self.showPublicAddress = defaults.object(forKey: Key.showPublicAddress) as? Bool ?? false
     }
 }

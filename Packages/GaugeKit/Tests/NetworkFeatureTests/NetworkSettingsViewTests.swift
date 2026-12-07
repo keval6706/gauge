@@ -40,3 +40,11 @@ import Testing
         #expect(NSHostingView(rootView: Form { view }).fittingSize.height > 0)
     }
 }
+
+@Suite @MainActor struct NetworkPublicAddressSettingTests {
+    @Test func footnoteNamesTheService() {
+        #expect(
+            String(localized: NetworkSettingsView.publicAddressFootnote)
+                == "Gauge asks freeipapi.com for your public addresses when you open the Network dropdown.")
+    }
+}

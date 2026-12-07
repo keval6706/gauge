@@ -35,7 +35,7 @@ private func twoSamples() -> [Result<NetworkSnapshot, any Error>] {
 
     private func makeMonitor(
         reader: any NetworkReading = FakeNetworkReader([]),
-        publicAddress: any PublicAddressProviding = NoPublicAddress()
+        publicAddress: any PublicAddressProviding = FakePublicAddress()
     ) throws -> (NetworkMonitor, NetworkPreferences) {
         let preferences = NetworkPreferences(defaults: try #require(UserDefaults(suiteName: "test.\(UUID())")))
         let monitor = NetworkMonitor(
@@ -160,12 +160,72 @@ private func twoSamples() -> [Result<NetworkSnapshot, any Error>] {
         withExtendedLifetime(monitor) {}
     }
 
-    @Test func openingTheDetailAsksThePublicAddressSeam() async throws {
-        let (monitor, _) = try makeMonitor(publicAddress: FakePublicAddress("203.0.113.7"))
-        #expect(monitor.model.publicAddress == nil)
+    @Test func publicAddressOffMakesNoRequests() async throws {
+        let client = FakePublicAddress.both()
+        let reader = FakeNetworkReader([])
+        let (monitor, _) = try makeMonitor(reader: reader, publicAddress: client)
         monitor.detailDidOpen()
-        #expect(await waitUntil { monitor.model.publicAddress == "203.0.113.7" })
+        #expect(await waitUntil { reader.readCount >= 1 })
+        try await Task.sleep(for: .milliseconds(50))
         monitor.detailDidClose()
+        #expect(client.requests.isEmpty)
+    }
+
+    @Test func aClosedDropdownMakesNoRequests() async throws {
+        let client = FakePublicAddress.both()
+        let reader = FakeNetworkReader(twoSamples())
+        let (monitor, preferences) = try makeMonitor(reader: reader, publicAddress: client)
+        preferences.showPublicAddress = true
+        let sampler = Sampler(interval: .milliseconds(10))
+        monitor.start(sampler: sampler)
+        sampler.start()
+        #expect(await waitUntil { reader.readCount >= 4 })
+        sampler.stop()
+        monitor.stop()
+        #expect(client.requests.isEmpty)
+    }
+
+    @Test func openingWithPublicAddressOnAsksOncePerFamilyThenCaches() async throws {
+        let client = FakePublicAddress.both()
+        let (monitor, preferences) = try makeMonitor(reader: FakeNetworkReader(twoSamples()), publicAddress: client)
+        preferences.showPublicAddress = true
+        monitor.detailDidOpen()
+        #expect(await waitUntil { monitor.publicAddresses.section.ipv6 == "2001:db8::1" })
+        monitor.detailDidClose()
+        monitor.detailDidOpen()
+        try await Task.sleep(for: .milliseconds(50))
+        monitor.detailDidClose()
+        #expect(client.requestCount(.ipv4) == 1)
+        #expect(client.requestCount(.ipv6) == 1)
+    }
+
+    @Test func aNetworkChangeWhileOpenRefetches() async throws {
+        let client = FakePublicAddress.both()
+        let reader = FakeNetworkReader([
+            .success(snapshot([record("en0", in: 0, out: 0, ipv4: ["192.168.1.20"])], primary: "en0", at: 0)),
+            .success(snapshot([record("en0", in: 0, out: 0, ipv4: ["10.0.0.4"])], primary: "en0", at: 1)),
+        ])
+        let (monitor, preferences) = try makeMonitor(reader: reader, publicAddress: client)
+        preferences.showPublicAddress = true
+        monitor.detailDidOpen()
+        #expect(await waitUntil { client.requests.count == 2 && !monitor.publicAddresses.section.isLoading })
+        await monitor.model.sample()
+        #expect(await waitUntil { client.requests.count == 4 })
+        monitor.detailDidClose()
+    }
+
+    @Test func turningPublicAddressOnWhileOpenAsksAndOffForgets() async throws {
+        let client = FakePublicAddress.both()
+        let (monitor, preferences) = try makeMonitor(publicAddress: client)
+        monitor.detailDidOpen()
+        preferences.showPublicAddress = true
+        #expect(await waitUntil { client.requests.count == 2 && !monitor.publicAddresses.section.isLoading })
+        preferences.showPublicAddress = false
+        #expect(monitor.publicAddresses.ipv4 == .idle)
+        monitor.detailDidClose()
+        preferences.showPublicAddress = true
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(client.requests.count == 2)
     }
 
     @Test func offersNetworkSettingsMenuItem() throws {

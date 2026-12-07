@@ -3,8 +3,8 @@ import GaugeCore
 import GaugeUI
 import SwiftUI
 
-/// Network's rows in the Settings page's Dropdown group: which adapters to list and
-/// whether to reveal the Wi-Fi name.
+/// Network's rows in the Settings page's Dropdown group: which adapters to list, whether
+/// to reveal the Wi-Fi name, and whether to look up the public addresses.
 struct NetworkSettingsView: View {
     @Bindable var preferences: NetworkPreferences
     let locationAccess: any LocationAccess
@@ -16,6 +16,11 @@ struct NetworkSettingsView: View {
     /// The note under the Wi-Fi name switch, explaining the Location prompt.
     private static let wiFiNameFootnote = LocalizedStringResource(
         "macOS asks for Location permission to reveal the Wi-Fi name. Gauge never uses or stores your location.",
+        bundle: .networkFeature)
+
+    /// The note under the public address switch, naming the only service Gauge asks.
+    static let publicAddressFootnote = LocalizedStringResource(
+        "Gauge asks freeipapi.com for your public addresses when you open the Network dropdown.",
         bundle: .networkFeature)
 
     /// The note shown when the name is on but Location is off for Gauge.
@@ -41,6 +46,10 @@ struct NetworkSettingsView: View {
         }
         if showsLocationOffNote {
             locationOffRow
+        }
+        Toggle(isOn: $preferences.showPublicAddress) {
+            Text("Show public IP address", bundle: .module)
+            Text(Self.publicAddressFootnote)
         }
     }
 

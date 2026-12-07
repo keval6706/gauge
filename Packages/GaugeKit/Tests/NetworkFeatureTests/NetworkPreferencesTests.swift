@@ -9,14 +9,18 @@ import Testing
         let preferences = NetworkPreferences(defaults: defaults)
         #expect(!preferences.showWiFiName)
         #expect(preferences.showInactiveAdapters)
+        #expect(!preferences.showPublicAddress)
 
         preferences.showWiFiName = true
         preferences.showInactiveAdapters = false
+        preferences.showPublicAddress = true
         #expect(defaults.object(forKey: "network.showWiFiName") as? Bool == true)
         #expect(defaults.object(forKey: "network.showInactiveAdapters") as? Bool == false)
+        #expect(defaults.object(forKey: "network.showPublicAddress") as? Bool == true)
         let reloaded = NetworkPreferences(defaults: defaults)
         #expect(reloaded.showWiFiName)
         #expect(!reloaded.showInactiveAdapters)
+        #expect(reloaded.showPublicAddress)
     }
 
     @Test func reportsEveryStoredChange() throws {
@@ -25,6 +29,7 @@ import Testing
         preferences.onChange = { changes += 1 }
         preferences.showWiFiName = true
         preferences.showInactiveAdapters = false
-        #expect(changes == 2)
+        preferences.showPublicAddress = true
+        #expect(changes == 3)
     }
 }
