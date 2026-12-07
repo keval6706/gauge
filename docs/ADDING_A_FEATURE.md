@@ -157,7 +157,7 @@ Mirror `CPUFeatureTests`. Use Swift Testing and a fake reader (`Tests/CPUFeature
 - [ ] **Calculator** (pure functions): normal case; counters that wrapped; zero elapsed time; mismatched shapes (cores or items appearing and disappearing); items that appear or exit between snapshots; a counter that goes backwards; result limits and ordering.
 - [ ] **Model**: the first sample is only a baseline; the second produces a value; a failure marks `.stale` and repeated failures `.unavailable`; a failure before any success is `.unavailable`; recovery after failures; history is bounded by capacity; an out-of-order snapshot is ignored; options such as `includeProcesses` reach the reader.
 - [ ] **Monitor**: `id`, `symbolName` and the items' ids and styles are as expected; `detailDidOpen()` and `detailDidClose()` toggle the expensive work and opening samples at once; `start(sampler:)` samples immediately from a fresh baseline and on ticks, and `stop()` really unsubscribes.
-- [ ] **Real reader** (if it reads hardware): a smoke test tagged `.hardware` and guarded with `.enabled(if: !skipHardware)`, asserting plausible values. CI sets `GAUGE_SKIP_HARDWARE=1`.
+- [ ] **Real reader**: a smoke test asserting plausible values. If it needs hardware a CI virtual machine lacks (SMC, HID sensors), tag it `.hardware` and guard it with `.enabled(if: !skipHardware)`; copy `Tests/SystemKitTests/Support/Hardware.swift` for both. CI sets `GAUGE_SKIP_HARDWARE=1`.
 
 Wait on conditions with a polling helper rather than fixed sleeps. Then run:
 

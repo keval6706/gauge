@@ -62,7 +62,8 @@ import Testing
         s.start()
         s.start()
         #expect(s.isRunning)
-        try await Task.sleep(for: .milliseconds(20))
+        // The immediate fire happens once, not once per `start()`.
+        #expect(await waitUntil { n >= 1 })
         #expect(n == 1)
         s.stop()
         #expect(!s.isRunning)
@@ -77,7 +78,7 @@ import Testing
         var n = 0
         let sub = s.subscribe { n += 1 }
         s.start()
-        try await Task.sleep(for: .milliseconds(30))
+        #expect(await waitUntil { n >= 1 })
         #expect(n == 1)
         s.interval = .milliseconds(30)
         try await Task.sleep(for: .milliseconds(250))

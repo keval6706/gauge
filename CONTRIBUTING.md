@@ -21,7 +21,7 @@ The app is a thin Xcode target. Almost all code lives in the Swift package `Pack
 swift test --package-path Packages/GaugeKit
 ```
 
-Tests use Swift Testing (`import Testing`). Tests that need real hardware (SMC, HID, Mach) are tagged `.hardware`; set `GAUGE_SKIP_HARDWARE=1` to skip them, as CI does on virtual machines. Pure logic and models driven by fake readers must be unit-tested. New code needs tests (aim for 80% coverage of readers, models and core logic; views are excluded).
+Tests use Swift Testing (`import Testing`). Tests that need real hardware (SMC, HID sensors) are tagged `.hardware`; set `GAUGE_SKIP_HARDWARE=1` to skip them, as CI does on virtual machines. Mach and libproc calls work on VMs and are not tagged. Pure logic and models driven by fake readers must be unit-tested. New code needs tests (aim for 80% coverage of readers, models and core logic; views are excluded).
 
 ## Manual QA
 

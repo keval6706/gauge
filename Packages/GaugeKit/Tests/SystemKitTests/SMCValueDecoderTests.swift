@@ -3,13 +3,6 @@ import Testing
 
 @testable import SystemKit
 
-extension Tag {
-    @Tag static var hardware: Self
-}
-
-/// CI VMs have no SMC; set `GAUGE_SKIP_HARDWARE` to skip tests tagged `.hardware`.
-let skipHardware = ProcessInfo.processInfo.environment["GAUGE_SKIP_HARDWARE"] != nil
-
 private func key(_ s: String) -> SMCKey {
     guard let k = SMCKey(s) else { fatalError("bad key \(s)") }
     return k
