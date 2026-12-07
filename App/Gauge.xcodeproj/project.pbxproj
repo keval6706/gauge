@@ -10,11 +10,23 @@
 		7F84D4EFF0E813F655C165FC /* GaugeFeatures in Frameworks */ = {isa = PBXBuildFile; productRef = 267FFD81241BC3829BA95D28 /* GaugeFeatures */; };
 		D81F259E17F7505F40D3B950 /* GaugeUI in Frameworks */ = {isa = PBXBuildFile; productRef = 9290AF34A23ED8A15646B777 /* GaugeUI */; };
 		E753DEC4F8F3B85617745DBE /* GaugeCore in Frameworks */ = {isa = PBXBuildFile; productRef = 6BA4476053FBBFE0875D5896 /* GaugeCore */; };
+		D09D2C9D6BA14061B52CF984 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = 2C569261BA7744E294E7783B /* Sparkle */; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		20574E517DC640C78B8A7F9E /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D0F9F5A8294144553F814FE6 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E27B8B05DF7468B9F807D863;
+			remoteInfo = Gauge;
+		};
+/* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
 		197F6ABFDD7FCBECBD0BC3DA /* Gauge.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Gauge.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		20C15D65183D66815941F7C0 /* GaugeKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = GaugeKit; path = ../Packages/GaugeKit; sourceTree = SOURCE_ROOT; };
+		45C2857A90304D459091D13C /* GaugeTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = GaugeTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -41,6 +53,15 @@
 			path = Gauge;
 			sourceTree = "<group>";
 		};
+		D33A00CC6B5740BD95947081 /* GaugeTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			path = GaugeTests;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -51,6 +72,14 @@
 				E753DEC4F8F3B85617745DBE /* GaugeCore in Frameworks */,
 				D81F259E17F7505F40D3B950 /* GaugeUI in Frameworks */,
 				7F84D4EFF0E813F655C165FC /* GaugeFeatures in Frameworks */,
+				D09D2C9D6BA14061B52CF984 /* Sparkle in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		3A08B97001E74275BC0B7601 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -61,6 +90,7 @@
 			isa = PBXGroup;
 			children = (
 				197F6ABFDD7FCBECBD0BC3DA /* Gauge.app */,
+				45C2857A90304D459091D13C /* GaugeTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -77,6 +107,7 @@
 			isa = PBXGroup;
 			children = (
 				B69B7E8BB9C1AB4FFF257A1A /* Gauge */,
+				D33A00CC6B5740BD95947081 /* GaugeTests */,
 				A6A8E3F99F8E83F79506F7D6 /* Packages */,
 				72FCFBE4DDF8B11DC78FCAA1 /* Products */,
 			);
@@ -105,10 +136,34 @@
 				6BA4476053FBBFE0875D5896 /* GaugeCore */,
 				9290AF34A23ED8A15646B777 /* GaugeUI */,
 				267FFD81241BC3829BA95D28 /* GaugeFeatures */,
+				2C569261BA7744E294E7783B /* Sparkle */,
 			);
 			productName = Gauge;
 			productReference = 197F6ABFDD7FCBECBD0BC3DA /* Gauge.app */;
 			productType = "com.apple.product-type.application";
+		};
+		141D6600C29B4DF8B6943A70 /* GaugeTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 630906C89D6140B0B958D3C8 /* Build configuration list for PBXNativeTarget "GaugeTests" */;
+			buildPhases = (
+				6C9275FB9C8547BC9C61606F /* Sources */,
+				1608EEAA32BD463F96B7E335 /* Resources */,
+				3A08B97001E74275BC0B7601 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				32B1F4CC40FA485CAE455F3C /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				D33A00CC6B5740BD95947081 /* GaugeTests */,
+			);
+			name = GaugeTests;
+			packageProductDependencies = (
+			);
+			productName = GaugeTests;
+			productReference = 45C2857A90304D459091D13C /* GaugeTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
 		};
 /* End PBXNativeTarget section */
 
@@ -121,6 +176,9 @@
 				TargetAttributes = {
 					E27B8B05DF7468B9F807D863 = {
 						ProvisioningStyle = Automatic;
+					};
+					141D6600C29B4DF8B6943A70 = {
+						TestTargetID = E27B8B05DF7468B9F807D863;
 					};
 				};
 			};
@@ -135,6 +193,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				2B07071210315D72776A25E2 /* XCLocalSwiftPackageReference "../Packages/GaugeKit" */,
+				06042A6472DE485880DAA5B5 /* XCRemoteSwiftPackageReference "Sparkle" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 72FCFBE4DDF8B11DC78FCAA1 /* Products */;
@@ -142,12 +201,20 @@
 			projectRoot = "";
 			targets = (
 				E27B8B05DF7468B9F807D863 /* Gauge */,
+				141D6600C29B4DF8B6943A70 /* GaugeTests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		C3544694D2F074A6B1D08241 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		1608EEAA32BD463F96B7E335 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -164,7 +231,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		6C9275FB9C8547BC9C61606F /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		32B1F4CC40FA485CAE455F3C /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E27B8B05DF7468B9F807D863 /* Gauge */;
+			targetProxy = 20574E517DC640C78B8A7F9E /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		508820511C8C3D28059958D7 /* Debug */ = {
@@ -346,6 +428,36 @@
 			};
 			name = Release;
 		};
+		D8BE7BF51E284CFDA43E7E41 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_IDENTITY = "-";
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.OWNER.gauge.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_VERSION = 6.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Gauge.app/Contents/MacOS/Gauge";
+			};
+			name = Debug;
+		};
+		9609222729A3467CA743B6B0 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_IDENTITY = "-";
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.OWNER.gauge.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_VERSION = 6.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Gauge.app/Contents/MacOS/Gauge";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -367,6 +479,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
+		630906C89D6140B0B958D3C8 /* Build configuration list for PBXNativeTarget "GaugeTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D8BE7BF51E284CFDA43E7E41 /* Debug */,
+				9609222729A3467CA743B6B0 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -375,6 +496,17 @@
 			relativePath = ../Packages/GaugeKit;
 		};
 /* End XCLocalSwiftPackageReference section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		06042A6472DE485880DAA5B5 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sparkle-project/Sparkle";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.10.1;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
 		267FFD81241BC3829BA95D28 /* GaugeFeatures */ = {
@@ -388,6 +520,11 @@
 		9290AF34A23ED8A15646B777 /* GaugeUI */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = GaugeUI;
+		};
+		2C569261BA7744E294E7783B /* Sparkle */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 06042A6472DE485880DAA5B5 /* XCRemoteSwiftPackageReference "Sparkle" */;
+			productName = Sparkle;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
