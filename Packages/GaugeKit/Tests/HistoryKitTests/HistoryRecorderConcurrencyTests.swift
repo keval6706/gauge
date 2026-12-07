@@ -5,7 +5,7 @@ import Testing
 @testable import HistoryKit
 
 @MainActor
-@Suite(.timeLimit(.minutes(1))) struct HistoryRecorderConcurrencyTests {
+@Suite(.serialized, .timeLimit(.minutes(1))) struct HistoryRecorderConcurrencyTests {
     /// Yields until `condition` holds; no sleeps.
     private func waitUntil(_ condition: () -> Bool) async {
         while !condition() { await Task.yield() }

@@ -103,8 +103,14 @@ import Testing
         let source = FakeSource()
         let store = FailingStore()
         let recorder = HistoryRecorder(sources: [source], store: store, clock: clock.historyClock, isEnabled: true)
-        await recorder.record(400, source: source, clock: clock)
-        await recorder.waitForQueuedWork()
+        // Let each queued flush fail before ticking on, so later ticks run while writes are failing
+        // and the per-tick cap has to hold the buffer (400 isn't a multiple of 15).
+        for index in 0..<400 {
+            if index > 0 { clock.advance(by: 2) }
+            source.enqueue(upload(1))
+            await recorder.tick()
+            if (index + 1).isMultiple(of: HistoryRecorder.flushEveryTicks) { await recorder.waitForQueuedWork() }
+        }
         let oldest = try #require(recorder.pending.oldestStart)
         let newest = try #require(recorder.pending.newestStart)
         #expect(newest - oldest <= HistoryRecorder.maxBufferedSeconds)
