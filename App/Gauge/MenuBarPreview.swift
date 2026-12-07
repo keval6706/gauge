@@ -1,3 +1,4 @@
+import AppKit
 import GaugeUI
 import SwiftUI
 
@@ -8,12 +9,14 @@ struct MenuBarPreview: View {
     static let height: CGFloat = 24
     /// Corner radius of the strip and of the style tiles.
     static let cornerRadius: CGFloat = 7
-    /// Point size of menu bar text and symbols, in the strip and the style tiles.
-    static let fontSize: CGFloat = 13
+    /// Point size of menu bar text and symbols, in the strip and the style tiles: the
+    /// system menu bar font's size.
+    static var fontSize: CGFloat { NSFont.menuBarFont(ofSize: 0).pointSize }
     /// Space between the strip's edges and its first and last items.
     private static let contentPadding: CGFloat = 10
-    /// Space between items in the strip.
-    private static let itemSpacing: CGFloat = 12
+    /// Space between items in the strip. With the symbols' own side bearings this gives the
+    /// same ink-to-ink gap as between items in the real menu bar (about 21 pt).
+    private static let itemSpacing: CGFloat = 18
     /// Generic system items shown dimmed to the right of the previewed item.
     private static let neighbourSymbols = ["wifi", "magnifyingglass", "switch.2"]
 

@@ -15,6 +15,9 @@ public struct MenuBarReading: Sendable, Equatable {
     /// Two stacked values for two-way items (network ↓/↑, disk read/write); `nil` for
     /// single-value items. See ``MenuBarLabel`` for how each style draws a pair.
     public var pair: MenuBarPair?
+    /// An SF Symbol that replaces the item's own for this reading, for example the battery
+    /// level; `nil` shows ``MenuBarItem/symbolName``.
+    public var symbolName: String?
 
     /// Creates a reading.
     public init(
@@ -23,7 +26,8 @@ public struct MenuBarReading: Sendable, Equatable {
         history: [Double] = [],
         historyRange: ClosedRange<Double> = 0...1,
         warningValue: Double?,
-        pair: MenuBarPair? = nil
+        pair: MenuBarPair? = nil,
+        symbolName: String? = nil
     ) {
         self.valueText = valueText
         self.fraction = fraction
@@ -31,6 +35,7 @@ public struct MenuBarReading: Sendable, Equatable {
         self.historyRange = historyRange
         self.warningValue = warningValue
         self.pair = pair
+        self.symbolName = symbolName
     }
 
     /// Whether there is a live value.

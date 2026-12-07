@@ -151,7 +151,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
             })
     }
 
-    private static let labelPadding: CGFloat = 4
+    private static let labelPadding: CGFloat = 1
 
     private func setRunning(_ running: Bool, _ feature: any Feature) {
         let id = type(of: feature).id
