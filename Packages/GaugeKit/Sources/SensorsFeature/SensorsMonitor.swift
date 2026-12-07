@@ -116,11 +116,13 @@ public final class SensorsMonitor: Feature {
             historyRange: 0...topRPM, warningValue: fraction)
     }
 
-    /// The popover detail view.
-    public var detailView: AnyView { AnyView(EmptyView()) }
+    /// The popover detail view, in the current temperature unit.
+    public var detailView: AnyView {
+        AnyView(SensorsDetailView(model: model, preferences: preferences, unit: temperatureUnit()))
+    }
 
-    /// The dropdown options.
-    public var settingsView: AnyView? { nil }
+    /// The dropdown options: which temperature groups and whether the fans appear.
+    public var settingsView: AnyView? { AnyView(SensorsSettingsView(preferences: preferences)) }
 
     /// Samples on every tick of `sampler`, starting right away. Calling it again replaces
     /// the previous subscription.

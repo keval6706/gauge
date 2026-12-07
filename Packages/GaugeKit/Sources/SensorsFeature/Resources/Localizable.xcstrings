@@ -9,19 +9,70 @@
     "Battery {n}" : {},
     "CPU" : {},
     "CPU Die {n}" : {},
+    "Fan %lld" : {},
     "Fans" : {},
     "GPU" : {},
+    "Hottest" : {},
+    "Hottest: %@" : {},
     "Memory" : {},
+    "No data" : {},
     "Other" : {},
     "SSD {n}" : {},
     "Sensors" : {},
+    "Show all %lld sensors" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Show all %lld sensor"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Show all %lld sensors"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Show fans" : {},
     "SoC" : {},
     "SoC Sensor {n}" : {},
     "Storage" : {},
     "Temp" : {},
     "Temperature" : {},
+    "Temperature history" : {},
+    "Temperatures" : {},
     "The hottest CPU, GPU or SoC sensor." : {},
-    "The speed of the fastest fan." : {}
+    "The speed of the fastest fan." : {},
+    "avg of %lld" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "avg of %lld"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "avg of %lld"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
   },
   "version" : "1.0"
 }
