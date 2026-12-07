@@ -79,7 +79,10 @@ import Testing
         try await withTemporaryDirectory { directory in
             let store = try HistoryStore(directory: directory)
             try await store.write([bucket(0, 1), bucket(58, 3)], flushedThrough: 59, now: 59)
-            #expect(try await all(store, .day).isEmpty)
+            // Nothing is rolled up while the minute is open; reads build it from the finer tier.
+            let probe = try SQLiteProbe(fileURL(directory))
+            #expect(try probe.integers("SELECT COUNT(*) FROM sample WHERE tier = 1") == [0])
+            #expect(try await all(store, .day) == [HistoryPoint(time: 0, min: 1, average: 2, max: 3, count: 2)])
             try await store.write([bucket(60, 5)], flushedThrough: 121, now: 121)
             let day = try await all(store, .day)
             #expect(

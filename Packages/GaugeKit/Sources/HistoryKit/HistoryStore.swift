@@ -22,6 +22,8 @@ public protocol HistoryStoring: Actor {
     /// records `now` as the last write, all in one transaction.
     func write(_ buckets: [SeriesBucket], flushedThrough: Int64, now: Int64) throws
     /// Each key's points in `range`'s tier with `start <= time <= end`, in time order; [] for an unknown key.
+    /// The buckets not rolled up yet are included, built from the finer tiers, so the coarser
+    /// ranges show the latest data before their bucket closes.
     func points(seriesKeys: [String], range: HistoryRange, from start: Int64, to end: Int64) throws
         -> [String: [HistoryPoint]]
     /// Deletes rows after `now` in every tier and pulls the watermarks back (for a clock moved back).
@@ -97,21 +99,45 @@ public actor HistoryStore: HistoryStoring {
                     result[key] = []
                     continue
                 }
-                let select = try database.prepare(
-                    """
-                    SELECT t, min, avg, max, n FROM sample
-                    WHERE tier = ? AND series = ? AND t >= ? AND t <= ? ORDER BY t
-                    """)
-                try select.bind(Int64(range.id), at: 1)
-                try select.bind(id, at: 2)
-                try select.bind(start, at: 3)
-                try select.bind(end, at: 4)
-                var points: [HistoryPoint] = []
-                while try select.step() { points.append(Self.point(from: select, offset: 0)) }
-                result[key] = points
+                result[key] = try points(series: id, range: range, from: start, to: end, in: database)
             }
             return result
         }
+    }
+
+    /// `range`'s points of `series` with `start <= time <= end`, in time order: its stored rows,
+    /// then the buckets not rolled up yet (from the tier's watermark on), built from the finer
+    /// tier the same way, so a coarse range shows the latest data before its bucket closes.
+    private func points(
+        series: Int64, range: HistoryRange, from start: Int64, to end: Int64, in database: SQLiteDatabase
+    )
+        throws -> [HistoryPoint]
+    {
+        let stored = try storedPoints(series: series, tier: range, from: start, to: end, in: database)
+        guard let finer = range.finer else { return stored }
+        let watermark = try meta(HistorySchema.watermarkKey(range), in: database) ?? .min
+        let finerPoints = try points(series: series, range: finer, from: max(watermark, start), to: end, in: database)
+        return Downsampler.withOpenBuckets(stored, finer: finerPoints, range: range, from: start, to: end)
+    }
+
+    /// `tier`'s stored rows of `series` with `start <= t <= end`, in time order.
+    private func storedPoints(
+        series: Int64, tier: HistoryRange, from start: Int64, to end: Int64, in database: SQLiteDatabase
+    )
+        throws -> [HistoryPoint]
+    {
+        let select = try database.prepare(
+            """
+            SELECT t, min, avg, max, n FROM sample
+            WHERE tier = ? AND series = ? AND t >= ? AND t <= ? ORDER BY t
+            """)
+        try select.bind(Int64(tier.id), at: 1)
+        try select.bind(series, at: 2)
+        try select.bind(start, at: 3)
+        try select.bind(end, at: 4)
+        var points: [HistoryPoint] = []
+        while try select.step() { points.append(Self.point(from: select, offset: 0)) }
+        return points
     }
 
     public func purge(after now: Int64) throws {

@@ -13,6 +13,19 @@ enum Downsampler {
         return buckets.keys.sorted().compactMap { start in buckets[start]?.point(at: start) }
     }
 
+    /// A tier's `stored` rows followed by its buckets not rolled up yet, rolled up from the `finer`
+    /// rows after its watermark, keeping those with `start <= time <= end`.
+    ///
+    /// After the clock moved back, the bucket holding the new now is both stored and open until
+    /// the next write rebuilds it; the open one, which is the rebuilt one, wins.
+    static func withOpenBuckets(
+        _ stored: [HistoryPoint], finer: [HistoryPoint], range: HistoryRange, from start: Int64, to end: Int64
+    ) -> [HistoryPoint] {
+        let open = rollUp(finer, to: range).filter { $0.time >= start && $0.time <= end }
+        let openTimes = Set(open.map(\.time))
+        return stored.filter { !openTimes.contains($0.time) } + open
+    }
+
     /// Per coarser tier: day = day.bucketStart(flushedThrough); week from day's; month from week's.
     ///
     /// Buckets before a tier's horizon are closed, so they can be rolled up for good.
