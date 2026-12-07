@@ -42,6 +42,15 @@ enum SideMenuPlacement {
     }
 }
 
+/// After Esc closes the menu, it stays closed until the pointer leaves the row, as a
+/// native submenu does; closing it can make the row report the pointer entering again.
+struct SideMenuReopenGate {
+    private(set) var allowsShow = true
+
+    mutating func escaped() { allowsShow = false }
+    mutating func rowExited() { allowsShow = true }
+}
+
 /// A small menu shown beside the dropdown after the pointer rests on a row, like a
 /// submenu: it opens after ``showDelay``, and closes when the pointer has left both the
 /// row and the menu for ``graceDelay``, after an item is chosen, or when the dropdown
@@ -63,6 +72,8 @@ final class SideMenuController {
     private var isRowHovered = false
     private var isMenuHovered = false
     private var pending: Task<Void, Never>?
+    private var keyMonitor: Any?
+    private var reopenGate = SideMenuReopenGate()
 
     var isVisible: Bool { panel != nil }
 
@@ -72,16 +83,35 @@ final class SideMenuController {
         self.anchor = anchor
         if hovering {
             self.items = items
-            if !isVisible { schedule(after: Self.showDelay) { $0.show() } }
+            if !isVisible && reopenGate.allowsShow { schedule(after: Self.showDelay) { $0.show() } }
         } else {
+            reopenGate.rowExited()
             scheduleHideIfLeft()
         }
+    }
+
+    /// Whether a key press is the side menu's own: Esc while it shows, so the first Esc
+    /// closes it and the next reaches the dropdown, as with nested menus.
+    static func consumesKey(_ keyCode: UInt16, menuVisible: Bool) -> Bool {
+        menuVisible && keyCode == escapeKeyCode
+    }
+
+    private static let escapeKeyCode: UInt16 = 53
+
+    /// Handles a key press in the app; returns whether the menu used it.
+    func handleKeyDown(keyCode: UInt16) -> Bool {
+        guard Self.consumesKey(keyCode, menuVisible: isVisible) else { return false }
+        dismiss()
+        reopenGate.escaped()
+        return true
     }
 
     /// Closes the menu at once.
     func dismiss() {
         pending?.cancel()
         pending = nil
+        if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
+        keyMonitor = nil
         guard let panel else { return }
         panel.parent?.removeChildWindow(panel)
         panel.orderOut(nil)
@@ -143,6 +173,13 @@ final class SideMenuController {
         window.addChildWindow(panel, ordered: .above)
         panel.orderFront(nil)
         self.panel = panel
+        // The panel never becomes key, so the dropdown keeps the keyboard; catch Esc here
+        // before it reaches the dropdown.
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            let keyCode = event.keyCode
+            let used = MainActor.assumeIsolated { self?.handleKeyDown(keyCode: keyCode) == true }
+            return used ? nil : event
+        }
         onVisibilityChange?(true)
     }
 }
