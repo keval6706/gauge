@@ -28,6 +28,7 @@ struct CPUDetailView: View {
             LabeledContent("System", value: percent(load?.system))
             Sparkline(values: model.history.elements, range: 0...1)
                 .frame(height: 40)
+                .dimmedWhenUnavailable(load == nil)
                 .accessibilityLabel("CPU history")
         }
     }

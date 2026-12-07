@@ -5,7 +5,8 @@ import SwiftUI
 /// The CPU item's menu bar label, rendered in the user's chosen style.
 ///
 /// Every style leads with the `cpu` SF Symbol and is exposed to VoiceOver as a
-/// single "CPU" element whose value is the current percentage.
+/// single "CPU" element whose value is the current percentage. With no live value,
+/// `.value` shows "—" and the graph and meters render dimmed.
 struct CPUMenuBarLabel: View {
     let model: CPUModel
     let style: MenuBarStyle
@@ -19,6 +20,7 @@ struct CPUMenuBarLabel: View {
             Image(systemName: "cpu")
                 .imageScale(.small)
             content
+                .dimmedWhenUnavailable(fraction == nil)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("CPU")

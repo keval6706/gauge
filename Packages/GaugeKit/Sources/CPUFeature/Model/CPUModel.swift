@@ -33,7 +33,7 @@ public final class CPUModel {
     @ObservationIgnored private let reader: any CPUReading
     @ObservationIgnored private var previous: CPUSnapshot?
     @ObservationIgnored private var consecutiveFailures = 0
-    @ObservationIgnored private let logger = Logger(subsystem: "io.github.OWNER.gauge", category: "cpu")
+    @ObservationIgnored private let logger = Log.logger(category: "cpu")
 
     /// Creates a model reading from `reader`, keeping `historyCapacity` samples for the graph.
     public init(reader: any CPUReading, historyCapacity: Int = 300) {
@@ -62,6 +62,9 @@ public final class CPUModel {
 
     private func record(_ snapshot: CPUSnapshot) {
         if let previous {
+            // A read that finished out of order (or at the same instant) has no valid
+            // interval; comparing it would produce huge wrapped tick deltas.
+            guard snapshot.timestamp > previous.timestamp else { return }
             let usage = cpuUsage(from: previous, to: snapshot, processLimit: Self.processLimit)
             load = usage.load
             history.append(usage.load.total)
@@ -69,14 +72,24 @@ public final class CPUModel {
         }
         previous = snapshot
         consecutiveFailures = 0
+        if status != .ok {
+            logger.info("CPU readings available")
+        }
         status = .ok
     }
 
     /// Keeps the last good values, so the UI shows them as stale rather than blanking.
+    /// Logs only when the status changes, not on every failing tick.
     private func recordFailure(_ error: any Error) {
         consecutiveFailures += 1
-        logger.error("CPU read failed (\(self.consecutiveFailures) in a row): \(String(describing: error))")
         let neverSucceeded = previous == nil
-        status = neverSucceeded || consecutiveFailures >= Self.failuresUntilUnavailable ? .unavailable : .stale
+        let newStatus: SampleStatus =
+            neverSucceeded || consecutiveFailures >= Self.failuresUntilUnavailable ? .unavailable : .stale
+        if newStatus != status {
+            logger.error(
+                "CPU read failed, now \(String(describing: newStatus), privacy: .public): \(String(describing: error), privacy: .public)"
+            )
+        }
+        status = newStatus
     }
 }

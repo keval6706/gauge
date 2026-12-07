@@ -106,12 +106,13 @@ func topProcesses(
     return Array(ranked.prefix(limit))
 }
 
-/// Converts a duration to whole nanoseconds, clamping negative durations to 0.
+/// Converts a duration to whole nanoseconds, clamping negative durations to 0
+/// and durations beyond `UInt64` to `UInt64.max`.
 func nanoseconds(in duration: Duration) -> UInt64 {
-    let (seconds, attoseconds) = duration.components
-    guard seconds >= 0, attoseconds >= 0 else { return 0 }
-    let (wholeNanos, overflow) = UInt64(seconds).multipliedReportingOverflow(by: 1_000_000_000)
-    return overflow ? .max : wholeNanos + UInt64(attoseconds / 1_000_000_000)
+    let nanos = (duration / .nanoseconds(1)).rounded(.down)
+    guard nanos > 0 else { return 0 }
+    // `nanos` is a whole number here, so `exactly` only fails beyond UInt64's range.
+    return UInt64(exactly: nanos) ?? .max
 }
 
 /// The load and busiest processes between two snapshots.

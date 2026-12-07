@@ -4,12 +4,13 @@ import SwiftUI
 
 /// Overall and per-core CPU load, plus the busiest processes.
 ///
-/// This is the reference feature: new features copy its layout.
+/// This is the reference feature: new features copy its layout and naming — module
+/// `<Name>Feature`, `Feature`-conforming class `<Name>Monitor`, plus:
 /// - `Reader/` turns kernel counters into snapshots (`CPUReading`) and snapshots into
 ///   load figures (pure functions in `CPULoadCalculator.swift`).
 /// - `Model/` holds observable state and updates it once per sampler tick.
 /// - `Views/` render that state; they never read the system themselves.
-public final class CPUFeature: Feature {
+public final class CPUMonitor: Feature {
     /// Stable identifier, `"cpu"`.
     public static let id: FeatureID = "cpu"
     /// User-visible name.
