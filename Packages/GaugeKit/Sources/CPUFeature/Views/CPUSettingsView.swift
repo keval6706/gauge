@@ -1,3 +1,4 @@
+import GaugeUI
 import SwiftUI
 
 /// CPU's rows in the Settings page's Dropdown group: what the dropdown shows.
@@ -8,7 +9,7 @@ struct CPUSettingsView: View {
         Toggle(isOn: $preferences.showCores) {
             Text("Show cores", bundle: .module)
         }
-        Picker(selection: $preferences.topProcessCount) {
+        SettingsPicker(selection: $preferences.topProcessCount) {
             ForEach(CPUPreferences.topProcessCountChoices, id: \.self) { count in
                 choiceLabel(count).tag(count)
             }

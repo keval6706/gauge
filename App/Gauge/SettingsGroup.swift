@@ -76,7 +76,8 @@ struct SettingsGroup<Content: View>: View {
 }
 
 /// A settings row: the label leading, the control trailing, as in a grouped `Form`.
-/// Toggles and pickers lay themselves out through this style too.
+/// Toggles (`SettingsSwitchToggleStyle`) and `SettingsPicker`s build their own
+/// `LabeledContent`, so they are laid out through this style on every macOS.
 struct SettingsRowLabeledContentStyle: LabeledContentStyle {
     /// The least space between a label and its control.
     private static var spacing: CGFloat { 12 }
@@ -226,7 +227,7 @@ private struct SettingsGroupPreview: View {
                 Toggle(isOn: $isOn) { Text(verbatim: "Launch at login") }
             }
             SettingsGroup {
-                Picker(selection: $choice) {
+                SettingsPicker(selection: $choice) {
                     Text(verbatim: "1 second").tag(1)
                     Text(verbatim: "2 seconds").tag(2)
                 } label: {

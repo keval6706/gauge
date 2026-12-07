@@ -1,4 +1,5 @@
 import GaugeCore
+import GaugeUI
 import OSLog
 import ServiceManagement
 import SwiftUI
@@ -19,7 +20,7 @@ struct GeneralSettingsPane: View {
                 launchAtLoginNote
             }
             SettingsGroup {
-                Picker("Update interval", selection: $model.intervalSeconds) {
+                SettingsPicker("Update interval", selection: $model.intervalSeconds) {
                     ForEach(SettingsModel.intervalChoices, id: \.self) { seconds in
                         Text(Duration.seconds(seconds), format: .units(width: .wide))
                             .tag(seconds)
