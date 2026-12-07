@@ -16,6 +16,14 @@ import Testing
         #expect(fahrenheit.unit == "°F")
     }
 
+    @Test(arguments: [-3.0, 0, 37.5, 49.6, 100, 104.9])
+    func temperaturePartsAgreeWithTheMenuBarText(_ celsius: Double) {
+        for unit in TemperatureUnit.allCases {
+            let parts = SensorFormat.temperatureParts(celsius: celsius, unit: unit, locale: locale)
+            #expect(parts.value + parts.unit == Formatters.temperature(celsius: celsius, unit: unit, locale: locale))
+        }
+    }
+
     @Test func rpmFormatsWholeNumbers() {
         #expect(SensorFormat.rpm(1340.28, locale: locale) == "1,340 rpm")
         #expect(SensorFormat.rpm(.nan, locale: locale) == "—")

@@ -7,6 +7,9 @@ public enum TemperatureUnit: String, Sendable, CaseIterable {
     /// Degrees Fahrenheit.
     case fahrenheit
 
+    /// The unit's symbol, "°C" or "°F".
+    public var symbol: String { foundationUnit.symbol }
+
     fileprivate var foundationUnit: UnitTemperature {
         switch self {
         case .celsius: .celsius
@@ -26,16 +29,22 @@ public enum Formatters {
         return clamped.formatted(.percent.precision(.fractionLength(0)).locale(locale))
     }
 
-    /// Formats a Celsius reading in the requested unit, rounded to whole degrees.
+    /// Converts a Celsius reading to `unit`. Every temperature shown goes through this, so
+    /// the menu bar, rows and headers can't disagree.
+    public static func convert(celsius: Double, to unit: TemperatureUnit) -> Double {
+        Measurement(value: celsius, unit: UnitTemperature.celsius).converted(to: unit.foundationUnit).value
+    }
+
+    /// Formats a Celsius reading in the requested unit, rounded to whole degrees, always
+    /// with the unit: "51°C" or "124°F" in en_US. (The `.narrow` width drops the F.)
     public static func temperature(
         celsius: Double, unit: TemperatureUnit, locale: Locale = .autoupdatingCurrent
     ) -> String {
         guard celsius.isFinite else { return placeholder }
-        let measurement = Measurement(value: celsius, unit: UnitTemperature.celsius)
-            .converted(to: unit.foundationUnit)
+        let measurement = Measurement(value: convert(celsius: celsius, to: unit), unit: unit.foundationUnit)
         return measurement.formatted(
             .measurement(
-                width: .narrow, usage: .asProvided,
+                width: .abbreviated, usage: .asProvided,
                 numberFormatStyle: .number.precision(.fractionLength(0))
             ).locale(locale))
     }

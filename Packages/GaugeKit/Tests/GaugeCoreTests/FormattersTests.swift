@@ -16,8 +16,14 @@ import Testing
 
     @Test func temperature() {
         #expect(Formatters.temperature(celsius: 49.6, unit: .celsius, locale: Self.us) == "50°C")
-        #expect(Formatters.temperature(celsius: 100, unit: .fahrenheit, locale: Self.us) == "212°")
+        #expect(Formatters.temperature(celsius: 51, unit: .celsius, locale: Self.us) == "51°C")
+        #expect(Formatters.temperature(celsius: 100, unit: .fahrenheit, locale: Self.us) == "212°F")
         #expect(Formatters.temperature(celsius: .nan, unit: .celsius, locale: Self.us) == "—")
+    }
+
+    @Test(arguments: [(52.4, TemperatureUnit.celsius, 52.4), (100, .fahrenheit, 212), (-40, .fahrenheit, -40)])
+    func temperatureConversion(_ celsius: Double, _ unit: TemperatureUnit, _ expected: Double) {
+        #expect(abs(Formatters.convert(celsius: celsius, to: unit) - expected) < 1e-9)
     }
 
     @Test(arguments: [
