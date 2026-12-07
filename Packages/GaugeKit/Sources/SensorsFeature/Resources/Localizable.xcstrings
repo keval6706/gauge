@@ -1,6 +1,7 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ rpm" : {},
     "Battery" : {},
     "Battery 1" : {},
     "Battery 2" : {},
@@ -8,13 +9,19 @@
     "Battery {n}" : {},
     "CPU" : {},
     "CPU Die {n}" : {},
+    "Fans" : {},
     "GPU" : {},
     "Memory" : {},
     "Other" : {},
     "SSD {n}" : {},
+    "Sensors" : {},
     "SoC" : {},
     "SoC Sensor {n}" : {},
-    "Storage" : {}
+    "Storage" : {},
+    "Temp" : {},
+    "Temperature" : {},
+    "The hottest CPU, GPU or SoC sensor." : {},
+    "The speed of the fastest fan." : {}
   },
   "version" : "1.0"
 }

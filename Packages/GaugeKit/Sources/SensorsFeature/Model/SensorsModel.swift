@@ -1,0 +1,105 @@
+import GaugeCore
+import Observation
+import SystemKit
+import os
+
+/// Observable sensor state shared by the menu bar items and the dropdown.
+///
+/// Each `sample()` reads a snapshot off the main actor. Temperatures are absolute, so,
+/// unlike CPU load, the first successful sample already has values.
+@MainActor
+@Observable
+public final class SensorsModel {
+    /// Consecutive failed reads after which data is reported as unavailable.
+    static let failuresUntilUnavailable = 3
+
+    /// Every labelled sensor from the last successful read, in display order.
+    public private(set) var sensors: [Sensor] = []
+    /// Every fan from the last successful read.
+    public private(set) var fans: [FanReading] = []
+    /// The hottest CPU, GPU or SoC sensor from the last successful read.
+    public private(set) var hottest: Sensor?
+    /// Recent hottest temperatures in °C, oldest first.
+    public private(set) var history: RingBuffer<Double>
+    /// Recent fastest-fan speeds in rpm, oldest first.
+    public private(set) var fanHistory: RingBuffer<Double>
+    /// Health of the data: `.stale` before the first read and after a failed read,
+    /// `.unavailable` after repeated failures or if the very first read fails.
+    public private(set) var status: SampleStatus = .stale
+    /// Whether to read every sensor rather than only the menu bar's (on while the dropdown is open).
+    public var includeAll = false
+
+    @ObservationIgnored private let reader: any SensorReading
+    @ObservationIgnored private var lastTimestamp: ContinuousClock.Instant?
+    @ObservationIgnored private var consecutiveFailures = 0
+    @ObservationIgnored private let logger = Log.logger(category: "sensors")
+
+    /// Creates a model reading from `reader`, keeping `historyCapacity` samples for the graphs.
+    public init(reader: any SensorReading, historyCapacity: Int = 300) {
+        self.reader = reader
+        self.history = RingBuffer(capacity: historyCapacity)
+        self.fanHistory = RingBuffer(capacity: historyCapacity)
+    }
+
+    /// The hottest sensor views should show: `nil` when data is unavailable, so they show "—".
+    var displayedHottest: Sensor? { status == .unavailable ? nil : hottest }
+
+    /// The fastest fan views should show: `nil` when data is unavailable.
+    var displayedFastestFan: FanReading? { status == .unavailable ? nil : fastestFan(fans) }
+
+    /// Loading until a temperature or fan arrives; unavailable only after failed reads.
+    var loadState: LoadState { LoadState(status: status, hasData: hottest != nil || !fans.isEmpty) }
+
+    /// Takes one sample and updates the published state.
+    public func sample() async {
+        switch await Self.read(from: reader, includeAll: includeAll) {
+        case .success(let snapshot):
+            record(snapshot)
+        case .failure(let error):
+            recordFailure(error)
+        }
+    }
+
+    /// Runs the (blocking) read on a background thread so the main actor stays responsive.
+    private nonisolated static func read(
+        from reader: any SensorReading, includeAll: Bool
+    ) async -> Result<SensorSnapshot, any Error> {
+        await Task.detached(priority: .utility) {
+            Result { try reader.read(includeAll: includeAll) }
+        }.value
+    }
+
+    private func record(_ snapshot: SensorSnapshot) {
+        // A read that finished out of order would put older values over newer ones.
+        if let lastTimestamp, snapshot.timestamp <= lastTimestamp { return }
+        lastTimestamp = snapshot.timestamp
+        sensors = snapshot.sensors
+        fans = snapshot.fans
+        hottest = hottestSensor(snapshot.sensors)
+        if let hottest { history.append(hottest.celsius) }
+        if let fastest = fastestFan(snapshot.fans) { fanHistory.append(fastest.rpm) }
+        consecutiveFailures = 0
+        if status != .ok {
+            logger.info("Sensor readings available")
+        }
+        status = .ok
+    }
+
+    /// Keeps the last good values, so the UI shows them as stale rather than blanking.
+    /// Logs only when the status changes, not on every failing tick.
+    private func recordFailure(_ error: any Error) {
+        consecutiveFailures += 1
+        let neverSucceeded = lastTimestamp == nil
+        let newStatus: SampleStatus =
+            neverSucceeded || consecutiveFailures >= Self.failuresUntilUnavailable ? .unavailable : .stale
+        if newStatus != status {
+            logger.error(
+                """
+                Sensor read failed, now \(String(describing: newStatus), privacy: .public): \
+                \(String(describing: error), privacy: .public)
+                """
+            )
+        }
+        status = newStatus
+    }
+}
