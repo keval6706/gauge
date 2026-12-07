@@ -1,4 +1,5 @@
 import Foundation
+import GaugeCore
 import SystemKit
 
 /// The kernel's memory pressure level.
@@ -61,18 +62,24 @@ public protocol MemoryReading: Sendable {
 
 /// Reads live counters from the kernel via `SystemKit`.
 public struct SystemMemoryReader: MemoryReading {
+    /// Logs once when the pressure sysctl starts or stops failing.
+    private let pressureLog = FailureTransitionLog(category: "memory", subject: "Memory pressure")
+    /// Logs once when the swap sysctl starts or stops failing.
+    private let swapLog = FailureTransitionLog(category: "memory", subject: "Swap usage")
+
     /// Creates a reader.
     public init() {}
 
     /// Captures VM statistics, swap, pressure and, if requested, per-process footprints.
     ///
-    /// Throws only when the VM statistics can't be read; swap and pressure are optional extras.
+    /// Throws only when the VM statistics can't be read; swap and pressure are optional
+    /// extras, `nil` when their sysctl fails (logged when it starts and stops failing).
     public func read(includeProcesses: Bool) throws -> MemorySnapshot {
         let statistics = try HostMemory.statistics()
-        let pressure = (try? HostMemory.pressureLevel()).flatMap(MemoryPressure.init(kernelLevel:))
+        let pressure = pressureLog.value { try HostMemory.pressureLevel() }.flatMap(MemoryPressure.init(kernelLevel:))
         return MemorySnapshot(
             statistics: statistics, physicalBytes: ProcessInfo.processInfo.physicalMemory,
-            swap: try? HostMemory.swapUsage(), pressure: pressure,
+            swap: swapLog.value { try HostMemory.swapUsage() }, pressure: pressure,
             processes: includeProcesses ? Processes.memoryFootprints() : [], timestamp: .now)
     }
 }
