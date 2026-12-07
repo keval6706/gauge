@@ -23,7 +23,8 @@
 
 - Repo root: `gauge`. Bundle id `io.github.OWNER.gauge` (literal `OWNER` until the GitHub repo exists).
 - Apple Silicon only; deployment target **macOS 14.0**; `swift-tools-version: 6.0`; `swiftLanguageModes: [.v6]` on the package; Swift 6 mode in the app target.
-- No third-party runtime dependencies in this plan.
+- **Prefer standard, well-maintained code over hand-written code (user requirement):** use Apple frameworks first (Foundation `FormatStyle`/`Measurement` for all number, percent, temperature and byte formatting; Swift Charts for graphs; `ServiceManagement`; `os.Logger`), then Apple-maintained packages (`apple/swift-collections` **1.7.7** — e.g. `Deque`), then other actively maintained packages. Hand-write only what no maintained API provides (SMC, private HID, Mach/proc calls) and say so in a comment.
+- No third-party runtime dependencies beyond Apple's `swift-collections`.
 - Dependency rule: feature modules never import each other; `GaugeCore` and `SystemKit` never import SwiftUI/AppKit; only `SystemKit` imports `IOKit`/`CPrivateHID`.
 - No network access anywhere in this plan.
 - No force-unwrap / force-try outside tests. Files ≤ 400 lines, functions ≤ 50 lines.

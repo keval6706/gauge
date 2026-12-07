@@ -49,7 +49,7 @@ Build a free, open-source system monitor: a native macOS menu bar app that shows
 - Toolchain at time of writing: Xcode 27.2 / Swift 6.4. Minimum supported for contributors: **Xcode 26** (Swift 6.2); CI uses Xcode 27.
 - Not sandboxed (SMC and HID access require it); distributed outside the Mac App Store.
 - Uses one **private API family** (`IOHIDEventSystemClient*` for Apple Silicon temperatures). It must be isolated in one module, documented, and fail gracefully (feature hidden, no crash) if Apple removes it.
-- No third-party runtime dependencies in v1 except **Sparkle** (updates). Dev-only tools (SwiftLint, swift-format) are optional for contributors and enforced in CI.
+- Prefer Apple frameworks and well-maintained packages over hand-written code (Foundation FormatStyle, Swift Charts, `apple/swift-collections`); hand-write only what no maintained API covers (SMC, HID, Mach). Third-party runtime dependencies in v1: **Sparkle** (updates) and Apple's **swift-collections**. Dev-only tools (SwiftLint, swift-format) are optional for contributors and enforced in CI.
 
 ## 4. Approaches considered
 
