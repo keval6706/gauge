@@ -32,7 +32,8 @@ import Testing
 
     @Test(arguments: [
         (9_960.0, "10 KB/s"), (999_999.0, "1.0 MB/s"), (999.6, "1.0 KB/s"),
-        (-5.0, "0 B/s"),
+        (-5.0, "0 B/s"), (999_900.0, "1.0 MB/s"), (999_940_000.0, "1.0 GB/s"),
+        (999.4, "999 B/s"),
     ])
     func rateBoundaries(_ v: Double, _ s: String) {
         #expect(Formatters.bytesPerSecond(v) == s)

@@ -31,29 +31,30 @@ public enum Formatters {
 
     /// Formats a byte rate using base-1000 units (B, KB, MB, GB).
     ///
-    /// Rounds first, then picks the unit, so values never display as "1000 KB/s".
+    /// The unit is chosen from the number that will actually be printed, so values
+    /// never display as "1000 KB/s".
     public static func bytesPerSecond(_ value: Double) -> String {
         guard value.isFinite else { return "—" }
         let v = max(value, 0)
-        var index = rateUnits.lastIndex(where: { v >= $0.scale }) ?? 0
-        while true {
-            let unit = rateUnits[index]
-            let scaled = v / unit.scale
-            let tenths = (scaled * 10).rounded(.toNearestOrAwayFromZero) / 10
-            let displayed = index == 0 ? scaled.rounded(.toNearestOrAwayFromZero) : tenths
-            if displayed >= 1000, index < rateUnits.count - 1 {
-                index += 1
-                continue
-            }
-            if index > 0, tenths < 10 {
-                let text = String(
-                    format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), tenths)
-                return "\(text) \(unit.name)"
-            }
-            guard let whole = Int(exactly: scaled.rounded(.toNearestOrAwayFromZero)) else {
-                return "—"
-            }
-            return "\(whole) \(unit.name)"
+        let start = rateUnits.lastIndex(where: { v >= $0.scale }) ?? 0
+        return formatRate(v, unitIndex: start)
+    }
+
+    private static func formatRate(_ v: Double, unitIndex: Int) -> String {
+        let unit = rateUnits[unitIndex]
+        let scaled = v / unit.scale
+        let whole = scaled.rounded(.toNearestOrAwayFromZero)
+        let tenths = (scaled * 10).rounded(.toNearestOrAwayFromZero) / 10
+        let usesDecimal = unitIndex > 0 && tenths < 10
+        let printed = usesDecimal ? tenths : whole
+        if printed >= 1000, unitIndex < rateUnits.count - 1 {
+            return formatRate(v, unitIndex: unitIndex + 1)
         }
+        if usesDecimal {
+            let text = String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), tenths)
+            return "\(text) \(unit.name)"
+        }
+        guard let integer = Int(exactly: whole) else { return "—" }
+        return "\(integer) \(unit.name)"
     }
 }
