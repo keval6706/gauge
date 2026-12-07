@@ -1,0 +1,15 @@
+import Foundation
+import Testing
+
+/// An empty defaults suite named after the calling test (and `variant`, for parameterized tests).
+///
+/// The name is stable rather than a UUID: macOS keeps a plist for every suite written,
+/// even after `removePersistentDomain(forName:)`, so each test reuses one file instead of
+/// leaving a new one in ~/Library/Preferences on every run. The domain is cleared first.
+func testDefaults(_ test: String = #function, variant: String = "") throws -> UserDefaults {
+    let id = (test + variant).filter { $0.isLetter || $0.isNumber }
+    let name = "test.gauge.NetworkFeatureTests.\(id)"
+    let defaults = try #require(UserDefaults(suiteName: name))
+    defaults.removePersistentDomain(forName: name)
+    return defaults
+}

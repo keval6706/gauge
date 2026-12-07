@@ -4,9 +4,19 @@ import Testing
 @testable import GaugeCore
 
 @Suite @MainActor struct SettingsStoreTests {
-    private func makeDefaults() throws -> (UserDefaults, String) {
-        let name = "test.gauge.\(UUID())"
-        return (try #require(UserDefaults(suiteName: name)), name)
+    /// An empty suite named after the calling test (and `variant`, for parameterized tests).
+    ///
+    /// Callers remove the domain on teardown. macOS still keeps an empty plist for every
+    /// suite it has written, so the name is stable rather than a UUID: each test reuses one
+    /// file instead of leaving a new one in ~/Library/Preferences on every run.
+    private func makeDefaults(
+        _ test: String = #function, variant: String = ""
+    ) throws -> (UserDefaults, String) {
+        let id = (test + variant).filter { $0.isLetter || $0.isNumber }
+        let name = "test.gauge.SettingsStoreTests.\(id)"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defaults.removePersistentDomain(forName: name)
+        return (defaults, name)
     }
 
     @Test func settingsDefaultsAndValidation() throws {
@@ -107,7 +117,7 @@ extension SettingsStoreTests {
 
     @Test(arguments: [Double.nan, .infinity, -.infinity])
     func nonFiniteStoredThresholdReadsAsTheDefault(stored: Double) throws {
-        let (d, name) = try makeDefaults()
+        let (d, name) = try makeDefaults(variant: "\(stored)")
         defer { d.removePersistentDomain(forName: name) }
         let s = SettingsStore(defaults: d)
         let rule = WarningRule(

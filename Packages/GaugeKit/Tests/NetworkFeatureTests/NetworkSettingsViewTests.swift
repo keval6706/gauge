@@ -8,8 +8,11 @@ import Testing
 @Suite @MainActor struct NetworkSettingsViewTests {
     private let location = FakeLocationAccess()
 
-    private func makeView(showWiFiName: Bool, denied: Bool) throws -> NetworkSettingsView {
-        let preferences = NetworkPreferences(defaults: try #require(UserDefaults(suiteName: "test.\(UUID())")))
+    private func makeView(
+        showWiFiName: Bool, denied: Bool, test: String = #function
+    ) throws -> NetworkSettingsView {
+        let preferences = NetworkPreferences(
+            defaults: try testDefaults(test, variant: "\(showWiFiName)\(denied)"))
         preferences.showWiFiName = showWiFiName
         location.isDenied = denied
         return NetworkSettingsView(preferences: preferences, locationAccess: location)

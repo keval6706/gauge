@@ -35,9 +35,9 @@ private func twoSamples() -> [Result<NetworkSnapshot, any Error>] {
 
     private func makeMonitor(
         reader: any NetworkReading = FakeNetworkReader([]),
-        publicAddress: any PublicAddressProviding = FakePublicAddress()
+        publicAddress: any PublicAddressProviding = FakePublicAddress(), test: String = #function
     ) throws -> (NetworkMonitor, NetworkPreferences) {
-        let preferences = NetworkPreferences(defaults: try #require(UserDefaults(suiteName: "test.\(UUID())")))
+        let preferences = NetworkPreferences(defaults: try testDefaults(test))
         let monitor = NetworkMonitor(
             reader: reader, preferences: preferences, locationAccess: location, publicAddress: publicAddress)
         return (monitor, preferences)
