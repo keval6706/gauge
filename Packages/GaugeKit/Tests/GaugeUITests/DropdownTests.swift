@@ -161,3 +161,11 @@ import Testing
         #expect(cache.count == 0)
     }
 }
+
+@Suite @MainActor struct LoadingIndicatorTests {
+    @Test func headerAndLegendAcceptLoadingInputs() {
+        _ = DropdownHeader(title: "CPU", context: nil, value: nil, unit: "%", isLoading: true)
+        _ = LegendRow(items: [LegendItem(color: nil, label: "Idle", value: "")])
+        #expect(ProcessRow.rowHeight == 18)
+    }
+}

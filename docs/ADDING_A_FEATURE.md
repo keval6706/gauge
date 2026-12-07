@@ -133,7 +133,7 @@ Field meanings are in [ARCHITECTURE.md](ARCHITECTURE.md#gaugeui-parts). What to 
 
 ### Missing values
 
-There is one rule: text shows the em dash "—", and graphs and meters stay in place (so the menu bar does not jump) but dim. `MenuBarLabel` does this for you from `MenuBarReading.isAvailable`. In the dropdown, `HistoryChart(isAvailable:)` dims itself and tiles show "—"; the model exposes a property that is `nil` when `status == .unavailable` (`CPUModel.displayedLoad`) and views derive everything from it. `GaugeUI/UnavailableStyle.swift` holds the shared `dimmedWhenUnavailable(_:)` modifier.
+There is one rule: text shows the em dash "—", and graphs and meters stay in place (so the menu bar does not jump) but dim. `MenuBarLabel` does this for you from `MenuBarReading.isAvailable`. In the dropdown, `HistoryChart(isAvailable:)` dims itself and tiles show "—" only when a read failed. While no data has arrived yet (for example the first CPU sample, which is only a baseline) tiles show `LoadingIndicator()` instead, `DropdownHeader(isLoading:)` shows a spinner in the value's place and legend values are empty; derive this with `LoadState(status:hasData:)`. the model exposes a property that is `nil` when `status == .unavailable` (`CPUModel.displayedLoad`) and views derive everything from it. `GaugeUI/UnavailableStyle.swift` holds the shared `dimmedWhenUnavailable(_:)` modifier.
 
 ## The dropdown
 

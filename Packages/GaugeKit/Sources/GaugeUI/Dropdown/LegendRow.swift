@@ -7,7 +7,7 @@ public struct LegendItem: Sendable {
     public let color: Color?
     /// The series name, for example "User".
     public let label: LocalizedStringResource
-    /// The formatted live value, for example "27%".
+    /// The formatted live value, for example "27%"; empty while loading, so only the dot and label show.
     public let value: String
 
     /// Creates a legend entry.
@@ -44,7 +44,9 @@ public struct LegendRow: View {
                 Circle().fill(color).frame(width: 7, height: 7)
             }
             Text(item.label)
-            Text(verbatim: item.value).monospacedDigit().foregroundStyle(.secondary)
+            if !item.value.isEmpty {
+                Text(verbatim: item.value).monospacedDigit().foregroundStyle(.secondary)
+            }
         }
         .foregroundStyle(item.color == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
         .lineLimit(1)

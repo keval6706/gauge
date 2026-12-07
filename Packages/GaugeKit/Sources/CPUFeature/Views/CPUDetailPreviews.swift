@@ -46,10 +46,13 @@ private final class PreviewCPUReader: CPUReading {
 /// The CPU dropdown fed by a ``PreviewCPUReader`` until it has some history.
 private struct CPUDetailPreview: View {
     let model: CPUModel
+    private let sampleCount: Int
     /// A throwaway suite, so previews never read or write the real settings.
     let preferences = CPUPreferences(defaults: UserDefaults(suiteName: "preview.cpu.\(UUID())") ?? .standard)
 
-    init(topology: CPUTopology, fails: Bool = false) {
+    /// - Parameter sampleCount: How many samples to take; 0 leaves the dropdown in its loading state.
+    init(topology: CPUTopology, fails: Bool = false, sampleCount: Int = 60) {
+        self.sampleCount = sampleCount
         model = CPUModel(reader: PreviewCPUReader(coreCount: topology.coreCount, fails: fails), topology: topology)
         model.includeProcesses = true
     }
@@ -57,7 +60,7 @@ private struct CPUDetailPreview: View {
     var body: some View {
         CPUDetailView(model: model, preferences: preferences, menuItemCount: 2)
             .task {
-                for _ in 0..<60 {
+                for _ in 0..<sampleCount {
                     await model.sample()
                 }
             }
@@ -82,3 +85,7 @@ private let ungroupedTopology = CPUTopology(chipName: "Apple Silicon", performan
 #Preview("Unavailable, light") { CPUDetailPreview(topology: maxTopology, fails: true).preferredColorScheme(.light) }
 
 #Preview("Unavailable, dark") { CPUDetailPreview(topology: maxTopology, fails: true).preferredColorScheme(.dark) }
+
+#Preview("Loading, light") { CPUDetailPreview(topology: maxTopology, sampleCount: 0).preferredColorScheme(.light) }
+
+#Preview("Loading, dark") { CPUDetailPreview(topology: maxTopology, sampleCount: 0).preferredColorScheme(.dark) }

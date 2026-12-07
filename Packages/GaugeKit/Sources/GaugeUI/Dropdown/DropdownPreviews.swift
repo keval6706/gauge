@@ -78,3 +78,9 @@ private struct SampleDropdown: View {
     .padding()
     .frame(width: 320)
 }
+
+#Preview("Header loading") {
+    DropdownHeader(title: "CPU", context: "Apple M4 Max · 14 cores", value: nil, unit: "%", isLoading: true)
+        .padding()
+        .frame(width: 320)
+}

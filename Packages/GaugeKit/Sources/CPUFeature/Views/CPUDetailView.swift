@@ -19,12 +19,15 @@ struct CPUDetailView: View {
     let menuItemCount: Int
 
     private var load: CPULoad? { model.displayedLoad }
+    /// Loading until the first load arrives (the first sample is only a baseline); unavailable only on a failed read.
+    private var loadState: LoadState { LoadState(status: model.status, hasData: load != nil) }
 
     var body: some View {
         DropdownContainer(maxHeight: nil, menuItemCount: menuItemCount) {
             DropdownHeader(
                 title: CPUMonitor.displayName, context: Self.context(for: model.topology),
-                value: load.map { Formatters.percent($0.total) }, unit: nil)
+                value: load.map { Formatters.percent($0.total) }, unit: nil,
+                isLoading: loadState == .loading)
         } content: {
             ForEach(
                 Self.visibleTiles(showCores: preferences.showCores, topProcessCount: preferences.topProcessCount),
@@ -38,7 +41,7 @@ struct CPUDetailView: View {
                 case .processes:
                     CPUProcessesTile(
                         processes: Array(model.topProcesses.prefix(preferences.topProcessCount)),
-                        isAvailable: load != nil)
+                        loadState: processesLoadState)
                 }
             }
         }
@@ -53,6 +56,10 @@ struct CPUDetailView: View {
     /// The header's context line, for example "Apple M4 Max · 14 cores".
     static func context(for topology: CPUTopology) -> String {
         String(localized: "\(topology.chipName) · \(topology.coreCount) cores", bundle: .module)
+    }
+
+    private var processesLoadState: LoadState {
+        LoadState(status: model.status, hasData: load != nil && !model.topProcesses.isEmpty)
     }
 
     private var historyTile: some View {
@@ -80,7 +87,9 @@ struct CPUDetailView: View {
         LocalizedStringResource(key, bundle: .cpuFeature)
     }
 
+    /// A legend value: empty while loading (the dot and label stay), "—" when unavailable.
     private func percent(_ fraction: Double?) -> String {
-        fraction.map { Formatters.percent($0) } ?? "—"
+        if let fraction { return Formatters.percent(fraction) }
+        return loadState == .loading ? "" : "—"
     }
 }

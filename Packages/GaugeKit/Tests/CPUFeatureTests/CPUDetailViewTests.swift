@@ -1,3 +1,4 @@
+import GaugeUI
 import SystemKit
 import Testing
 
@@ -23,6 +24,11 @@ import Testing
         #expect(CPUCoresTile.qualifier(for: grouped) == "10 Performance · 4 Efficiency")
         let ungrouped = CPUTopology(chipName: "VM", performanceCores: 8, efficiencyCores: 0)
         #expect(CPUCoresTile.qualifier(for: ungrouped) == nil)
+    }
+
+    @Test func loadingSpinnerReservesAboutThreeRows() {
+        let rows = Double(CPUProcessesTile.loadingRowCount)
+        #expect(abs(Double(CPUProcessesTile.loadingHeight) - (rows * 18 + (rows - 1) * 8)) < 0.001)
     }
 
     @Test func processesQualifierNamesTheUnit() {

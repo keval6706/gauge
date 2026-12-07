@@ -4,7 +4,8 @@ import SwiftUI
 ///
 /// Typography follows spec §5.1: name in `.headline`, context in `.caption` `.secondary`,
 /// value in ≈26 pt light monospaced digits with the unit smaller and `.secondary`.
-/// A missing value shows "—" (read as "No data"). VoiceOver reads the name once, as a heading.
+/// A missing value shows "—" (read as "No data"), or a small spinner while ``isLoading``.
+/// VoiceOver reads the name once, as a heading.
 public struct DropdownHeader: View {
     /// One of several values stacked on the right of the header, such as the network download rate.
     public struct StackedValue: Sendable {
@@ -24,7 +25,7 @@ public struct DropdownHeader: View {
     }
 
     private enum Values {
-        case single(value: String?, unit: String?)
+        case single(value: String?, unit: String?, isLoading: Bool)
         case stacked([StackedValue])
     }
 
@@ -39,10 +40,14 @@ public struct DropdownHeader: View {
     ///   - context: A short line under the name, already localized, for example "Apple M4 Max · 14 cores".
     ///   - value: The formatted value without its unit, for example "38"; `nil` shows "—".
     ///   - unit: The unit drawn smaller after the value, for example "%".
-    public init(title: LocalizedStringResource, context: String?, value: String?, unit: String?) {
+    ///   - isLoading: `true` while no data has arrived yet and nothing has failed: a `nil` value then
+    ///     shows a spinner instead of "—". Ignored when `value` is non-nil. Defaults to `false`.
+    public init(
+        title: LocalizedStringResource, context: String?, value: String?, unit: String?, isLoading: Bool = false
+    ) {
         self.title = title
         self.context = context
-        self.values = .single(value: value, unit: unit)
+        self.values = .single(value: value, unit: unit, isLoading: isLoading)
     }
 
     /// Creates a header with several values stacked on the right, such as network ↓ and ↑.
@@ -73,17 +78,13 @@ public struct DropdownHeader: View {
 
     @ViewBuilder private var valueView: some View {
         switch values {
-        case .single(let value, let unit):
-            HStack(alignment: .firstTextBaseline, spacing: 2) {
-                Text(verbatim: value ?? "—").font(.system(size: 26, weight: .light))
-                if value != nil, let unit {
-                    Text(verbatim: unit).font(.title3.weight(.light)).foregroundStyle(.secondary)
-                }
+        case .single(let value, let unit, let isLoading):
+            if value == nil, isLoading {
+                // As tall as the 26 pt value, so the header doesn't grow when the value arrives.
+                LoadingIndicator().frame(height: 32)
+            } else {
+                singleValue(value, unit: unit)
             }
-            .monospacedDigit()
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(
-                value.map { Text(verbatim: $0 + (unit ?? "")) } ?? Text("No data", bundle: .module))
         case .stacked(let rows):
             VStack(alignment: .trailing, spacing: 0) {
                 ForEach(rows.indices, id: \.self) { index in
@@ -91,6 +92,19 @@ public struct DropdownHeader: View {
                 }
             }
         }
+    }
+
+    private func singleValue(_ value: String?, unit: String?) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 2) {
+            Text(verbatim: value ?? "—").font(.system(size: 26, weight: .light))
+            if value != nil, let unit {
+                Text(verbatim: unit).font(.title3.weight(.light)).foregroundStyle(.secondary)
+            }
+        }
+        .monospacedDigit()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(
+            value.map { Text(verbatim: $0 + (unit ?? "")) } ?? Text("No data", bundle: .module))
     }
 
     private func stackedRow(_ row: StackedValue) -> some View {

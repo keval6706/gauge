@@ -44,6 +44,9 @@ public final class ProcessIconCache {
 
 /// A process in a "Top Processes" tile: its real app icon, name and a trailing value.
 public struct ProcessRow: View {
+    /// The height of one row, set by its 18 pt icon; used to reserve space for rows still loading.
+    public static let rowHeight: CGFloat = 18
+
     private let pid: Int32
     private let name: String
     private let value: String
@@ -65,7 +68,7 @@ public struct ProcessRow: View {
         HStack(spacing: 6) {
             Image(nsImage: ProcessIconCache.shared.icon(for: pid))
                 .resizable()
-                .frame(width: 18, height: 18)
+                .frame(width: Self.rowHeight, height: Self.rowHeight)
                 .accessibilityHidden(true)
             Text(verbatim: name).lineLimit(1).truncationMode(.tail)
             Spacer(minLength: 8)

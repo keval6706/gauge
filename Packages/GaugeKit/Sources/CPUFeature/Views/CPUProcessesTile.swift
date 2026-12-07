@@ -1,3 +1,4 @@
+import GaugeCore
 import GaugeUI
 import SwiftUI
 
@@ -5,8 +6,15 @@ import SwiftUI
 struct CPUProcessesTile: View {
     /// The processes to list, busiest first.
     let processes: [ProcessUsage]
-    /// `false` shows "—" instead of stale rows.
-    let isAvailable: Bool
+    /// `.loading` shows a spinner, `.unavailable` shows "—"; neither shows stale rows.
+    let loadState: LoadState
+
+    /// How many rows the spinner's box reserves, so the popover doesn't jump much when rows arrive.
+    static let loadingRowCount = 3
+    /// The spinner box's height: `loadingRowCount` rows plus the tile's 8 pt gaps.
+    static var loadingHeight: CGFloat {
+        CGFloat(loadingRowCount) * ProcessRow.rowHeight + CGFloat(loadingRowCount - 1) * 8
+    }
 
     /// The unit of the rows' values, shown beside the title.
     static var qualifier: String { String(localized: "% CPU", bundle: .module) }
@@ -16,11 +24,15 @@ struct CPUProcessesTile: View {
             title: LocalizedStringResource("Top Processes", bundle: .cpuFeature),
             qualifier: Self.qualifier
         ) {
-            if processes.isEmpty || !isAvailable {
+            switch loadState {
+            case .loading:
+                LoadingIndicator()
+                    .frame(maxWidth: .infinity, minHeight: Self.loadingHeight)
+            case .unavailable:
                 Text(verbatim: "—")
                     .foregroundStyle(.secondary)
                     .accessibilityLabel(Text("No data", bundle: .module))
-            } else {
+            case .ready:
                 ForEach(processes) { process in
                     // Not `Formatters.percent`: a process can use more than one core,
                     // so values above 100% are meaningful and must not be clamped.
