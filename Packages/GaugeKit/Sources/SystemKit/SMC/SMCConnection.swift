@@ -2,12 +2,12 @@
 // prototype. Hand-written because no maintained Swift library exists for the
 // (reverse-engineered) SMC protocol.
 
-#if !arch(arm64)
-#error("Gauge supports Apple Silicon only")
-#endif
-
 import Foundation
 import IOKit
+
+#if !arch(arm64)
+    #error("Gauge supports Apple Silicon only")
+#endif
 
 /// An open connection to the System Management Controller.
 ///

@@ -37,7 +37,8 @@ public enum Processes {
             }
             guard rc == 0 else { return nil }
             let ticks = usage.ri_user_time &+ usage.ri_system_time
-            let nanos = ticks / timebase.denom * timebase.numer
+            let nanos =
+                ticks / timebase.denom * timebase.numer
                 + ticks % timebase.denom * timebase.numer / timebase.denom
             return ProcessCPUTime(pid: pid, name: name(of: pid), cpuTimeNanos: nanos)
         }

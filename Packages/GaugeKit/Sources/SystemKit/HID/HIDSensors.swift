@@ -25,10 +25,11 @@ public enum HIDSensors {
     /// event are omitted. Returns an empty array if the event system is unavailable.
     public static func temperatures() -> [HIDTemperatureSensor] {
         guard let client = IOHIDEventSystemClientCreate(kCFAllocatorDefault) else { return [] }
-        let matching = [
-            "PrimaryUsagePage": usagePageAppleVendor,
-            "PrimaryUsage": usageTemperatureSensor,
-        ] as CFDictionary
+        let matching =
+            [
+                "PrimaryUsagePage": usagePageAppleVendor,
+                "PrimaryUsage": usageTemperatureSensor,
+            ] as CFDictionary
         _ = IOHIDEventSystemClientSetMatching(client, matching)
         // Service clients are not documented to retain their parent event-system client,
         // and `client` has no use after CopyServices, so ARC could otherwise release it

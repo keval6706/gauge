@@ -58,8 +58,10 @@ import Testing
             ProcessCPUTime(pid: 4, name: "old", cpuTimeNanos: 500),
         ]
         let b = [
-            ProcessCPUTime(pid: 1, name: "a", cpuTimeNanos: 1_000), ProcessCPUTime(pid: 3, name: "new", cpuTimeNanos: 9_000),
-            ProcessCPUTime(pid: 4, name: "reused", cpuTimeNanos: 9_000), ProcessCPUTime(pid: 2, name: "b", cpuTimeNanos: 500),
+            ProcessCPUTime(pid: 1, name: "a", cpuTimeNanos: 1_000),
+            ProcessCPUTime(pid: 3, name: "new", cpuTimeNanos: 9_000),
+            ProcessCPUTime(pid: 4, name: "reused", cpuTimeNanos: 9_000),
+            ProcessCPUTime(pid: 2, name: "b", cpuTimeNanos: 500),
         ]
         let top = topProcesses(from: a, to: b, elapsedNanos: 1_000, limit: 5)
         #expect(top.map(\.pid) == [1, 2])
