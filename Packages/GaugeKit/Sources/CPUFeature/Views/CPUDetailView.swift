@@ -22,33 +22,39 @@ struct CPUDetailView: View {
     }
 
     private var usageSection: some View {
-        Section("Usage") {
-            LabeledContent("Total", value: percent(load?.total))
-            LabeledContent("User", value: percent(load?.user))
-            LabeledContent("System", value: percent(load?.system))
+        Section {
+            row(Text("Total", bundle: .module), percent(load?.total))
+            row(Text("User", bundle: .module), percent(load?.user))
+            row(Text("System", bundle: .module), percent(load?.system))
             Sparkline(values: model.history.elements, range: 0...1)
                 .frame(height: 40)
                 .dimmedWhenUnavailable(load == nil)
-                .accessibilityLabel("CPU history")
+                .accessibilityLabel(Text("CPU history", bundle: .module))
+        } header: {
+            Text("Usage", bundle: .module)
         }
     }
 
     private var coresSection: some View {
-        Section("Cores") {
+        Section {
             if let perCore = load?.perCore, !perCore.isEmpty {
                 ForEach(Array(perCore.enumerated()), id: \.offset) { index, fraction in
-                    LabeledContent("Core \(index + 1)") {
+                    LabeledContent {
                         Gauge(value: min(max(fraction, 0), 1)) { EmptyView() }
                             .gaugeStyle(.accessoryLinearCapacity)
                             .frame(width: 140)
+                    } label: {
+                        coreName(index)
                     }
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("Core \(index + 1)")
+                    .accessibilityLabel(coreName(index))
                     .accessibilityValue(percent(fraction))
                 }
             } else {
                 placeholder
             }
+        } header: {
+            Text("Cores", bundle: .module)
         }
     }
 
@@ -66,19 +72,32 @@ struct CPUDetailView: View {
                 }
             }
         } header: {
-            Text("Top Processes")
+            Text("Top Processes", bundle: .module)
         } footer: {
             // Without privileges, proc_pid_rusage fails for other users' and system processes.
-            Text("Processes of other users and the system aren't shown.")
+            Text("Processes of other users and the system aren't shown.", bundle: .module)
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
     }
 
     private var placeholder: some View {
-        Text("—")
+        Text(verbatim: "—")
             .foregroundStyle(.secondary)
-            .accessibilityLabel("No data")
+            .accessibilityLabel(Text("No data", bundle: .module))
+    }
+
+    private func row(_ title: Text, _ value: String) -> some View {
+        LabeledContent {
+            Text(value)
+        } label: {
+            title
+        }
+    }
+
+    /// "Core 1", "Core 2", ... counted from 1.
+    private func coreName(_ index: Int) -> Text {
+        Text("Core \(index + 1)", bundle: .module)
     }
 
     private func percent(_ fraction: Double?) -> String {

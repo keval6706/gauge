@@ -14,7 +14,7 @@ public final class CPUMonitor: Feature {
     /// Stable identifier, `"cpu"`.
     public static let id: FeatureID = "cpu"
     /// User-visible name.
-    public static let displayName: LocalizedStringResource = "CPU"
+    public static let displayName = LocalizedStringResource("CPU", bundle: .atURL(Bundle.module.bundleURL))
     /// SF Symbol shown in Settings, `"cpu"`.
     public static let symbolName = "cpu"
 
@@ -33,7 +33,7 @@ public final class CPUMonitor: Feature {
     /// A single "CPU" item, available in every menu bar style.
     public var menuBarItems: [MenuBarItem] {
         let item = MenuBarItem(
-            id: "cpu", title: "CPU", defaultEnabled: true,
+            id: "cpu", title: Self.displayName, defaultEnabled: true,
             supportedStyles: [.value, .graph, .ring, .bar]
         ) { [model] style in
             AnyView(CPUMenuBarLabel(model: model, style: style))

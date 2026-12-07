@@ -1,0 +1,39 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "CPU" : {
+
+    },
+    "CPU history" : {
+
+    },
+    "Core %lld" : {
+
+    },
+    "Cores" : {
+
+    },
+    "No data" : {
+
+    },
+    "Processes of other users and the system aren't shown." : {
+
+    },
+    "System" : {
+
+    },
+    "Top Processes" : {
+
+    },
+    "Total" : {
+
+    },
+    "Usage" : {
+
+    },
+    "User" : {
+
+    }
+  },
+  "version" : "1.0"
+}

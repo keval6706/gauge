@@ -34,6 +34,8 @@ import Testing
         let monitor = CPUMonitor(reader: FakeCPUReader([]))
         #expect(CPUMonitor.id == "cpu")
         #expect(CPUMonitor.symbolName == "cpu")
+        // Resolved from the module's string catalog, not the app's.
+        #expect(String(localized: CPUMonitor.displayName) == "CPU")
         #expect(monitor.menuBarItems.map(\.id) == ["cpu"])
         #expect(monitor.menuBarItems.first?.supportedStyles == [.value, .graph, .ring, .bar])
     }

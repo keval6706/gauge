@@ -31,15 +31,18 @@ public struct Sparkline: View {
     public var body: some View {
         let points = Self.plotted(values: values, range: range)
         Chart(points, id: \.index) { point in
-            LineMark(x: .value("Sample", point.index), y: .value("Value", point.value))
-                .interpolationMethod(.monotone)
+            LineMark(
+                x: .value(Text("Sample", bundle: .module), point.index),
+                y: .value(Text("Value", bundle: .module), point.value)
+            )
+            .interpolationMethod(.monotone)
         }
         .foregroundStyle(.tint)
         .chartXAxis(.hidden)
         .chartYAxis(.hidden)
         .chartXScale(domain: 0...max(values.count - 1, 1))
         .chartYScale(domain: range)
-        .accessibilityLabel("Trend")
-        .accessibilityValue(points.last.map { Text($0.value, format: .number) } ?? Text("No data"))
+        .accessibilityLabel(Text("Trend", bundle: .module))
+        .accessibilityValue(points.last.map { Text($0.value, format: .number) } ?? Text("No data", bundle: .module))
     }
 }

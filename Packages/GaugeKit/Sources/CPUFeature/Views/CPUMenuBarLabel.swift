@@ -23,7 +23,7 @@ struct CPUMenuBarLabel: View {
                 .dimmedWhenUnavailable(fraction == nil)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("CPU")
+        .accessibilityLabel(Text("CPU", bundle: .module))
         .accessibilityValue(percentText)
     }
 

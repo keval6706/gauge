@@ -45,6 +45,8 @@ CPUFeature/
 │   └── CPULoadCalculator.swift pure functions: two snapshots -> load figures
 ├── Model/
 │   └── CPUModel.swift          @MainActor @Observable state, history, status
+├── Resources/
+│   └── Localizable.xcstrings   the module's user-facing strings
 └── Views/
     ├── CPUMenuBarLabel.swift   the menu bar label, one rendering per style
     ├── CPUDetailView.swift     the popover content
@@ -95,7 +97,7 @@ The app (`StatusBarController`) drives the lifecycle; do not start sampling in `
 
 ```swift
 MenuBarItem(
-    id: "cpu", title: "CPU", defaultEnabled: true,
+    id: "cpu", title: Self.displayName, defaultEnabled: true,
     supportedStyles: [.value, .graph, .ring, .bar]
 ) { [model] style in
     AnyView(CPUMenuBarLabel(model: model, style: style))
@@ -128,6 +130,19 @@ The model exposes a property that is `nil` when `status == .unavailable` (`CPUMo
 
   The snapshot is a `Sendable` value type; the model then updates its state on the main actor.
 - Ignore out-of-order results (compare timestamps) and keep the last good value when a read fails: `.stale` after a failure, `.unavailable` after repeated failures or if the first read fails.
+
+## Localization
+
+User-facing strings live in the module's own String Catalog, `Sources/<Name>Feature/Resources/Localizable.xcstrings`, declared in `Package.swift` as `resources: [.process("Resources/Localizable.xcstrings")]` (the package sets `defaultLocalization: "en"`). A plain `Text("Total")` would look in the app's catalog instead, so always pass the module bundle:
+
+```swift
+Text("Total", bundle: .module)
+Text("Core \(index + 1)", bundle: .module)                 // catalog key "Core %lld"
+.accessibilityLabel(Text("CPU history", bundle: .module))
+public static let displayName = LocalizedStringResource("CPU", bundle: .atURL(Bundle.module.bundleURL))
+```
+
+This includes accessibility labels and Swift Charts value labels. Use `Text(verbatim:)` for symbols such as "—". SwiftPM does not extract keys automatically: add each new key to the catalog by hand (or open the catalog in Xcode).
 
 ## Logging
 

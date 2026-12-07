@@ -3,6 +3,9 @@ import PackageDescription
 
 let package = Package(
     name: "GaugeKit",
+    // User-facing strings live in each module's Localizable.xcstrings and are looked
+    // up with `bundle: .module`.
+    defaultLocalization: "en",
     platforms: [.macOS(.v14)],
     products: [
         // The app links only these three. Feature modules are reached through
@@ -21,14 +24,18 @@ let package = Package(
             name: "GaugeCore",
             dependencies: [.product(name: "DequeModule", package: "swift-collections")]),
         .testTarget(name: "GaugeCoreTests", dependencies: ["GaugeCore"]),
-        .target(name: "GaugeUI", dependencies: ["GaugeCore"]),
+        .target(
+            name: "GaugeUI", dependencies: ["GaugeCore"],
+            resources: [.process("Resources/Localizable.xcstrings")]),
         .testTarget(name: "GaugeUITests", dependencies: ["GaugeUI"]),
         .target(
             name: "CPrivateHID",
             linkerSettings: [.linkedFramework("IOKit")]),
         .target(name: "SystemKit", dependencies: ["CPrivateHID"]),
         .testTarget(name: "SystemKitTests", dependencies: ["SystemKit"]),
-        .target(name: "CPUFeature", dependencies: ["GaugeCore", "GaugeUI", "SystemKit"]),
+        .target(
+            name: "CPUFeature", dependencies: ["GaugeCore", "GaugeUI", "SystemKit"],
+            resources: [.process("Resources/Localizable.xcstrings")]),
         .testTarget(
             name: "CPUFeatureTests", dependencies: ["CPUFeature", "GaugeCore", "SystemKit"]),
         // The feature registry: depends on every feature module (one entry per feature).
