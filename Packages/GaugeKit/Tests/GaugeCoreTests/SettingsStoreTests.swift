@@ -92,4 +92,16 @@ extension SettingsStoreTests {
         d.set("graph", forKey: "item.cpu.style")
         #expect(s.style(itemID: "cpu", default: .value) == .graph)
     }
+
+    @Test(arguments: [Double.nan, .infinity, -.infinity])
+    func nonFiniteStoredThresholdReadsAsTheDefault(stored: Double) throws {
+        let (d, name) = try makeDefaults()
+        defer { d.removePersistentDomain(forName: name) }
+        let s = SettingsStore(defaults: d)
+        let rule = WarningRule(
+            comparison: .above, range: 0.5...1, step: 0.05, defaultThreshold: 0.9,
+            defaultEnabled: false)
+        d.set(stored, forKey: "item.cpu.warning.threshold")
+        #expect(s.warningThreshold(itemID: "cpu", rule: rule) == 0.9)
+    }
 }

@@ -1,23 +1,19 @@
 import SwiftUI
 
-/// CPU's own section in Settings: what the dropdown shows.
+/// CPU's rows in the Settings page's Dropdown group: what the dropdown shows.
 struct CPUSettingsView: View {
     @Bindable var preferences: CPUPreferences
 
     var body: some View {
-        Section {
-            Toggle(isOn: $preferences.showCores) {
-                Text("Show cores", bundle: .module)
+        Toggle(isOn: $preferences.showCores) {
+            Text("Show cores", bundle: .module)
+        }
+        Picker(selection: $preferences.topProcessCount) {
+            ForEach(CPUPreferences.topProcessCountChoices, id: \.self) { count in
+                choiceLabel(count).tag(count)
             }
-            Picker(selection: $preferences.topProcessCount) {
-                ForEach(CPUPreferences.topProcessCountChoices, id: \.self) { count in
-                    choiceLabel(count).tag(count)
-                }
-            } label: {
-                Text("Top processes", bundle: .module)
-            }
-        } header: {
-            Text("Dropdown", bundle: .module)
+        } label: {
+            Text("Top processes", bundle: .module)
         }
     }
 

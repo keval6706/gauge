@@ -18,7 +18,9 @@ public protocol Feature: AnyObject {
     var menuBarItems: [MenuBarItem] { get }
     /// The popover detail view.
     var detailView: AnyView { get }
-    /// An optional settings pane.
+    /// Optional rows for the "Dropdown" group of the feature's Settings pages, such as
+    /// toggles and pickers. The app supplies the group and its header, so return rows
+    /// only, not a `Section`.
     var settingsView: AnyView? { get }
     /// Commands shown below the dropdown's tiles, such as "Open Activity Monitor…".
     ///

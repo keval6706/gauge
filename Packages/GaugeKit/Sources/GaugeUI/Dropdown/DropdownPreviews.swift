@@ -19,7 +19,7 @@ private struct SampleDropdown: View {
     ]
     private let menuItems = [
         DropdownMenuItem(id: "monitor", title: "Open Activity Monitor…") {},
-        DropdownMenuItem(id: "settings", title: "Gauge Settings…", shortcut: KeyboardShortcut(",")) {},
+        DropdownMenuItem(id: "app.settings", title: "Gauge Settings…", shortcut: KeyboardShortcut(",")) {},
     ]
 
     var body: some View {
@@ -55,8 +55,8 @@ private struct SampleDropdown: View {
             ForEach(menuItems) { item in
                 MenuItemRow(item: item) {}
             }
-            Spacer().frame(height: 5)
         }
+        .padding(.bottom, 5)
         .frame(width: DropdownContainer<EmptyView, EmptyView>.width)
     }
 }

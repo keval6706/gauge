@@ -4,12 +4,18 @@ import SwiftUI
 /// A miniature menu bar showing one item, live, in the options the user has chosen,
 /// followed by dimmed stand-ins for the system's own items.
 struct MenuBarPreview: View {
-    /// Space above the strip, inside the Menu Bar Style group.
-    static let topPadding: CGFloat = 14
-    /// Space left and right of the strip, inside the Menu Bar Style group.
-    static let horizontalPadding: CGFloat = 14
+    /// Space above the strip, from the top of the Menu Bar Style group.
+    static let topMargin: CGFloat = 14
+    /// Space left and right of the strip, from the sides of the Menu Bar Style group.
+    static let horizontalMargin: CGFloat = 14
     /// Height of the strip, the height of a menu bar without a notch.
     static let height: CGFloat = 24
+    /// Corner radius of the strip and of the style tiles.
+    static let cornerRadius: CGFloat = 7
+    /// Point size of menu bar text and symbols, in the strip and the style tiles.
+    static let fontSize: CGFloat = 13
+    /// Space between the strip's edges and its first and last items.
+    private static let contentPadding: CGFloat = 10
     /// Space between items in the strip.
     private static let itemSpacing: CGFloat = 12
     /// Generic system items shown dimmed to the right of the previewed item.
@@ -28,10 +34,10 @@ struct MenuBarPreview: View {
                     .foregroundStyle(.tertiary)
             }
         }
-        .font(.system(size: 13))
-        .padding(.horizontal, 10)
+        .font(.system(size: Self.fontSize))
+        .padding(.horizontal, Self.contentPadding)
         .frame(height: Self.height)
-        .menuBarSurface(cornerRadius: 7)
+        .menuBarSurface()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Menu bar preview"))
         .accessibilityValue(Text(options.style.displayName))
@@ -39,12 +45,11 @@ struct MenuBarPreview: View {
 }
 
 extension View {
-    /// The menu bar's material, tinted just enough to stand out from a Settings group.
-    func menuBarSurface(cornerRadius: CGFloat) -> some View {
-        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        return background {
-            shape.fill(.bar)
-            shape.fill(.fill.quaternary)
-        }
+    /// A rounded stand-in for the menu bar behind a label: a semantic fill that stays
+    /// visible on a Settings group in light and dark mode.
+    func menuBarSurface() -> some View {
+        background(
+            .fill.tertiary,
+            in: RoundedRectangle(cornerRadius: MenuBarPreview.cornerRadius, style: .continuous))
     }
 }

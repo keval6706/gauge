@@ -7,16 +7,16 @@ import SwiftUI
 /// System Settings.
 struct StylePicker: View {
     /// Space between the preview strip and the tiles.
-    static let topPadding: CGFloat = 16
-    /// Space left and right of the tile row.
-    static let horizontalPadding: CGFloat = 14
+    static let topSpacing: CGFloat = 16
+    /// Space left and right of the tile row, from the sides of the Menu Bar Style group.
+    static let horizontalMargin: CGFloat = 14
     /// Space below the tile row, before the group's next row.
-    static let bottomPadding: CGFloat = 14
+    static let bottomMargin: CGFloat = 14
     private static let tileSpacing: CGFloat = 10
     private static let tileHeight: CGFloat = 40
-    private static let tileCornerRadius: CGFloat = 7
     private static let ringWidth: CGFloat = 2.5
     private static let nameSpacing: CGFloat = 5
+    private static let nameMinimumScale: CGFloat = 0.8
 
     let item: MenuBarItem
     let options: MenuBarOptions
@@ -32,17 +32,17 @@ struct StylePicker: View {
 
     private func tile(for style: MenuBarStyle) -> some View {
         let isSelected = style == options.style
-        let shape = RoundedRectangle(cornerRadius: Self.tileCornerRadius, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: MenuBarPreview.cornerRadius, style: .continuous)
         return Button {
             select(style)
         } label: {
             VStack(spacing: Self.nameSpacing) {
                 LiveMenuBarLabel(item: item, options: tileOptions(style))
                     .fixedSize()
-                    .font(.system(size: 13))
+                    .font(.system(size: MenuBarPreview.fontSize))
                     .frame(maxWidth: .infinity)
                     .frame(height: Self.tileHeight)
-                    .menuBarSurface(cornerRadius: Self.tileCornerRadius)
+                    .menuBarSurface()
                     .overlay {
                         if isSelected {
                             shape.strokeBorder(Color.accentColor, lineWidth: Self.ringWidth)
@@ -51,12 +51,14 @@ struct StylePicker: View {
                 Text(style.displayName)
                     .font(.caption)
                     .foregroundStyle(isSelected ? .primary : .secondary)
-                    .multilineTextAlignment(.center)
+                    // One line on every tile, shrinking slightly in a narrow window
+                    // rather than wrapping or truncating.
+                    .lineLimit(1)
+                    .minimumScaleFactor(Self.nameMinimumScale)
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(style.displayName))
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }

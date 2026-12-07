@@ -6,11 +6,17 @@ struct AboutPane: View {
     /// Where the source code lives. Placeholder until the repository is public.
     static let sourceURL = URL(string: "https://github.com/OWNER/gauge")
     private static let iconSide: CGFloat = 88
+    /// Space between the icon, name and version lines.
+    private static let lineSpacing: CGFloat = 4
+    /// Extra space above the licence line, setting it apart from the version.
+    private static let licenseTopPadding: CGFloat = 8
+    /// Space above and below the icon block inside its group.
+    private static let blockVerticalPadding: CGFloat = 12
 
     var body: some View {
         Form {
             Section {
-                VStack(spacing: 4) {
+                VStack(spacing: Self.lineSpacing) {
                     Image(nsImage: NSApp.applicationIconImage)
                         .resizable()
                         .frame(width: Self.iconSide, height: Self.iconSide)
@@ -22,10 +28,10 @@ struct AboutPane: View {
                         .textSelection(.enabled)
                     Text("MIT License")
                         .foregroundStyle(.secondary)
-                        .padding(.top, 8)
+                        .padding(.top, Self.licenseTopPadding)
                 }
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 12)
+                .padding(.vertical, Self.blockVerticalPadding)
             }
             Section {
                 if let sourceURL = Self.sourceURL {

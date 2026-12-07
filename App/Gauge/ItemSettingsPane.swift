@@ -5,8 +5,22 @@ import SwiftUI
 /// One menu bar item's page: whether it is shown, how it looks, when it turns red, and
 /// its feature's dropdown options.
 struct ItemSettingsPane: View {
+    /// Space between the header icon and its text.
+    private static let headerSpacing: CGFloat = 12
+    /// Space between "Show in Menu Bar" and the item's summary.
+    private static let headerLineSpacing: CGFloat = 2
+    /// Space between the warning switch, its label, the slider and the value.
+    private static let warningSpacing: CGFloat = 10
+    /// Width reserved for the threshold value, so the slider doesn't move as it changes.
+    private static let thresholdValueWidth: CGFloat = 44
+
     let model: SettingsModel
     let entry: SettingsModel.Entry
+
+    /// The padding the Form adds around the style row, measured on screen.
+    @State private var rowInset = FormRowInsetReader.fallback
+    /// Whether the threshold slider is being dragged; the menu bar updates when it ends.
+    @State private var isEditingThreshold = false
 
     private var item: MenuBarItem { entry.item }
     private var options: MenuBarOptions { model.options(item) }
@@ -22,11 +36,13 @@ struct ItemSettingsPane: View {
                     Toggle(showValueTitle(options.style), isOn: showValueBinding)
                 }
                 if let rule = item.warningRule {
-                    warningRows(rule)
+                    warningRow(rule)
                 }
             }
             if let settingsView = entry.feature.settingsView {
-                settingsView
+                Section("Dropdown") {
+                    settingsView
+                }
             }
         }
         .formStyle(.grouped)
@@ -34,9 +50,9 @@ struct ItemSettingsPane: View {
 
     private var header: some View {
         Toggle(isOn: enabledBinding) {
-            HStack(spacing: 12) {
+            HStack(spacing: Self.headerSpacing) {
                 SidebarIcon(symbolName: item.symbolName, tint: item.tint, size: .header)
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: Self.headerLineSpacing) {
                     Text("Show in Menu Bar")
                         .fontWeight(.semibold)
                     if !String(localized: item.summary).isEmpty {
@@ -48,47 +64,66 @@ struct ItemSettingsPane: View {
             }
         }
         .toggleStyle(.switch)
+        .accessibilityLabel(Text("Show \(Text(item.title)) in Menu Bar"))
+        .accessibilityHint(Text(item.summary))
     }
 
-    /// The preview strip and the style tiles, in one row with explicit spacing so it is
-    /// the same on every page and every macOS version.
+    /// The preview strip and the style tiles in one row. Their margins inside the group
+    /// are exact on every page and macOS version: the Form's own row padding is measured
+    /// and only the difference is added.
     private var styleRow: some View {
         VStack(spacing: 0) {
             MenuBarPreview(item: item, options: options)
-                .padding(.top, MenuBarPreview.topPadding)
-                .padding(.horizontal, MenuBarPreview.horizontalPadding)
+                .padding(.top, margin(MenuBarPreview.topMargin))
+                .padding(.horizontal, margin(MenuBarPreview.horizontalMargin))
             StylePicker(item: item, options: options) { model.setStyle($0, item) }
-                .padding(.top, StylePicker.topPadding)
-                .padding(.horizontal, StylePicker.horizontalPadding)
-                .padding(.bottom, StylePicker.bottomPadding)
+                .padding(.top, StylePicker.topSpacing)
+                .padding(.horizontal, margin(StylePicker.horizontalMargin))
+                .padding(.bottom, margin(StylePicker.bottomMargin))
         }
-        .listRowInsets(EdgeInsets())
+        .background(FormRowInsetReader { rowInset = $0 })
     }
 
-    @ViewBuilder private func warningRows(_ rule: WarningRule) -> some View {
-        Toggle("Highlight in red", isOn: warningEnabledBinding)
-        LabeledContent {
-            HStack(spacing: 10) {
-                Slider(value: thresholdBinding(rule), in: rule.range, step: rule.step) {
-                    comparisonLabel(rule)
-                }
+    /// The padding that puts content `target` points from the group's edge.
+    private func margin(_ target: CGFloat) -> CGFloat {
+        max(0, target - rowInset)
+    }
+
+    /// "Highlight in red above" with its switch first, then the threshold slider and
+    /// value, in one row like the mockup.
+    private func warningRow(_ rule: WarningRule) -> some View {
+        let title = warningTitle(rule)
+        let value = item.formatThreshold(options.warningThreshold)
+        return LabeledContent {
+            HStack(spacing: Self.warningSpacing) {
+                Slider(
+                    value: thresholdBinding, in: rule.range, step: rule.step,
+                    label: { title },
+                    onEditingChanged: thresholdEditingChanged
+                )
                 .labelsHidden()
-                .accessibilityValue(Text(verbatim: item.formatThreshold(options.warningThreshold)))
-                Text(verbatim: item.formatThreshold(options.warningThreshold))
+                .accessibilityValue(Text(verbatim: value))
+                Text(verbatim: value)
                     .monospacedDigit()
-                    .frame(minWidth: 44, alignment: .trailing)
+                    .frame(minWidth: Self.thresholdValueWidth, alignment: .trailing)
                     .accessibilityHidden(true)
             }
+            .disabled(!options.warningEnabled)
         } label: {
-            comparisonLabel(rule)
+            HStack(spacing: Self.warningSpacing) {
+                Toggle(isOn: warningEnabledBinding) { title }
+                    .toggleStyle(.switch)
+                    .labelsHidden()
+                title
+                    .accessibilityHidden(true)
+            }
         }
-        .disabled(!options.warningEnabled)
     }
 
-    private func comparisonLabel(_ rule: WarningRule) -> Text {
+    private func warningTitle(_ rule: WarningRule) -> Text {
         switch rule.comparison {
-        case .above: Text("Above")
-        case .below: Text("Below")
+        case .above: Text("Highlight in red above")
+        case .below: Text("Highlight in red below")
         }
     }
 
@@ -97,6 +132,13 @@ struct ItemSettingsPane: View {
         case .ring: "Show value next to ring"
         case .bar: "Show value next to bar"
         default: "Show value next to graph"
+        }
+    }
+
+    private func thresholdEditingChanged(_ isEditing: Bool) {
+        isEditingThreshold = isEditing
+        if !isEditing {
+            model.updateMenuBar()
         }
     }
 
@@ -112,9 +154,11 @@ struct ItemSettingsPane: View {
         Binding(get: { options.warningEnabled }, set: { model.setWarningEnabled($0, item) })
     }
 
-    private func thresholdBinding(_ rule: WarningRule) -> Binding<Double> {
+    /// Saved on every step; the menu bar follows when the drag ends, or at once for
+    /// changes made without dragging (keyboard, VoiceOver).
+    private var thresholdBinding: Binding<Double> {
         Binding(
-            get: { min(max(options.warningThreshold, rule.range.lowerBound), rule.range.upperBound) },
-            set: { model.setWarningThreshold($0, item) })
+            get: { options.warningThreshold },
+            set: { model.setWarningThreshold($0, item, updatesMenuBar: !isEditingThreshold) })
     }
 }

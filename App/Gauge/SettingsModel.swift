@@ -100,16 +100,25 @@ final class SettingsModel {
         refreshOptions(item)
     }
 
-    /// Changes the value at which `item` turns red.
-    func setWarningThreshold(_ threshold: Double, _ item: MenuBarItem) {
+    /// Changes the value at which `item` turns red. The value is saved and the Settings
+    /// preview updates at once; pass `updatesMenuBar: false` while a slider is being
+    /// dragged and call `updateMenuBar()` when the drag ends.
+    func setWarningThreshold(_ threshold: Double, _ item: MenuBarItem, updatesMenuBar: Bool = true) {
         settings.setWarningThreshold(threshold, itemID: item.id)
-        refreshOptions(item)
+        refreshOptions(item, updatesMenuBar: updatesMenuBar)
+    }
+
+    /// Redraws the menu bar with the saved settings.
+    func updateMenuBar() {
+        controller.reload()
     }
 
     /// Re-reads `item`'s options from the store, so the Settings window shows exactly what
-    /// was saved, and redraws the menu bar with them.
-    private func refreshOptions(_ item: MenuBarItem) {
+    /// was saved, and redraws the menu bar with them unless told not to.
+    private func refreshOptions(_ item: MenuBarItem, updatesMenuBar: Bool = true) {
         itemOptions[item.id] = item.options(in: settings)
-        controller.reload()
+        if updatesMenuBar {
+            controller.reload()
+        }
     }
 }

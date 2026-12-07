@@ -60,11 +60,11 @@ public final class SettingsStore {
         defaults.set(isOn, forKey: Self.warningEnabledKey(itemID))
     }
 
-    /// The warning threshold for `itemID`: the rule's default if never set,
-    /// otherwise the stored value clamped into the rule's range.
+    /// The warning threshold for `itemID`: the rule's default if never set or not a
+    /// finite number, otherwise the stored value clamped into the rule's range.
     public func warningThreshold(itemID: String, rule: WarningRule) -> Double {
         let key = Self.warningThresholdKey(itemID)
-        guard let stored = defaults.object(forKey: key) as? Double else {
+        guard let stored = defaults.object(forKey: key) as? Double, stored.isFinite else {
             return rule.defaultThreshold
         }
         return min(max(stored, rule.range.lowerBound), rule.range.upperBound)

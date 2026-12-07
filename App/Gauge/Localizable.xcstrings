@@ -7,13 +7,10 @@
     "About Gauge" : {
 
     },
-    "Above" : {
-
-    },
     "Approve Gauge in System Settings → General → Login Items." : {
 
     },
-    "Below" : {
+    "Dropdown" : {
 
     },
     "Gauge" : {
@@ -25,7 +22,10 @@
     "General" : {
 
     },
-    "Highlight in red" : {
+    "Highlight in red above" : {
+
+    },
+    "Highlight in red below" : {
 
     },
     "Launch at login" : {
@@ -53,6 +53,9 @@
 
     },
     "Quitting removes Gauge from the menu bar." : {
+
+    },
+    "Show %@ in Menu Bar" : {
 
     },
     "Show in Menu Bar" : {
