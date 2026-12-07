@@ -43,8 +43,9 @@ enum HistoryPreviewData {
     @MainActor static func window(_ range: HistoryRange, now: Date = .now) -> HistoryWindowView {
         let points = points(range, now: now)
         return HistoryWindowView(
-            charts: charts, load: { _, _ in .points(points) }, openSettings: {}, range: range,
-            loaded: HistoryWindowView.Loaded(result: .points(points), range: range, now: now))
+            charts: charts, range: .constant(range), load: { _, _ in .points(points) }, openSettings: {},
+            loaded: HistoryWindowView.Loaded(
+                result: .points(points), key: HistoryRefreshKey(range: range, charts: charts), now: now))
     }
 }
 

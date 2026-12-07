@@ -3,42 +3,49 @@ import SwiftUI
 
 /// The content of the history panel: a range picker above one chart section per spec (spec §5.9).
 public struct HistoryWindowView: View {
-    /// One load: what came back, for which range, and when.
+    /// One load: what came back, for which range and charts, and when.
     struct Loaded {
         let result: HistoryLoadResult
-        let range: HistoryRange
+        let key: HistoryRefreshKey
         let now: Date
+
+        var range: HistoryRange { key.range }
     }
 
     private let charts: [HistoryChartSpec]
     private let load: HistoryLoader
     private let openSettings: @MainActor () -> Void
-    @State private var range: HistoryRange
+    @Binding private var range: HistoryRange
     @State private var loaded: Loaded?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Creates the window content.
     ///
+    /// When `charts` change identity (another feature's history in a reused panel), the old
+    /// data is dropped and loading starts again.
+    ///
     /// - Parameters:
     ///   - charts: The charts to draw, top to bottom.
+    ///   - range: The selected range. The owner keeps it so it is remembered for the session
+    ///     (spec §5.9); start it at `.day`.
     ///   - load: Fetches the buckets of the charts' series for a range.
     ///   - openSettings: Opens the settings page with the "Keep history" control.
     public init(
-        charts: [HistoryChartSpec], load: @escaping HistoryLoader,
+        charts: [HistoryChartSpec], range: Binding<HistoryRange>, load: @escaping HistoryLoader,
         openSettings: @escaping @MainActor () -> Void
     ) {
-        self.init(charts: charts, load: load, openSettings: openSettings, range: .day, loaded: nil)
+        self.init(charts: charts, range: range, load: load, openSettings: openSettings, loaded: nil)
     }
 
     /// Creates the content already showing `loaded`, for previews and rendering tests.
     init(
-        charts: [HistoryChartSpec], load: @escaping HistoryLoader,
-        openSettings: @escaping @MainActor () -> Void, range: HistoryRange, loaded: Loaded?
+        charts: [HistoryChartSpec], range: Binding<HistoryRange>, load: @escaping HistoryLoader,
+        openSettings: @escaping @MainActor () -> Void, loaded: Loaded?
     ) {
         self.charts = charts
         self.load = load
         self.openSettings = openSettings
-        _range = State(initialValue: range)
+        _range = range
         _loaded = State(initialValue: loaded)
     }
 
@@ -60,11 +67,18 @@ public struct HistoryWindowView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .padding(20)
-        .task(id: range) { await refresh(range) }
+        .task(id: HistoryRefreshKey(range: range, charts: charts)) {
+            await refresh(HistoryRefreshKey(range: range, charts: charts))
+        }
+    }
+
+    /// The loaded data, ignored until the first load for new charts replaces it.
+    private var current: Loaded? {
+        Self.carriedOver(loaded, into: HistoryRefreshKey(range: range, charts: charts))
     }
 
     @ViewBuilder private var content: some View {
-        switch loaded?.result {
+        switch current?.result {
         case nil:
             LoadingIndicator()
         case .off:
@@ -90,7 +104,7 @@ public struct HistoryWindowView: View {
                 }
             }
         case .points(let points):
-            if let loaded, hasPoints(points) {
+            if let loaded = current, hasPoints(points) {
                 VStack(spacing: 20) {
                     ForEach(charts) { spec in
                         HistoryChartView(spec: spec, range: loaded.range, points: points, now: loaded.now)
@@ -112,15 +126,21 @@ public struct HistoryWindowView: View {
         charts.flatMap(\.seriesKeys).contains { !(points[$0] ?? []).isEmpty }
     }
 
-    /// Loads `range` now and then every 10 s (1 Hour) or 60 s until the range changes or the
-    /// view goes away. Only the first load after a range change animates.
-    private func refresh(_ range: HistoryRange) async {
-        let keys = charts.flatMap(\.seriesKeys)
-        var animates = loaded != nil && loaded?.range != range && !reduceMotion
+    /// `loaded` if it still belongs to the charts of `key` (only the range changed), else nil.
+    static func carriedOver(_ loaded: Loaded?, into key: HistoryRefreshKey) -> Loaded? {
+        guard let loaded, loaded.key.charts == key.charts else { return nil }
+        return loaded
+    }
+
+    /// Loads `key` now and then every 10 s (1 Hour) or 60 s until the range or charts change
+    /// or the view goes away. Only the first load after a range change animates.
+    private func refresh(_ key: HistoryRefreshKey) async {
+        loaded = Self.carriedOver(loaded, into: key)
+        var animates = loaded != nil && loaded?.range != key.range && !reduceMotion
         while !Task.isCancelled {
-            let result = await load(keys, range)
+            let result = await load(key.seriesKeys, key.range)
             guard !Task.isCancelled else { return }
-            let next = Loaded(result: result, range: range, now: .now)
+            let next = Loaded(result: result, key: key, now: .now)
             if animates {
                 withAnimation { loaded = next }
             } else {
@@ -128,7 +148,7 @@ public struct HistoryWindowView: View {
             }
             animates = false
             do {
-                try await Task.sleep(for: .seconds(Self.refreshInterval(for: range)))
+                try await Task.sleep(for: .seconds(Self.refreshInterval(for: key.range)))
             } catch {
                 return  // Cancelled: the range changed or the view went away.
             }
@@ -139,4 +159,24 @@ public struct HistoryWindowView: View {
     static func refreshInterval(for range: HistoryRange) -> Int {
         range == .hour ? 10 : 60
     }
+}
+
+/// What the window's loading depends on: the range and which charts and series it shows.
+struct HistoryRefreshKey: Hashable {
+    /// One chart's identity: its id and the series it draws.
+    struct Chart: Hashable {
+        let id: String
+        let seriesKeys: [String]
+    }
+
+    let range: HistoryRange
+    let charts: [Chart]
+
+    init(range: HistoryRange, charts: [HistoryChartSpec]) {
+        self.range = range
+        self.charts = charts.map { Chart(id: $0.id, seriesKeys: $0.seriesKeys) }
+    }
+
+    /// Every series to load, in chart order.
+    var seriesKeys: [String] { charts.flatMap(\.seriesKeys) }
 }
