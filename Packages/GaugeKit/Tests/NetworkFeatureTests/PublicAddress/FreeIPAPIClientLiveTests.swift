@@ -21,6 +21,12 @@ let runLiveNetwork =
         #expect(IPFamily.ipv4.parses(info.address))
     }
 
+    @Test(.tags(.network), .enabled(if: runLiveNetwork)) func looksUpThePublicIPv6Address() async throws {
+        let info = try await FreeIPAPIClient().lookUp(.ipv6)
+        #expect(info.family == .ipv6)
+        #expect(IPFamily.ipv6.parses(info.address))
+    }
+
     @Test func requestTargetsTheApprovedEndpoint() {
         #expect(FreeIPAPIClient.host == "free.freeipapi.com")
         #expect(FreeIPAPIClient.path == "/api/v1/json")

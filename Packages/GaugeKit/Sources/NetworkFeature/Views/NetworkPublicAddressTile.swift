@@ -16,7 +16,7 @@ struct NetworkPublicAddressTile: View {
                 CopyableAddressRow(family: .ipv6, address: section.ipv6)
                 ValueRow(label: LocalizedStringResource("Location", bundle: .networkFeature), value: section.location)
                 ValueRow(label: LocalizedStringResource("Provider", bundle: .networkFeature), value: section.provider)
-                    .truncationMode(.tail)
+                    .truncationMode(.middle)
             }
         }
     }
