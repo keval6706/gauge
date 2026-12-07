@@ -13,6 +13,7 @@ let package = Package(
         .library(name: "GaugeCore", targets: ["GaugeCore"]),
         .library(name: "GaugeUI", targets: ["GaugeUI"]),
         .library(name: "GaugeFeatures", targets: ["GaugeFeatures"]),
+        .library(name: "HistoryKit", targets: ["HistoryKit"]),
         .executable(name: "sensor-probe", targets: ["sensor-probe"]),
     ],
     dependencies: [
@@ -29,6 +30,10 @@ let package = Package(
             name: "GaugeUI", dependencies: ["GaugeCore"],
             resources: [.process("Resources/Localizable.xcstrings")]),
         .testTarget(name: "GaugeUITests", dependencies: ["GaugeUI"]),
+        .target(
+            name: "HistoryKit", dependencies: ["GaugeCore"],
+            linkerSettings: [.linkedLibrary("sqlite3")]),
+        .testTarget(name: "HistoryKitTests", dependencies: ["HistoryKit", "GaugeCore"]),
         .target(
             name: "CPrivateHID",
             linkerSettings: [.linkedFramework("IOKit")]),
