@@ -1,0 +1,77 @@
+import Foundation
+import GaugeCore
+import SwiftUI
+import SystemKit
+import os
+
+/// A reader for previews that returns a fixed snapshot, slowly changing the charge, or fails
+/// every read when `snapshot` is `nil`.
+private final class PreviewBatteryReader: BatteryReading {
+    private struct PreviewError: Error {}
+
+    private let snapshot: BatterySnapshot?
+    private let reads = OSAllocatedUnfairLock(initialState: 0)
+
+    init(_ snapshot: BatterySnapshot?) {
+        self.snapshot = snapshot
+    }
+
+    func hasBattery() -> Bool { true }
+
+    func read() throws -> BatterySnapshot {
+        guard let snapshot else { throw PreviewError() }
+        let tick = reads.withLock { count in
+            defer { count += 1 }
+            return count
+        }
+        let step = snapshot.state == .charging ? 0.002 : -0.002
+        return BatterySnapshot(
+            charge: min(max(snapshot.charge + step * Double(tick), 0), 1), state: snapshot.state,
+            isOnACPower: snapshot.isOnACPower, minutesRemaining: snapshot.minutesRemaining,
+            condition: snapshot.condition, maximumCapacity: snapshot.maximumCapacity,
+            cycleCount: snapshot.cycleCount, adapter: snapshot.adapter, batteryWatts: snapshot.batteryWatts,
+            temperatureCelsius: snapshot.temperatureCelsius)
+    }
+}
+
+private let charging = BatterySnapshot(
+    charge: 0.62, state: .charging, isOnACPower: true, minutesRemaining: 38, condition: .normal,
+    maximumCapacity: 0.89, cycleCount: 175, adapter: PowerAdapterDetails(watts: 140, name: "140W USB-C Power Adapter"),
+    batteryWatts: 24.6, temperatureCelsius: 31.2)
+
+private let discharging = BatterySnapshot(
+    charge: 0.8, state: .discharging, isOnACPower: false, minutesRemaining: 192, condition: .normal,
+    maximumCapacity: 0.89, cycleCount: 175, adapter: nil, batteryWatts: -18.49, temperatureCelsius: 30.5)
+
+/// The Battery dropdown fed by a ``PreviewBatteryReader`` until it has some history.
+private struct BatteryDetailPreview: View {
+    let model: BatteryModel
+    private let sampleCount: Int
+
+    /// - Parameter sampleCount: How many samples to take; 0 leaves the dropdown in its loading state.
+    init(_ snapshot: BatterySnapshot?, sampleCount: Int = 60) {
+        self.sampleCount = sampleCount
+        model = BatteryModel(reader: PreviewBatteryReader(snapshot))
+    }
+
+    var body: some View {
+        BatteryDetailView(model: model, temperatureUnit: { .celsius })
+            .task {
+                for _ in 0..<sampleCount {
+                    await model.sample()
+                }
+            }
+    }
+}
+
+#Preview("Charging, light") { BatteryDetailPreview(charging).preferredColorScheme(.light) }
+
+#Preview("Charging, dark") { BatteryDetailPreview(charging).preferredColorScheme(.dark) }
+
+#Preview("Discharging, light") { BatteryDetailPreview(discharging).preferredColorScheme(.light) }
+
+#Preview("Discharging, dark") { BatteryDetailPreview(discharging).preferredColorScheme(.dark) }
+
+#Preview("Unavailable, light") { BatteryDetailPreview(nil).preferredColorScheme(.light) }
+
+#Preview("Unavailable, dark") { BatteryDetailPreview(nil).preferredColorScheme(.dark) }

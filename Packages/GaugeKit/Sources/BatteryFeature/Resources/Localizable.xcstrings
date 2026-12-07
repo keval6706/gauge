@@ -1,7 +1,29 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-
+    "Adapter" : {},
+    "Battery" : {},
+    "Battery Power" : {},
+    "Battery charge history" : {},
+    "Charge" : {},
+    "Charging" : {},
+    "Charging · Full in %@" : {},
+    "Condition" : {},
+    "Cycle Count" : {},
+    "Discharging" : {},
+    "Fully Charged" : {},
+    "Health" : {},
+    "Maximum Capacity" : {},
+    "Normal" : {},
+    "Not Connected" : {},
+    "On Battery · %@ left" : {},
+    "On Battery · Calculating…" : {},
+    "Plugged In · Not Charging" : {},
+    "Power" : {},
+    "Power Adapter" : {},
+    "Power Source" : {},
+    "Service Recommended" : {},
+    "Temperature" : {}
   },
   "version" : "1.0"
 }
