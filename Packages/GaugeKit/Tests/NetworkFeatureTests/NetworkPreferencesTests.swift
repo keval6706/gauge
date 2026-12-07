@@ -1,0 +1,30 @@
+import Foundation
+import Testing
+
+@testable import NetworkFeature
+
+@Suite @MainActor struct NetworkPreferencesTests {
+    @Test func preferencesDefaultAndPersist() throws {
+        let defaults = try #require(UserDefaults(suiteName: "test.\(UUID())"))
+        let preferences = NetworkPreferences(defaults: defaults)
+        #expect(!preferences.showWiFiName)
+        #expect(preferences.showInactiveAdapters)
+
+        preferences.showWiFiName = true
+        preferences.showInactiveAdapters = false
+        #expect(defaults.object(forKey: "network.showWiFiName") as? Bool == true)
+        #expect(defaults.object(forKey: "network.showInactiveAdapters") as? Bool == false)
+        let reloaded = NetworkPreferences(defaults: defaults)
+        #expect(reloaded.showWiFiName)
+        #expect(!reloaded.showInactiveAdapters)
+    }
+
+    @Test func reportsEveryStoredChange() throws {
+        let preferences = NetworkPreferences(defaults: try #require(UserDefaults(suiteName: "test.\(UUID())")))
+        var changes = 0
+        preferences.onChange = { changes += 1 }
+        preferences.showWiFiName = true
+        preferences.showInactiveAdapters = false
+        #expect(changes == 2)
+    }
+}

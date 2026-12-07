@@ -1,11 +1,168 @@
+import Foundation
+import GaugeCore
+import GaugeUI
 import Testing
 
 @testable import NetworkFeature
 
-/// Placeholder until the Network feature's own tests replace this file.
+/// Polls `condition` on the main actor until it holds or `timeout` passes.
+@MainActor private func waitUntil(
+    timeout: Duration = .seconds(2), _ condition: @MainActor () -> Bool
+) async -> Bool {
+    let deadline = ContinuousClock.now + timeout
+    while !condition() {
+        guard ContinuousClock.now < deadline else { return false }
+        try? await Task.sleep(for: .milliseconds(5))
+    }
+    return true
+}
+
+/// Counts sampler ticks so tests can wait for whole passes instead of fixed sleeps.
+@MainActor private final class TickCounter {
+    var ticks = 0
+}
+
+/// Two en0 snapshots one second apart: 1 MB/s down, 250 kB/s up.
+private func twoSamples() -> [Result<NetworkSnapshot, any Error>] {
+    [
+        .success(snapshot([record("en0", in: 0, out: 0)], at: 0)),
+        .success(snapshot([record("en0", in: 1_000_000, out: 250_000)], at: 1)),
+    ]
+}
+
 @Suite @MainActor struct NetworkMonitorTests {
-    @Test func placeholderHasTheFeatureID() {
+    private let location = FakeLocationAccess()
+
+    private func makeMonitor(
+        reader: any NetworkReading = FakeNetworkReader([]),
+        publicAddress: any PublicAddressProviding = NoPublicAddress()
+    ) throws -> (NetworkMonitor, NetworkPreferences) {
+        let preferences = NetworkPreferences(defaults: try #require(UserDefaults(suiteName: "test.\(UUID())")))
+        let monitor = NetworkMonitor(
+            reader: reader, preferences: preferences, locationAccess: location, publicAddress: publicAddress)
+        return (monitor, preferences)
+    }
+
+    @Test func describesItself() {
         #expect(NetworkMonitor.id == "network")
-        #expect(NetworkMonitor().menuBarItems.isEmpty)
+        #expect(NetworkMonitor.symbolName == "network")
+        #expect(String(localized: NetworkMonitor.displayName) == "Network")
+    }
+
+    @Test func contributesOneNetworkItemInEveryStyleWithNoWarning() throws {
+        let (monitor, _) = try makeMonitor()
+        #expect(monitor.isAvailable)
+        #expect(monitor.menuBarItems.count == 1)
+        let item = try #require(monitor.menuBarItems.first)
+        #expect(item.id == "network")
+        #expect(item.supportedStyles == MenuBarStyle.allCases)
+        #expect(item.warningRule == nil)
+        #expect(item.defaultEnabled == false)
+        #expect(item.widestValueText == RateFormat.rate(999_400_000))
+        #expect(String(localized: item.summary) == "Download and upload rates across Wi-Fi and Ethernet.")
+    }
+
+    @Test func menuBarReadingPairsDownloadOverUpload() async throws {
+        let (monitor, _) = try makeMonitor(reader: FakeNetworkReader(twoSamples()))
+        await monitor.model.sample()
+        await monitor.model.sample()
+        let reading = NetworkMonitor.menuBarReading(monitor.model)
+        #expect(reading.pair?.top.symbol == "arrow.down")
+        #expect(reading.pair?.top.valueText == RateFormat.rate(1_000_000))
+        #expect(reading.pair?.top.fraction == 1.0)
+        #expect(reading.pair?.bottom.symbol == "arrow.up")
+        #expect(reading.pair?.bottom.valueText == RateFormat.rate(250_000))
+        #expect(reading.pair?.bottom.fraction == 0.25)  // peak = floor 1_000_000
+        #expect(reading.valueText == RateFormat.rate(1_000_000))
+        #expect(reading.fraction == 1.0)
+        #expect(reading.history == [1_000_000])
+        #expect(reading.historyRange == 0...1_000_000)
+        #expect(reading.warningValue == nil)
+    }
+
+    @Test func menuBarReadingIsUnavailableUntilRatesAreKnown() throws {
+        let (monitor, _) = try makeMonitor()
+        let reading = try #require(monitor.menuBarItems.first).reading()
+        #expect(reading.valueText == nil)
+        #expect(reading.fraction == nil)
+        #expect(reading.pair?.top.valueText == nil)
+        #expect(reading.pair?.bottom.fraction == nil)
+    }
+
+    @Test func detailVisibilityTogglesWiFiSampling() throws {
+        let (monitor, _) = try makeMonitor()
+        #expect(!monitor.model.includeWiFi)
+        monitor.detailDidOpen()
+        #expect(monitor.model.includeWiFi)
+        monitor.detailDidClose()
+        #expect(!monitor.model.includeWiFi)
+    }
+
+    @Test func startSamplesImmediatelyAndStopUnsubscribes() async throws {
+        let reader = FakeNetworkReader([])
+        let (monitor, _) = try makeMonitor(reader: reader)
+        let sampler = Sampler(interval: .milliseconds(10))
+        let counter = TickCounter()
+        let probe = sampler.subscribe { counter.ticks += 1 }
+
+        monitor.start(sampler: sampler)
+        #expect(await waitUntil { reader.readCount >= 1 })
+        sampler.start()
+        let afterStart = reader.readCount
+        #expect(await waitUntil { reader.readCount > afterStart })
+
+        monitor.stop()
+        // A read started before `stop()` may still land; let a few passes drain it.
+        var ticks = counter.ticks
+        #expect(await waitUntil { counter.ticks >= ticks + 3 })
+        let reads = reader.readCount
+        ticks = counter.ticks
+        #expect(await waitUntil { counter.ticks >= ticks + 3 })
+        sampler.stop()
+        #expect(reader.readCount == reads)
+        probe.cancel()
+    }
+
+    @Test func wiFiNameOffNeverRequestsLocation() async throws {
+        let reader = FakeNetworkReader([])
+        let (monitor, preferences) = try makeMonitor(reader: reader)
+        let sampler = Sampler(interval: .seconds(60))
+        monitor.start(sampler: sampler)
+        monitor.detailDidOpen()
+        #expect(await waitUntil { reader.readCount >= 2 })
+        monitor.detailDidClose()
+        preferences.showInactiveAdapters = false
+        monitor.stop()
+        #expect(location.requestCount == 0)
+    }
+
+    @Test func turningOnWiFiNameRequestsLocationOnce() throws {
+        let (monitor, preferences) = try makeMonitor()
+        preferences.showWiFiName = true
+        #expect(location.requestCount == 1)
+        location.isAuthorized = true
+        preferences.showWiFiName = false
+        preferences.showWiFiName = true
+        #expect(location.requestCount == 1)
+        withExtendedLifetime(monitor) {}
+    }
+
+    @Test func openingTheDetailAsksThePublicAddressSeam() async throws {
+        let (monitor, _) = try makeMonitor(publicAddress: FakePublicAddress("203.0.113.7"))
+        #expect(monitor.model.publicAddress == nil)
+        monitor.detailDidOpen()
+        #expect(await waitUntil { monitor.model.publicAddress == "203.0.113.7" })
+        monitor.detailDidClose()
+    }
+
+    @Test func offersNetworkSettingsMenuItem() throws {
+        let (monitor, _) = try makeMonitor()
+        #expect(monitor.menuItems.map(\.id) == ["networkSettings"])
+        #expect(NetworkMonitor.networkSettingsURL.scheme == "x-apple.systempreferences")
+    }
+
+    @Test func settingsViewIsProvided() throws {
+        let (monitor, _) = try makeMonitor()
+        #expect(monitor.settingsView != nil)
     }
 }
