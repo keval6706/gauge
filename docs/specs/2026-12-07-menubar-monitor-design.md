@@ -217,6 +217,7 @@ gauge/
 - **Docs:** `///` doc comments on every `public` symbol; DocC catalog for `GaugeCore` (contributor-facing API).
 - **Localization:** String Catalogs (`.xcstrings`) from day one; English only in v1.
 - **Accessibility:** every menu bar label and graph has an accessibility label/value.
+- **Native look:** standard SwiftUI/AppKit controls, SF Symbols, system fonts, semantic colors and materials only; Settings mirrors macOS System Settings (sidebar + grouped Form). It should be indistinguishable in style from a first-party Apple utility. No custom theming.
 - **Commits:** Conventional Commits (`feat:`, `fix:` …). PRs squash-merged.
 
 ## 8. Testing
