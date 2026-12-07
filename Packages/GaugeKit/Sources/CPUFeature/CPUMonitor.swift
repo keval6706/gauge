@@ -53,7 +53,7 @@ public final class CPUMonitor: Feature {
         let item = MenuBarItem(
             id: "cpu", title: Self.displayName, caption: Self.displayName,
             summary: LocalizedStringResource("Total processor load across all cores.", bundle: .cpuFeature),
-            symbolName: Self.symbolName, tint: .blue, defaultEnabled: true, widestValueText: Formatters.percent(1),
+            symbolName: Self.symbolName, tint: .blue, defaultEnabled: true,
             warningRule: WarningRule(
                 comparison: .above, range: 0.5...1, step: 0.05, defaultThreshold: 0.9, defaultEnabled: false),
             formatThreshold: { Formatters.percent($0) },

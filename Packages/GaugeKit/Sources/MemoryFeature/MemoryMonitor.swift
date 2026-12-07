@@ -49,7 +49,7 @@ public final class MemoryMonitor: Feature {
             id: "memory", title: Self.displayName, caption: Self.displayName,
             summary: LocalizedStringResource(
                 "Memory in use. Turns red when memory pressure is high.", bundle: .memoryFeature),
-            symbolName: Self.symbolName, tint: .green, defaultEnabled: true, widestValueText: Formatters.percent(1),
+            symbolName: Self.symbolName, tint: .green, defaultEnabled: true,
             warningRule: .onOff(defaultEnabled: true),
             warningSwitchTitle: LocalizedStringResource(
                 "Highlight when memory pressure is high", bundle: .memoryFeature),

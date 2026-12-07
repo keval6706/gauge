@@ -41,7 +41,6 @@ import Testing
         #expect(monitor.menuBarItems.map(\.id) == ["cpu"])
         let item = monitor.menuBarItems.first
         #expect(item?.supportedStyles == MenuBarStyle.allCases)
-        #expect(item?.widestValueText == Formatters.percent(1))
         #expect(
             item?.warningRule
                 == WarningRule(

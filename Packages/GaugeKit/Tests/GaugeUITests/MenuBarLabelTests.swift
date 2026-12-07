@@ -33,20 +33,15 @@ import Testing
     }
 
     @Test(arguments: MenuBarStyle.allCases)
-    func widthStaysSteadyAsTheValueChanges(style: MenuBarStyle) {
+    func widthFollowsTheValue(style: MenuBarStyle) {
         let item = MenuBarItem.fixture()
         let opts = options(style, showValue: true)
-        let widths = [reading("5%", 0.05), reading("100%", 1), reading(nil, nil)].map {
-            width(MenuBarLabel(item: item, reading: $0, options: opts))
+        func labelWidth(_ text: String?) -> CGFloat {
+            width(MenuBarLabel(item: item, reading: reading(text, 0.5), options: opts))
         }
-        #expect(widths.allSatisfy { $0 == widths[0] }, "\(style): \(widths)")
-    }
-
-    @Test func slotIsSizedByTheWidestValueText() {
-        let r = reading("5%", 0.05)
-        let narrow = width(MenuBarLabel(item: .fixture(widestValueText: "9%"), reading: r, options: options(.value)))
-        let wide = width(MenuBarLabel(item: .fixture(widestValueText: "100%"), reading: r, options: options(.value)))
-        #expect(wide > narrow)
+        #expect(labelWidth("5%") < labelWidth("100%"), "\(style)")
+        // Monospaced digits: the same number of digits is the same width.
+        #expect(labelWidth("12%") == labelWidth("47%"), "\(style)")
     }
 
     @Test func hiddenValueNarrowsMeterStyles() {
@@ -80,7 +75,7 @@ import Testing
         var reported: [MenuBarReading] = []
         let item = MenuBarItem(
             id: "x", title: "X", caption: "X", symbolName: "cpu", tint: .blue, defaultEnabled: true,
-            widestValueText: "100%", reading: { current })
+            reading: { current })
         let view = NSHostingView(
             rootView: LiveMenuBarLabel(item: item, options: options(.value)) { reported.append($0) })
         view.layoutSubtreeIfNeeded()
@@ -133,13 +128,18 @@ import Testing
     }
 
     @Test(arguments: MenuBarStyle.allCases)
-    func pairedWidthStaysSteadyAsValuesChange(style: MenuBarStyle) {
-        let item = MenuBarItem.fixture(widestValueText: "999 MB/s")
+    func pairedWidthFollowsTheValues(style: MenuBarStyle) {
+        let item = MenuBarItem.fixture()
         let opts = options(style, showValue: true)
-        let widths = [
-            pairedReading(down: "1 kB/s", up: "0 kB/s"), pairedReading(down: "999 MB/s", up: "12 MB/s"),
-            pairedReading(down: nil, up: nil),
-        ].map { width(MenuBarLabel(item: item, reading: $0, options: opts)) }
-        #expect(widths.allSatisfy { $0 == widths[0] }, "\(style): \(widths)")
+        func labelWidth(down: String?, up: String?) -> CGFloat {
+            width(MenuBarLabel(item: item, reading: pairedReading(down: down, up: up), options: opts))
+        }
+        #expect(labelWidth(down: "1 kB/s", up: "0 kB/s") < labelWidth(down: "999 MB/s", up: "12 MB/s"), "\(style)")
+        if style == .value || style == .labelValue {
+            // Two stacked lines: the wider one sets the width, whichever it is.
+            #expect(
+                labelWidth(down: "999 MB/s", up: "1 kB/s") == labelWidth(down: "1 kB/s", up: "999 MB/s"),
+                "\(style)")
+        }
     }
 }

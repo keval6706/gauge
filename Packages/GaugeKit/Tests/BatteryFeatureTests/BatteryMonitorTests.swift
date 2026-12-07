@@ -41,7 +41,6 @@ private func repeating(_ snapshot: BatterySnapshot, count: Int = 1_000, hasBatte
         #expect(monitor.menuBarItems.map(\.id) == ["battery"])
         #expect(item.supportedStyles == MenuBarStyle.allCases)
         #expect(item.defaultEnabled)
-        #expect(item.widestValueText == Formatters.percent(1))
         #expect(String(localized: item.summary) == "Battery charge.")
         #expect(
             item.warningRule

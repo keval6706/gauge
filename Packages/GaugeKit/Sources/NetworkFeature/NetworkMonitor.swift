@@ -78,14 +78,11 @@ public final class NetworkMonitor: Feature {
             summary: LocalizedStringResource(
                 "Download and upload rates across Wi-Fi and Ethernet.", bundle: .networkFeature),
             symbolName: Self.symbolName, tint: .blue, defaultEnabled: true,
-            widestValueText: RateFormat.rate(Self.widestRate), warningRule: nil,
+            warningRule: nil,
             formatThreshold: { RateFormat.rate($0) },
             reading: { [model] in Self.menuBarReading(model) })
         return [item]
     }
-
-    /// The rate whose text is the widest the menu bar expects, "999.4 MB/s".
-    private static let widestRate = 999_400_000.0
 
     /// The menu bar reading for `model`: ↓ download over ↑ upload, each as a fraction of
     /// the chart's peak. The single value, meter and graph use the larger direction

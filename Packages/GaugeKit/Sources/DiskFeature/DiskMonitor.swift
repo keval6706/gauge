@@ -48,7 +48,7 @@ public final class DiskMonitor: Feature {
         let item = MenuBarItem(
             id: "disk", title: Self.displayName, caption: Self.displayName,
             summary: LocalizedStringResource("How full the startup disk is.", bundle: .diskFeature),
-            symbolName: Self.symbolName, tint: .gray, defaultEnabled: false, widestValueText: Formatters.percent(1),
+            symbolName: Self.symbolName, tint: .gray, defaultEnabled: false,
             warningRule: WarningRule(
                 comparison: .above, range: 0.5...1, step: 0.05, defaultThreshold: 0.9, defaultEnabled: false),
             formatThreshold: { Formatters.percent($0) },

@@ -60,7 +60,6 @@ import os
                     comparison: .above, range: 0.5...1, step: 0.05, defaultThreshold: 0.9, defaultEnabled: false))
         #expect(!fans.defaultEnabled)
         #expect(fans.symbolName == "fan")
-        #expect(fans.widestValueText == SensorFormat.rpm(9999))
         #expect(fans.formatThreshold(0.9) == Formatters.percent(0.9))
         #expect(String(localized: fans.summary) == "The speed of the fastest fan.")
     }
@@ -105,21 +104,16 @@ import os
     }
 
     /// The °C/°F switch reloads the menu bar, which reads `menuBarItems` again: the item
-    /// must pick up the new unit then, so its width (`widestValueText`) and threshold
-    /// labels follow it.
+    /// must pick up the new unit then, so its threshold labels follow it.
     @Test func menuBarItemsReadTheUnitOnEveryAccess() throws {
         let unit = OSAllocatedUnfairLock(initialState: TemperatureUnit.celsius)
         let monitor = try makeMonitor(FakeSensorReader(), unit: { unit.withLock { $0 } })
-        #expect(
-            try item("temperature", of: monitor).widestValueText == Formatters.temperature(celsius: 105, unit: .celsius)
-        )
         #expect(
             try item("temperature", of: monitor).formatThreshold(95)
                 == Formatters.temperature(celsius: 95, unit: .celsius))
 
         unit.withLock { $0 = .fahrenheit }
         let item = try item("temperature", of: monitor)
-        #expect(item.widestValueText == Formatters.temperature(celsius: 105, unit: .fahrenheit))
         #expect(item.formatThreshold(95) == Formatters.temperature(celsius: 95, unit: .fahrenheit))
     }
 

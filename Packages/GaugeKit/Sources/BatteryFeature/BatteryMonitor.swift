@@ -47,7 +47,6 @@ public final class BatteryMonitor: Feature {
             id: "battery", title: Self.displayName, caption: Self.displayName,
             summary: LocalizedStringResource("Battery charge.", bundle: .batteryFeature),
             symbolName: Self.symbolName, tint: .green, defaultEnabled: isAvailable,
-            widestValueText: Formatters.percent(1),
             warningRule: WarningRule(
                 comparison: .below, range: 0.05...0.5, step: 0.05, defaultThreshold: 0.2, defaultEnabled: true),
             formatThreshold: { Formatters.percent($0) },

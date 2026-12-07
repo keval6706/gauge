@@ -28,7 +28,7 @@ import Testing
     @Test func summaryAndThresholdFormatAreStored() {
         let item = MenuBarItem(
             id: "x", title: "X", caption: "X", summary: "Load.", symbolName: "cpu", tint: .blue,
-            defaultEnabled: true, widestValueText: "100%", formatThreshold: { "\(Int($0 * 100)) units" },
+            defaultEnabled: true, formatThreshold: { "\(Int($0 * 100)) units" },
             reading: {
                 MenuBarReading(valueText: nil, fraction: nil, history: [], historyRange: 0...1, warningValue: nil)
             })

@@ -24,11 +24,6 @@ public struct MenuBarItem: Identifiable {
     public let defaultEnabled: Bool
     /// Display styles the item can render; never empty, and the first is the default.
     public let supportedStyles: [MenuBarStyle]
-    /// The widest value text expected, formatted for the user's locale (for example
-    /// `Formatters.percent(1)`, "100%"). The value slot is sized for it so the item's
-    /// width doesn't change as values change. It must be at least as wide as "—", the
-    /// text shown when there is no value.
-    public let widestValueText: String
     /// When the item turns red, or `nil` if it has no meaningful limit.
     public let warningRule: WarningRule?
     /// The Settings switch title for a switch-only rule (one without
@@ -52,7 +47,6 @@ public struct MenuBarItem: Identifiable {
         tint: Color,
         defaultEnabled: Bool,
         supportedStyles: [MenuBarStyle] = MenuBarStyle.allCases,
-        widestValueText: String,
         warningRule: WarningRule? = nil,
         warningSwitchTitle: LocalizedStringResource? = nil,
         formatThreshold: @escaping @Sendable (Double) -> String = { $0.formatted() },
@@ -66,7 +60,6 @@ public struct MenuBarItem: Identifiable {
         self.tint = tint
         self.defaultEnabled = defaultEnabled
         self.supportedStyles = supportedStyles.isEmpty ? [.value] : supportedStyles
-        self.widestValueText = widestValueText
         self.warningRule = warningRule
         self.warningSwitchTitle = warningSwitchTitle
         self.formatThreshold = formatThreshold

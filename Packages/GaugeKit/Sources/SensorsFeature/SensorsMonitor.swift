@@ -22,8 +22,6 @@ public final class SensorsMonitor: Feature {
     /// Turns the Fans item red when the fastest fan passes a share of its range; off by default.
     static let fansWarningRule = WarningRule(
         comparison: .above, range: 0.5...1, step: 0.05, defaultThreshold: 0.9, defaultEnabled: false)
-    /// The widest fan speed the Fans item sizes its value slot for.
-    static let widestRPM = 9999.0
 
     /// The feature's observable state.
     let model: SensorsModel
@@ -65,20 +63,17 @@ public final class SensorsMonitor: Feature {
     /// Available when the Mac has a temperature source or a fan.
     public var isAvailable: Bool { inventory.hasTemperatures || inventory.fanCount > 0 }
 
-    /// The Temperature item, plus the Fans item on Macs with fans.
-    ///
-    /// Built afresh on every access with the current temperature unit, so the app's
-    /// reload after a °C/°F change resizes the item for the new unit.
+    /// The Temperature item, plus the Fans item on Macs with fans. Its value and threshold
+    /// labels read the temperature unit each time, so a °C/°F change shows at once.
     public var menuBarItems: [MenuBarItem] {
-        [temperatureItem(unit: temperatureUnit())] + (inventory.fanCount > 0 ? [fansItem] : [])
+        [temperatureItem] + (inventory.fanCount > 0 ? [fansItem] : [])
     }
 
-    private func temperatureItem(unit: TemperatureUnit) -> MenuBarItem {
+    private var temperatureItem: MenuBarItem {
         MenuBarItem(
             id: "temperature", title: Self.resource("Temperature"), caption: Self.resource("Temp"),
             summary: Self.resource("The hottest CPU, GPU or SoC sensor."), symbolName: "thermometer.medium",
             tint: .orange, defaultEnabled: true,
-            widestValueText: Formatters.temperature(celsius: Self.temperatureRange.upperBound, unit: unit),
             warningRule: Self.temperatureWarningRule,
             formatThreshold: { [temperatureUnit] in Formatters.temperature(celsius: $0, unit: temperatureUnit()) },
             reading: { [model, temperatureUnit] in Self.temperatureReading(model, unit: temperatureUnit()) })
@@ -88,7 +83,7 @@ public final class SensorsMonitor: Feature {
         MenuBarItem(
             id: "fans", title: Self.resource("Fans"), caption: Self.resource("Fans"),
             summary: Self.resource("The speed of the fastest fan."), symbolName: "fan", tint: .cyan,
-            defaultEnabled: false, widestValueText: SensorFormat.rpm(Self.widestRPM),
+            defaultEnabled: false,
             warningRule: Self.fansWarningRule, formatThreshold: { Formatters.percent($0) },
             reading: { [model] in Self.fansReading(model) })
     }

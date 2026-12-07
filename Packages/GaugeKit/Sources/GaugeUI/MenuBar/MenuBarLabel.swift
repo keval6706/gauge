@@ -11,8 +11,9 @@ import SwiftUI
 ///
 /// Everything draws in the menu bar's foreground colour; only the value and meters turn
 /// system red when the item's ``WarningRule`` triggers. The value starts right after its
-/// symbol or meter, in a slot sized for ``MenuBarItem/widestValueText``, so the item's
-/// width never changes as values do and any slack trails the value.
+/// symbol or meter, and the label is exactly as wide as what it shows, like the system's
+/// own extras: the gaps between items stay even and the item narrows or widens as the
+/// digit count changes. Monospaced digits keep the width steady while the count doesn't.
 /// With no live value the text reads "—" and the graph or meter is dimmed.
 ///
 /// A reading with a ``MenuBarReading/pair`` (network ↓/↑, disk read/write) draws two
@@ -96,12 +97,12 @@ public struct MenuBarLabel: View {
         case .value:
             HStack(alignment: .firstTextBaseline, spacing: Self.symbolSpacing) {
                 Self.symbol(reading.symbolName ?? item.symbolName)
-                valueSlot(text: reading.valueText).font(Self.valueFont)
+                valueText(reading.valueText).font(Self.valueFont)
             }
         case .labelValue:
             VStack(alignment: .leading, spacing: 0) {
                 Text(item.caption).font(.system(size: Self.smallFontSize, weight: .medium))
-                valueSlot(text: reading.valueText).font(.system(size: Self.smallFontSize, weight: .semibold))
+                valueText(reading.valueText).font(.system(size: Self.smallFontSize, weight: .semibold))
             }
         case .graph, .ring, .bar:
             meterContent { graphic }
@@ -116,7 +117,7 @@ public struct MenuBarLabel: View {
                 .dimmedWhenUnavailable(!reading.isAvailable)
                 .alignmentGuide(.capCentre) { $0[VerticalAlignment.center] }
             if Self.showsValueText(style: style, showValue: options.showValue) {
-                valueSlot(text: reading.valueText)
+                valueText(reading.valueText)
                     .font(Self.valueFont)
                     .alignmentGuide(.capCentre) { $0[.firstTextBaseline] - halfCapHeight }
             }
@@ -144,7 +145,7 @@ public struct MenuBarLabel: View {
     private func pairLine(_ half: MenuBarPair.Half) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: Self.pairSymbolSpacing) {
             Self.pairSymbol(half.symbol)
-            valueSlot(text: half.valueText).font(Self.pairFont)
+            valueText(half.valueText).font(Self.pairFont)
         }
     }
 
@@ -161,15 +162,10 @@ public struct MenuBarLabel: View {
         }
     }
 
-    /// The value, leading-aligned in a slot as wide as `widestValueText` in the same font,
-    /// so it sits right after its symbol and any slack for wider values trails it.
-    private func valueSlot(text: String?) -> some View {
-        // The hidden widest text sizes the slot and, being text, gives it a text baseline.
-        Text(verbatim: item.widestValueText)
-            .hidden()
-            .overlay(alignment: .leading) {
-                Text(verbatim: text ?? Self.placeholder).foregroundStyle(color)
-            }
+    /// The value, or "—" without one, exactly as wide as its text.
+    private func valueText(_ text: String?) -> some View {
+        Text(verbatim: text ?? Self.placeholder)
+            .foregroundStyle(color)
             .monospacedDigit()
             .lineLimit(1)
             .fixedSize()
@@ -210,7 +206,8 @@ public struct MenuBarLabel: View {
     /// is: 1 pt above the bar's middle (measured against the clock).
     static let textDrop: CGFloat = 1
     private static let smallFontSize: CGFloat = 9
-    private static let pairSymbolSpacing: CGFloat = 1
+    /// Layout space between a pair line's arrow and its rate.
+    static let pairSymbolSpacing: CGFloat = 1
     private static let pairBarSpacing: CGFloat = 2
     private static let placeholder = "—"
 }

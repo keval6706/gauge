@@ -5,8 +5,8 @@ import Testing
 
 @testable import GaugeUI
 
-/// Pins the label's typography and spacing: the value sits right after its symbol, the
-/// width stays steady, and the slack for wider values goes at the trailing end.
+/// Pins the label's typography and spacing: the value sits right after its symbol and the
+/// label is exactly as wide as what it shows, with no reserved slack.
 @Suite @MainActor struct MenuBarLabelLayoutTests {
     private static let scale: CGFloat = 2
 
@@ -22,11 +22,9 @@ import Testing
                 bottom: .init(symbol: "arrow.up", label: "Upload", valueText: up, fraction: 0.1)))
     }
 
-    private func label(
-        _ reading: MenuBarReading, style: MenuBarStyle = .value, widest: String = "100%"
-    ) -> MenuBarLabel {
+    private func label(_ reading: MenuBarReading, style: MenuBarStyle = .value) -> MenuBarLabel {
         MenuBarLabel(
-            item: .fixture(widestValueText: widest), reading: reading,
+            item: .fixture(), reading: reading,
             options: MenuBarOptions(style: style, showValue: true, warningEnabled: false, warningThreshold: 1))
     }
 
@@ -58,22 +56,16 @@ import Testing
         #expect(MenuBarLabel.fontSize == NSFont.menuBarFont(ofSize: 0).pointSize)
     }
 
-    /// "1%" and "100%" start with the same digit; leading-aligned, they match up to its end.
-    @Test func valueIsLeadingAlignedAfterTheSymbol() throws {
-        let short = try inkColumns(label(reading("1%")))
-        let long = try inkColumns(label(reading("100%")))
-        #expect(short.count == long.count)
-        let firstDifference = try #require(short.indices.first { short[$0] != long[$0] })
-        let textWidth = width(Text(verbatim: "100%").font(MenuBarLabel.valueFont))
-        let textStart = CGFloat(short.count) / Self.scale - textWidth
-        #expect(CGFloat(firstDifference) / Self.scale > textStart + 3, "differs at \(firstDifference)")
+    private func textWidth(_ text: String, _ font: Font) -> CGFloat {
+        width(Text(verbatim: text).font(font).monospacedDigit())
     }
 
-    /// No extra space: symbol, the gap, then a slot exactly as wide as the widest value.
-    @Test func widthIsSymbolGapAndWidestValue() {
+    /// No slack: the symbol, the gap, then the value's own text.
+    @Test(arguments: ["5%", "47%", "100%", "—"])
+    func widthIsSymbolGapAndValue(value: String) {
         let symbol = width(MenuBarLabel.symbol("cpu"))
-        let text = width(Text(verbatim: "100%").font(MenuBarLabel.valueFont))
-        let total = width(label(reading("5%")))
+        let text = textWidth(value, MenuBarLabel.valueFont)
+        let total = width(label(reading(value == "—" ? nil : value)))
         #expect(abs(total - (symbol + MenuBarLabel.symbolSpacing + text)) < 0.5, "\(total) vs \(symbol) + \(text)")
     }
 
@@ -90,18 +82,17 @@ import Testing
 
     /// Each pair line reads "↓ 23 kB/s": the arrow sits right next to its rate.
     @Test func pairArrowSitsNextToItsRate() throws {
-        let columns = try inkColumns(label(pairReading(down: "8 MB/s", up: "8 MB/s"), widest: "999.4 MB/s"))
+        let columns = try inkColumns(label(pairReading(down: "8 MB/s", up: "8 MB/s")))
         let gap = gapAfterFirstInk(columns)
         #expect(gap <= 3, "gap \(gap)")
     }
 
-    @Test func pairRatesAreLeadingAligned() throws {
-        let short = try inkColumns(label(pairReading(down: "1 kB/s", up: "1 kB/s"), widest: "999.4 MB/s"))
-        let long = try inkColumns(label(pairReading(down: "1.5 MB/s", up: "1.5 MB/s"), widest: "999.4 MB/s"))
-        #expect(short.count == long.count)
-        let firstDifference = try #require(short.indices.first { short[$0] != long[$0] })
+    /// Each line is its arrow and rate; the wider line sets the width, with no slack.
+    @Test func pairWidthIsArrowGapAndWiderRate() {
         let arrow = width(MenuBarLabel.pairSymbol("arrow.down"))
-        #expect(CGFloat(firstDifference) / Self.scale > arrow + 3, "differs at \(firstDifference)")
+        let rate = textWidth("1.5 MB/s", MenuBarLabel.pairFont)
+        let total = width(label(pairReading(down: "1 kB/s", up: "1.5 MB/s")))
+        #expect(abs(total - (arrow + MenuBarLabel.pairSymbolSpacing + rate)) < 0.5, "\(total)")
     }
 
     @Test func readingSymbolOverridesTheItemSymbol() throws {

@@ -99,7 +99,7 @@ private final class ItemsFeature: Feature {
         itemIDs.map { id in
             MenuBarItem(
                 id: id, title: "Item", caption: "Item", symbolName: Self.symbolName, tint: .gray,
-                defaultEnabled: true, widestValueText: "100%",
+                defaultEnabled: true,
                 reading: { MenuBarReading(valueText: nil, fraction: nil, warningValue: nil) })
         }
     }
@@ -134,7 +134,6 @@ private final class RecordingFeature: Feature {
         let item = MenuBarItem(
             id: Self.itemID, title: Self.displayName, caption: Self.displayName,
             symbolName: Self.symbolName, tint: .gray, defaultEnabled: defaultEnabled,
-            widestValueText: "100%",
             reading: { MenuBarReading(valueText: nil, fraction: nil, warningValue: nil) })
         return [item]
     }

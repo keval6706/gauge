@@ -34,7 +34,6 @@ import Testing
         #expect(monitor.menuBarItems.map(\.id) == ["memory"])
         let item = try #require(monitor.menuBarItems.first)
         #expect(item.supportedStyles == MenuBarStyle.allCases)
-        #expect(item.widestValueText == Formatters.percent(1))
         #expect(item.warningRule == .onOff(defaultEnabled: true))
         #expect(item.defaultEnabled)
         let switchTitle = try #require(item.warningSwitchTitle)

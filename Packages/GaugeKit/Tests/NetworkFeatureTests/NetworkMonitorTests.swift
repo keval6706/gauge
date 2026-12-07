@@ -58,7 +58,6 @@ private func twoSamples() -> [Result<NetworkSnapshot, any Error>] {
         #expect(item.supportedStyles == MenuBarStyle.allCases)
         #expect(item.warningRule == nil)
         #expect(item.defaultEnabled)
-        #expect(item.widestValueText == RateFormat.rate(999_400_000))
         #expect(String(localized: item.summary) == "Download and upload rates across Wi-Fi and Ethernet.")
     }
 
