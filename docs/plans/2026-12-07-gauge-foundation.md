@@ -296,6 +296,43 @@ public struct Sparkline: View { public init(values: [Double], range: ClosedRange
 - [ ] **Step 4:** Run → PASS.
 - [ ] **Step 5:** `git commit -m "feat(ui): add Feature protocol, menu bar item and sparkline"`
 
+### Task 7b: Menu bar display styles (user-approved scope addition)
+
+**Files:**
+- Create: `Sources/GaugeCore/MenuBarStyle.swift`, `Sources/GaugeUI/MeterViews.swift`
+- Modify: `Sources/GaugeCore/SettingsStore.swift`, `Sources/GaugeUI/MenuBarItem.swift`
+- Test: `Tests/GaugeCoreTests/SettingsStoreTests.swift`, `Tests/GaugeUITests/MenuBarItemTests.swift`
+
+**Interfaces:**
+- Consumes: `SettingsStore` (T6), `MenuBarItem`, `Sparkline` (T7).
+- Produces:
+  - GaugeCore: `public enum MenuBarStyle: String, Sendable, CaseIterable, Identifiable { case value, graph, ring, bar; public var id: String { rawValue } }` — `value` = text (e.g. "42%"), `graph` = Sparkline, `ring` = circular gauge, `bar` = linear gauge.
+  - GaugeCore `SettingsStore`: `public func style(itemID: String, default: MenuBarStyle) -> MenuBarStyle` / `public func setStyle(_ style: MenuBarStyle, itemID: String)` — key `item.<id>.style`; unknown/missing → default.
+  - GaugeUI `MenuBarItem` gains `public let supportedStyles: [MenuBarStyle]` (non-empty; first element is the default) and its label becomes `public let label: @MainActor (MenuBarStyle) -> AnyView`; init `MenuBarItem(id:title:defaultEnabled:supportedStyles:label:)`. `public func resolvedStyle(_ stored: MenuBarStyle?) -> MenuBarStyle` returns `stored` if supported, else `supportedStyles[0]`. Init with empty `supportedStyles` falls back to `[.value]`.
+  - GaugeUI `MeterViews.swift`: `public struct MeterRing: View { public init(fraction: Double) }` built on native SwiftUI `Gauge` with `.gaugeStyle(.accessoryCircularCapacity)`; `public struct MeterBar: View { public init(fraction: Double) }` with `.gaugeStyle(.accessoryLinearCapacity)`. Fractions clamped to 0…1, non-finite → 0. Sized for the menu bar (≈ 16 pt tall).
+
+- [ ] **Step 1: Write failing tests**
+```swift
+@MainActor @Test func styleRoundTripsAndDefaults() throws {
+    let d = try #require(UserDefaults(suiteName: "test.\(UUID())")); let s = SettingsStore(defaults: d)
+    #expect(s.style(itemID: "cpu", default: .value) == .value)
+    s.setStyle(.ring, itemID: "cpu"); #expect(s.style(itemID: "cpu", default: .value) == .ring)
+    d.set("bogus", forKey: "item.cpu.style"); #expect(s.style(itemID: "cpu", default: .graph) == .graph)
+}
+@MainActor @Test func resolvedStyleFallsBackToFirstSupported() {
+    let item = MenuBarItem(id: "x", title: "X", defaultEnabled: true, supportedStyles: [.value, .ring]) { _ in AnyView(EmptyView()) }
+    #expect(item.resolvedStyle(.ring) == .ring); #expect(item.resolvedStyle(.graph) == .value); #expect(item.resolvedStyle(nil) == .value)
+}
+@MainActor @Test func emptySupportedStylesDefaultsToValue() {
+    let item = MenuBarItem(id: "x", title: "X", defaultEnabled: true, supportedStyles: []) { _ in AnyView(EmptyView()) }
+    #expect(item.supportedStyles == [.value])
+}
+```
+- [ ] **Step 2:** Run → FAIL.
+- [ ] **Step 3:** Implement as specified (native `Gauge` only — no custom drawing).
+- [ ] **Step 4:** Run full suite → PASS, no warnings.
+- [ ] **Step 5:** `git commit -m "feat(ui): add selectable menu bar display styles"`
+
 ### Task 8: CPUFeature — the reference feature
 
 **Files:**
@@ -313,7 +350,7 @@ public struct Sparkline: View { public init(values: [Double], range: ClosedRange
   - `func topProcesses(from: [ProcessCPUTime], to: [ProcessCPUTime], elapsedNanos: UInt64, limit: Int) -> [ProcessUsage]` — only pids present in both with the same name; skips `to < from`; sorted desc; `elapsedNanos == 0` → `[]`.
   - `public protocol CPUReading: Sendable { func read(includeProcesses: Bool) throws -> CPUSnapshot }`; `public struct SystemCPUReader: CPUReading`.
   - `@MainActor @Observable public final class CPUModel { public init(reader: any CPUReading, historyCapacity: Int = 300); public private(set) var load: CPULoad?; public private(set) var history: RingBuffer<Double>; public private(set) var topProcesses: [ProcessUsage]; public private(set) var status: SampleStatus; public var includeProcesses: Bool; public func sample() async }` — first successful sample only stores the baseline (`load` stays nil); a failure after success → `.stale`; 3 consecutive failures or failure before any success → `.unavailable`; success → `.ok`. Reads run via `Task.detached` off the main actor.
-  - `public final class CPUFeature: Feature` — `id "cpu"`, one `MenuBarItem(id: "cpu", defaultEnabled: true)`; `detailDidOpen/Close` toggle `model.includeProcesses`.
+  - `public final class CPUFeature: Feature` — `id "cpu"`, one `MenuBarItem(id: "cpu", title: "CPU", defaultEnabled: true, supportedStyles: [.value, .graph, .ring, .bar])` whose label renders per style: `.value` → `Formatters.percent`, `.graph` → `Sparkline(values: history, range: 0...1)` (~40×16 pt), `.ring` → `MeterRing`, `.bar` → `MeterBar`, each with a small `cpu` SF Symbol; `detailDidOpen/Close` toggle `model.includeProcesses`.
 
 - [ ] **Step 1: Write failing tests** (`CPULoadCalculatorTests`)
 ```swift
@@ -371,11 +408,16 @@ public struct Sparkline: View { public init(values: [Double], range: ClosedRange
 - Produces:
   - `@MainActor enum FeatureRegistry { static func makeAll() -> [any Feature] }` — returns `[CPUFeature()]`; this is the one line later features add to.
   - `@MainActor final class StatusBarController { init(features: [any Feature], settings: SettingsStore, sampler: Sampler); func reload() }` — for each available feature × enabled item: `NSStatusItem` with `autosaveName = "gauge.<itemID>"`, button hosts `NSHostingView(rootView: item.label())`, click toggles an `NSPopover` (`.transient`) with `NSHostingController(rootView: feature.detailView)`; calls `detailDidOpen/Close` via `NSPopoverDelegate`.
-  - `SettingsView`: per-item toggles (`settings.setEnabled` + `controller.reload()`), interval picker (1/2/5 s), temperature unit picker, "Launch at login" toggle via `SMAppService.mainApp.register()/unregister()` showing the error message inline on failure.
+  - `SettingsView` — macOS System Settings pattern: `NavigationSplitView` sidebar with a "General" row (SF Symbol `gearshape`) plus one row per feature (feature's SF Symbol + name + trailing `Toggle` bound to its items' enabled state); detail pane is a `Form` with `.formStyle(.grouped)`:
+    - General: update interval `Picker` (1/2/5 s), temperature unit `Picker`, "Launch at login" `Toggle` via `SMAppService.mainApp.register()/unregister()` with the error shown inline on failure.
+    - Feature: a "Menu Bar" section with, per `MenuBarItem`, a `Toggle` (shown) and a `Picker` of its `supportedStyles` (labels "Value", "Graph", "Ring", "Bar"), then the feature's own `settingsView` if non-nil. Changes call `settings.setEnabled/setStyle` then `controller.reload()`.
+    - Standard controls, SF Symbols and system colors only (Global Constraints → Native Apple look). Window min size ≈ 680×460.
+  - `Feature` gains `static var symbolName: String { get }` (SF Symbol for the sidebar; CPU uses `"cpu"`) — add it to the protocol in this task with a doc comment.
+  - `StatusBarController` renders each item with `item.label(item.resolvedStyle(settings stored style))`.
 
 - [ ] **Step 1:** Create the files and project as specified.
 - [ ] **Step 2:** Build: `xcodebuild -project App/Gauge.xcodeproj -scheme Gauge -destination 'platform=macOS,arch=arm64' CODE_SIGNING_ALLOWED=NO build` → `** BUILD SUCCEEDED **`.
-- [ ] **Step 3:** Run the built app; verify manually: one "CPU nn%" item appears in the menu bar and updates every 2 s; clicking opens the popover with graph, per-core bars and top processes; disabling CPU in Settings removes the item; `ps -o %cpu -p $(pgrep -x Gauge)` averages < 1%.
+- [ ] **Step 3:** Run the built app; verify manually: one CPU item appears; switching its style in Settings among Value/Graph/Ring/Bar updates the menu bar immediately; Settings looks like System Settings in both Light and Dark mode; in the menu bar and updates every 2 s; clicking opens the popover with graph, per-core bars and top processes; disabling CPU in Settings removes the item; `ps -o %cpu -p $(pgrep -x Gauge)` averages < 1%.
 - [ ] **Step 4:** `git add App && git commit -m "feat(app): add menu bar app shell with feature registry and settings"`
 
 ### Task 10: Tooling and CI
