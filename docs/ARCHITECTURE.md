@@ -160,17 +160,17 @@ Design: [history design spec](specs/2026-12-07-history-design.md). `HistoryKit` 
 
   | Tier | Resolution | Kept for |
   |---|---|---|
-  | 1 | 2 s | 1 hour |
-  | 2 | 1 min | 24 hours |
-  | 3 | 5 min | 7 days |
-  | 4 | 30 min | 30 days |
+  | 0 | 2 s | 1 hour |
+  | 1 | 1 min | 24 hours |
+  | 2 | 5 min | 7 days |
+  | 3 | 30 min | 30 days |
 
   Each tier is rolled up from the next finer tier, never from raw samples. Old rows are trimmed after the rollup.
 - **Series keys.** `<item>.<name>`, for example `network.upload`. Like settings keys, they never change once shipped.
 - **Flush cadence.** Values collect in memory and are written every 30 s, and on sleep, on quit, before a history query and when history is turned off. A crash loses at most the last unflushed 30 s.
 - **Gaps.** Nothing is stored when nothing was recorded. The reader splits the data into segments where buckets are further apart than `max(3 × resolution, 15 s)`, and charts do not draw across a gap. On wake from sleep the recorder skips one tick, so rates are not averaged over the sleep.
 - **Clock handling.** Times are UTC Unix seconds from an injected clock. A wall clock that jumps back by more than 60 s is treated as the truth: rows in the future are deleted. A jump forward is just a gap.
-- **Corrupt or unreadable file.** The file is checked at open. If it is corrupt, Gauge deletes it and starts a new one, and logs the error. A file from a newer Gauge is renamed to `History.unsupported.sqlite` and a fresh one is started. If the store cannot be opened at all, recording turns itself off and the history window says so; Gauge keeps running.
+- **Corrupt or unreadable file.** The file is checked at open. If it is corrupt, Gauge deletes it and starts a new one, and logs the error. A file from a newer Gauge is renamed to `History.unsupported.sqlite` and a fresh one is started. If the store cannot be opened at all, recording turns itself off, the dropdown graphs don't open history and Clear History is unavailable; Gauge keeps running.
 - **Keep history off.** The files (`History.sqlite`, `-wal`, `-shm`) are deleted, including leftovers that were never opened. No file is created while history is off. The one-run launch argument `-history.enabled NO` never deletes anything.
 - **Clear History….** Replaces the file with a fresh, empty one.
 - **Tests.** App tests never touch the real Application Support folder.
