@@ -93,33 +93,104 @@ private func network(_ address: String, primary: String? = "en0") -> NetworkIden
         #expect(await waitUntil { client.requests.count == 4 })
     }
 
-    @Test func aFailureShowsADashForThatFamilyAndIsRetriedOnTheNextOpen() async {
-        let client = FakePublicAddress([.ipv4: .success(.fixtureV4)])
+    @Test func reopeningAfterSuccessMakesNoRequest() async {
+        let client = FakePublicAddress.both()
         let model = PublicAddressModel(provider: client)
+        model.open(network: network("192.168.1.20"))
+        #expect(await waitUntil { !model.section.isLoading })
+        for _ in 0..<3 {
+            model.close()
+            model.open(network: network("192.168.1.20"))
+            #expect(!model.section.isLoading)
+        }
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(client.requests.count == 2)
+    }
+
+    @Test func aFailureIsCachedForTheCooldown() async {
+        let clock = TestClock()
+        let client = FakePublicAddress([.ipv4: .success(.fixtureV4)])
+        let model = PublicAddressModel(provider: client, now: clock.read)
         model.open(network: network("192.168.1.20"))
         #expect(await waitUntil { !model.section.isLoading })
         #expect(model.ipv6 == .failed)
         #expect(model.section.ipv6 == nil)
         #expect(model.section.ipv4 == "203.0.113.7")
-        // Samples while open don't retry it.
+        // Samples while open don't retry it, and neither does a reopen within the cooldown.
         model.observe(network: network("192.168.1.20"), isOpen: true)
-        try? await Task.sleep(for: .milliseconds(50))
-        #expect(client.requestCount(.ipv6) == 1)
+        clock.advance(by: PublicAddressModel.failureCooldown - .seconds(1))
         model.close()
         model.open(network: network("192.168.1.20"))
-        #expect(await waitUntil { client.requestCount(.ipv6) == 2 })
+        #expect(!model.section.isLoading)
+        #expect(model.section.ipv6 == nil)
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(client.requestCount(.ipv6) == 1)
         #expect(client.requestCount(.ipv4) == 1)
     }
 
-    @Test func closingCancelsLookupsInFlight() async {
-        let client = SlowPublicAddress()
-        let model = PublicAddressModel(provider: client)
+    @Test func aReopenAfterTheCooldownRetriesTheFailedFamilyOnce() async {
+        let clock = TestClock()
+        let client = FakePublicAddress([.ipv4: .success(.fixtureV4)])
+        let model = PublicAddressModel(provider: client, now: clock.read)
         model.open(network: network("192.168.1.20"))
-        #expect(await waitUntil { client.started == 2 })
+        #expect(await waitUntil { !model.section.isLoading })
+        clock.advance(by: PublicAddressModel.failureCooldown)
         model.close()
+        model.open(network: network("192.168.1.20"))
+        #expect(await waitUntil { client.requestCount(.ipv6) == 2 && !model.section.isLoading })
+        model.close()
+        model.open(network: network("192.168.1.20"))
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(client.requestCount(.ipv6) == 2)
+        #expect(client.requestCount(.ipv4) == 1)
+    }
+
+    @Test func aNetworkChangeClearsTheCacheAndTheCooldown() async {
+        let clock = TestClock()
+        let client = FakePublicAddress([.ipv4: .success(.fixtureV4)])
+        let model = PublicAddressModel(provider: client, now: clock.read)
+        model.open(network: network("192.168.1.20"))
+        #expect(await waitUntil { !model.section.isLoading })
+        model.close()
+        model.observe(network: network("10.0.0.4"), isOpen: false)
         #expect(model.ipv4 == .idle)
         #expect(model.ipv6 == .idle)
-        #expect(await waitUntil { client.cancelled == 2 })
+        model.open(network: network("10.0.0.4"))
+        #expect(await waitUntil { client.requests.count == 4 && !model.section.isLoading })
+        #expect(client.requestCount(.ipv6) == 2)
+    }
+
+    @Test func steadySnapshotsKeepTheIdentity() {
+        let records = [
+            record("en0", in: 0, out: 0, ipv4: ["192.168.1.20"], ipv6: ["fe80::1%en0", "2001:db8::20"]),
+            record("utun3", in: 0, out: 0, ipv6: ["fe80::a%utun3"]),
+            record("awdl0", in: 0, out: 0, ipv6: ["fe80::b%awdl0"]),
+            record("llw0", in: 0, out: 0, ipv6: ["fe80::c%llw0"]),
+            record("lo0", in: 0, out: 0, ipv4: ["127.0.0.1"], ipv6: ["::1"]),
+        ]
+        let closed = NetworkIdentity(snapshot(records, primary: nil, at: 0))
+        let open = NetworkIdentity(snapshot(records, primary: "en0", at: 1))
+        let later = NetworkIdentity(snapshot(records.reversed(), primary: "en0", at: 2))
+        #expect(!closed.differs(from: open))
+        #expect(!open.differs(from: closed))
+        #expect(!open.differs(from: later))
+        #expect(open.addresses == ["192.168.1.20", "2001:db8::20"])
+    }
+
+    @Test func closingLetsALookupInFlightFinishAndCachesIt() async {
+        let gate = GatedPublicAddress()
+        let model = PublicAddressModel(provider: gate)
+        model.open(network: network("192.168.1.20"))
+        #expect(await waitUntil { gate.started == 2 })
+        model.close()
+        model.open(network: network("192.168.1.20"))
+        model.close()
+        gate.release()
+        #expect(await waitUntil { !model.section.isLoading })
+        model.open(network: network("192.168.1.20"))
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(gate.started == 2)
+        #expect(model.section.ipv4 == "203.0.113.7")
     }
 
     @Test func resetForgetsEverything() async {
@@ -135,32 +206,31 @@ private func network(_ address: String, primary: String? = "en0") -> NetworkIden
     }
 }
 
-/// A client whose lookups never finish until cancelled.
-private final class SlowPublicAddress: PublicAddressProviding {
-    private let counts = OSAllocatedUnfairLockCounter()
+/// A client whose lookups wait until ``release()``, then answer with the fixtures.
+private final class GatedPublicAddress: PublicAddressProviding {
+    private let state = OSAllocatedUnfairLock(initialState: (started: 0, released: false))
 
-    var started: Int { counts.started }
-    var cancelled: Int { counts.cancelled }
+    var started: Int { state.withLock { $0.started } }
+
+    func release() { state.withLock { $0.released = true } }
 
     func lookUp(_ family: IPFamily) async throws -> PublicAddressInfo {
-        counts.start()
-        do {
-            try await Task.sleep(for: .seconds(30))
-        } catch {
-            counts.cancel()
-            throw PublicAddressError.cancelled
+        state.withLock { $0.started += 1 }
+        while !state.withLock({ $0.released }) {
+            try await Task.sleep(for: .milliseconds(5))
         }
-        return .fixtureV4
+        return family == .ipv4 ? .fixtureV4 : .fixtureV6
     }
 }
 
-/// Started and cancelled lookups, behind a lock.
-private final class OSAllocatedUnfairLockCounter: Sendable {
-    private let state = OSAllocatedUnfairLock(initialState: (started: 0, cancelled: 0))
-    var started: Int { state.withLock { $0.started } }
-    var cancelled: Int { state.withLock { $0.cancelled } }
-    func start() { state.withLock { $0.started += 1 } }
-    func cancel() { state.withLock { $0.cancelled += 1 } }
+/// A clock the test moves by hand.
+@MainActor private final class TestClock {
+    private(set) var now = ContinuousClock.now
+
+    /// The current instant, to inject as the model's clock.
+    var read: @MainActor () -> ContinuousClock.Instant { { [unowned self] in now } }
+
+    func advance(by duration: Duration) { now += duration }
 }
 
 extension PublicAddressInfo {

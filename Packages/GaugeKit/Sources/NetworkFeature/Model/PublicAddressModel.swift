@@ -45,11 +45,15 @@ struct NetworkIdentity: Equatable {
 ///
 /// The monitor calls ``open(network:)`` when the dropdown opens with the setting on, and
 /// ``observe(network:isOpen:)`` on every snapshot. A family is asked once per network: on
-/// the first open, again after a network change, and on a later open if it failed.
-/// Nothing here starts a request while the dropdown is closed.
+/// the first open, and again after a network change. A failure is cached too and retried
+/// on an open only once ``failureCooldown`` has passed. Nothing here starts a request
+/// while the dropdown is closed; one already in flight finishes and is cached.
 @MainActor
 @Observable
 final class PublicAddressModel {
+    /// How long a failed family is shown as "—" before an open may ask again.
+    static let failureCooldown: Duration = .seconds(600)
+
     /// The IPv4 lookup.
     private(set) var ipv4: PublicLookup = .idle
     /// The IPv6 lookup.
@@ -59,23 +63,34 @@ final class PublicAddressModel {
     var section: PublicAddressSection { PublicAddressSection(ipv4: ipv4, ipv6: ipv6) }
 
     @ObservationIgnored private let provider: any PublicAddressProviding
+    @ObservationIgnored private let now: @MainActor () -> ContinuousClock.Instant
+    /// When each family last failed, for the cooldown.
+    @ObservationIgnored private var failedAt: [IPFamily: ContinuousClock.Instant] = [:]
     @ObservationIgnored private var network: NetworkIdentity?
     @ObservationIgnored private var tasks: [IPFamily: Task<Void, Never>] = [:]
     /// Bumped whenever results in flight must be dropped (close, network change, reset).
     @ObservationIgnored private var generation = 0
-    /// Families whose last lookup failed, so a failure is logged once, not on every attempt.
-    @ObservationIgnored private var failing: Set<IPFamily> = []
+    /// One log per family, so a failure is logged once, not on every attempt.
+    @ObservationIgnored private let failureLogs: [IPFamily: FailureTransitionLog] = [
+        .ipv4: FailureTransitionLog(category: "network", subject: "Public IPv4 address"),
+        .ipv6: FailureTransitionLog(category: "network", subject: "Public IPv6 address"),
+    ]
     @ObservationIgnored private let logger = Log.logger(category: "network")
 
-    init(provider: any PublicAddressProviding) {
+    /// Creates the model; tests inject `now` to move past the cooldown.
+    init(
+        provider: any PublicAddressProviding,
+        now: @escaping @MainActor () -> ContinuousClock.Instant = { ContinuousClock.now }
+    ) {
         self.provider = provider
+        self.now = now
     }
 
     /// The dropdown opened: forget the cache if the network changed, then look up each
-    /// family that has no answer yet or failed last time.
+    /// family with no answer yet, or whose failure is older than ``failureCooldown``.
     func open(network current: NetworkIdentity?) {
         if let current { adopt(current) }
-        for family in IPFamily.allCases where [.idle, .failed].contains(lookup(family)) {
+        for family in IPFamily.allCases where isDue(family) {
             start(family)
         }
     }
@@ -88,20 +103,15 @@ final class PublicAddressModel {
         for family in IPFamily.allCases { start(family) }
     }
 
-    /// The dropdown closed: cancel lookups in flight. Answers already in stay cached.
-    func close() {
-        guard !tasks.isEmpty else { return }
-        cancelInFlight()
-        if ipv4 == .loading { ipv4 = .idle }
-        if ipv6 == .loading { ipv6 = .idle }
-    }
+    /// The dropdown closed. A lookup in flight is left to finish, so its answer is cached
+    /// instead of being asked for again on the next open.
+    func close() {}
 
     /// Forgets everything, for when the setting is turned off.
     func reset() {
         cancelInFlight()
         network = nil
-        ipv4 = .idle
-        ipv6 = .idle
+        forgetResults()
     }
 
     /// Records `current`, clearing the cache when it is a different network.
@@ -115,9 +125,23 @@ final class PublicAddressModel {
         guard known.differs(from: current) else { return false }
         logger.info("Network changed; forgetting the public addresses")
         cancelInFlight()
+        forgetResults()
+        return true
+    }
+
+    private func forgetResults() {
         ipv4 = .idle
         ipv6 = .idle
-        return true
+        failedAt = [:]
+    }
+
+    /// Whether an open should ask for `family`.
+    private func isDue(_ family: IPFamily) -> Bool {
+        switch lookup(family) {
+        case .idle: return true
+        case .loading, .loaded: return false
+        case .failed: return failedAt[family].map { now() - $0 >= Self.failureCooldown } ?? true
+        }
     }
 
     private func cancelInFlight() {
@@ -128,6 +152,7 @@ final class PublicAddressModel {
 
     private func start(_ family: IPFamily) {
         guard tasks[family] == nil else { return }
+        logger.debug("Looking up the public \(String(describing: family), privacy: .public) address")
         set(family, .loading)
         let generation = generation
         tasks[family] = Task { [weak self, provider] in
@@ -146,18 +171,12 @@ final class PublicAddressModel {
         tasks[family] = nil
         switch result {
         case .success(let info):
-            if failing.remove(family) != nil {
-                logger.info("Public \(String(describing: family), privacy: .public) address available again")
-            }
+            failureLogs[family]?.recordSuccess()
+            failedAt[family] = nil
             set(family, .loaded(info))
         case .failure(let error):
-            if failing.insert(family).inserted {
-                logger.error(
-                    """
-                    Public \(String(describing: family), privacy: .public) address lookup failed: \
-                    \(String(describing: error), privacy: .public)
-                    """)
-            }
+            failureLogs[family]?.recordFailure(error)
+            failedAt[family] = now()
             set(family, .failed)
         }
     }
