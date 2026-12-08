@@ -136,4 +136,14 @@ extension SettingsStoreTests {
         #expect(!SettingsStore(defaults: d).keepsHistory)
         #expect(d.object(forKey: "history.enabled") as? Bool == false)
     }
+
+    @Test func hasSeenWelcomeDefaultsToOffAndPersists() throws {
+        let (d, name) = try makeDefaults()
+        defer { d.removePersistentDomain(forName: name) }
+        let s = SettingsStore(defaults: d)
+        #expect(!s.hasSeenWelcome)
+        s.hasSeenWelcome = true
+        #expect(SettingsStore(defaults: d).hasSeenWelcome)
+        #expect(d.object(forKey: "hasSeenWelcome") as? Bool == true)
+    }
 }

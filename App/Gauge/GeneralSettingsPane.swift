@@ -7,6 +7,7 @@ import SwiftUI
 /// App-wide settings: launch at login, sampling interval, temperature unit, history and updates.
 struct GeneralSettingsPane: View {
     @Bindable var model: SettingsModel
+    @Environment(WelcomeWindowController.self) private var welcome
 
     @State private var loginItemStatus = SMAppService.mainApp.status
     @State private var launchAtLoginError: String?
@@ -37,10 +38,19 @@ struct GeneralSettingsPane: View {
             }
             historySection
             UpdatesSettingsSection()
+            Section {
+                LabeledContent("Show Welcome window again") {
+                    Button("Show…") { welcome.show() }
+                }
+            }
         }
         .formStyle(.grouped)
-        // The user may have changed Login Items in System Settings while we were away.
+        // The user may have changed Login Items in System Settings, or in the Welcome window,
+        // while this window wasn't the key window.
         .onAppear { loginItemStatus = SMAppService.mainApp.status }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
+            loginItemStatus = SMAppService.mainApp.status
+        }
     }
 
     private var historySection: some View {

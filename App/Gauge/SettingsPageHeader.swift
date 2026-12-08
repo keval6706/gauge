@@ -28,7 +28,8 @@ struct SettingsPageAppearance {
             description: description(itemID: item.id) ?? Text(item.summary))
     }
 
-    private static func tint(itemID: String) -> Color? {
+    /// The app's colour for a known menu bar item, also used by the Welcome window.
+    static func tint(itemID: String) -> Color? {
         switch itemID {
         case "cpu": .blue
         case "memory", "battery": .green

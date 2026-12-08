@@ -110,6 +110,17 @@ final class SettingsModel {
         controller.reload()
     }
 
+    /// Shows or hides several items at once, by id, and redraws the menu bar once. Ids of
+    /// items this Mac doesn't have are ignored.
+    func setEnabled(_ choices: [String: Bool]) {
+        for entry in entries {
+            guard let isOn = choices[entry.id] else { continue }
+            settings.setEnabled(isOn, itemID: entry.id)
+            enabled[entry.id] = isOn
+        }
+        controller.reload()
+    }
+
     /// How `item` is drawn in the menu bar.
     func options(_ item: MenuBarItem) -> MenuBarOptions {
         itemOptions[item.id] ?? item.options(in: settings)
