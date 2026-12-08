@@ -3,12 +3,14 @@
 Releases are built by `.github/workflows/release.yml` when a `v*` tag is pushed. Each
 release has two assets:
 
-- `Gauge-X.Y.Z.dmg`: the app, ad-hoc signed ("unsigned": no Developer ID, not notarized).
+- `Gauge-X.Y.Z.dmg`: the app and the `.dmg`, signed with the Developer ID of WEED POS LLC
+  (team `U74WVVWG6K`), notarized by Apple, with the notarization ticket stapled.
 - `appcast.xml`: the Sparkle feed. The feed and the `.dmg` are both signed with the
   project's EdDSA (Ed25519) key.
 
 The workflow has two jobs. `build` checks out without saving credentials, builds, signs
-and uploads the files with a read-only token; only it sees the signing secret. `publish`
+and uploads the files with a read-only token; only it sees the signing secrets, each
+only in the steps that use it. `publish`
 holds the only write token and just runs `gh release create`. Actions are pinned to
 commit SHAs.
 
@@ -35,6 +37,9 @@ Do these once, before the first release. The workflow refuses to run until they 
    - `PRODUCT_BUNDLE_IDENTIFIER` (both configurations of the `Gauge` and `GaugeTests`
      targets in `App/Gauge.xcodeproj`),
    - `AboutPane.sourceURL` (`App/Gauge/AboutPane.swift`).
+
+5. **Give the Developer ID certificate and notarization key to GitHub Actions.** See
+   [section 6](#6-developer-id-and-notarization).
 
 Until steps 3 and 4 are done, a build never starts Sparkle: it makes no update requests,
 and Settings → General → Updates says "Updates aren't set up in this build."
@@ -149,31 +154,80 @@ before unpacking it. It does not set `SUFeedURL` (the feed is
 for consent on the second launch) or `SUEnableSystemProfiling` (a check sends nothing beyond
 the appcast request).
 
-## 5. Library validation (temporary)
+## 5. Library validation
 
-The app is ad-hoc signed with the hardened runtime, so neither it nor the embedded
-`Sparkle.framework` has a Team ID, and library validation refuses to load the framework
-("mapping process and mapped file (non-platform) have different Team IDs").
-`App/Gauge/Gauge.entitlements` therefore sets
-`com.apple.security.cs.disable-library-validation`.
+Release builds keep library validation on: `scripts/release/sign-app.sh` signs the app with
+`scripts/release/Gauge.entitlements`, which leaves out
+`com.apple.security.cs.disable-library-validation`. The app and the embedded
+`Sparkle.framework` are signed by the same team, so the framework loads.
 
-This is a real weakening: with library validation off, any unsigned library can be loaded
-into Gauge, and code loaded that way runs with Gauge's permissions, including its Location
-grant and anything else the user has approved for it. **Remove that entitlement when
-Developer ID signing arrives**: app and framework will then share a Team ID and library
-validation can stay on.
+`App/Gauge/Gauge.entitlements` still sets that entitlement, for local builds only: Xcode
+signs those ad-hoc ("Sign to Run Locally"), so neither the app nor Sparkle has a Team ID,
+and library validation would refuse to load the framework ("mapping process and mapped
+file (non-platform) have different Team IDs"). Keep the other keys of the two files in
+step.
 
-The workflow's smoke launch (step "Check the bundle") fails the release if Sparkle stops
-loading.
+The workflow's smoke launch (step "Check the bundle") runs the Developer ID signed app, so
+it fails the release if Sparkle stops loading.
 
-## 6. Later: Developer ID and notarization
+## 6. Developer ID and notarization
 
-Signing with a Developer ID certificate and notarizing the `.dmg` is a later, additive
-change (spec §12.2): add the certificate and notarization credentials as secrets, sign in
-the Build step, notarize and staple the `.dmg`, and remove the library-validation
-entitlement above. The Sparkle key and feed stay as they are.
+Releases are signed with the Developer ID Application certificate of **WEED POS LLC**
+(team `U74WVVWG6K`), and the `.dmg` is notarized with an App Store Connect API key of that
+team. macOS shows "WEED POS LLC" to users as Gauge's developer. The identity and team are
+set in `release.yml` (`SIGNING_IDENTITY`, `TEAM_ID`); change both to sign with another
+account.
 
-The certificate carries the Apple account's legal name, and macOS shows that name to users,
-for example in the notice it shows when Launch at login is turned on. Sign only with an
-account whose legal name should appear on Gauge, such as an individual account in the
-maintainer's own name. Until then, releases stay unsigned.
+The `build` job, after building:
+
+1. **Signing keychain.** Imports the certificate into a temporary keychain with a random
+   password. The keychain is deleted when the job ends, even when it fails.
+2. **Sign.** `scripts/release/sign-app.sh` signs Sparkle's helpers, the framework, the
+   embedded libraries and then the app, with the hardened runtime and a secure timestamp,
+   and fails if any Mach-O file in the bundle isn't signed by the team.
+3. **Notarize**, after the `.dmg` is built. `scripts/release/notarize-dmg.sh` signs the
+   `.dmg`, submits it to Apple, waits (up to 30 minutes), staples the ticket and checks
+   the `.dmg` with Gatekeeper. If Apple rejects it, Apple's log is printed in the job.
+4. **Appcast.** Sparkle signs the stapled `.dmg`.
+
+### Secrets
+
+Set these repository secrets (Settings → Secrets and variables → Actions, or `gh secret
+set`). The workflow refuses to run until all of them are set.
+
+| Secret | What |
+|---|---|
+| `DEVELOPER_ID_P12` | The Developer ID Application certificate and its private key, exported from Keychain Access as a `.p12`, base64-encoded |
+| `DEVELOPER_ID_P12_PASSWORD` | The password chosen when exporting the `.p12` |
+| `NOTARY_API_KEY` | The App Store Connect API key: the contents of its `AuthKey_<KEY_ID>.p8` file |
+| `NOTARY_API_KEY_ID` | That key's ID |
+| `NOTARY_API_ISSUER_ID` | The issuer ID shown above the key list in App Store Connect (Users and Access → Integrations) |
+
+To export the certificate: in Keychain Access, under **login → My Certificates**, select
+"Developer ID Application: WEED POS LLC (U74WVVWG6K)", choose **File → Export Items…**,
+save as `.p12` with a strong password, then:
+
+```sh
+base64 -i DeveloperID.p12 | gh secret set DEVELOPER_ID_P12
+gh secret set DEVELOPER_ID_P12_PASSWORD
+rm -P DeveloperID.p12
+```
+
+### Trying it locally
+
+With the certificate in your login keychain and a notarytool profile saved once with
+`xcrun notarytool store-credentials`:
+
+```sh
+scripts/release/sign-app.sh path/to/Gauge.app \
+  "Developer ID Application: WEED POS LLC (U74WVVWG6K)" U74WVVWG6K
+NOTARY_KEYCHAIN_PROFILE=<profile> scripts/release/notarize-dmg.sh path/to/Gauge.dmg \
+  "Developer ID Application: WEED POS LLC (U74WVVWG6K)"
+```
+
+### Updating from an unsigned release
+
+Sparkle accepts the change of code signature because every update is also checked with
+the EdDSA key, which stays the same. macOS treats the signed app as a new identity, so
+someone updating from 1.0.0-beta.2 or earlier may be asked for Location access again, and
+macOS may say that WEED POS LLC added a login item if Launch at Login is on.

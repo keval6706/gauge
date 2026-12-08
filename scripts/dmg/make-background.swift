@@ -80,8 +80,7 @@ func drawBackground() {
     head.stroke()
 
     let note =
-        "First launch: if macOS can’t verify Gauge, click Done, then Open Anyway in "
-        + "System Settings › Privacy & Security."
+        "First launch: when macOS asks about an app downloaded from the internet, click Open."
     let noteFont = NSFont.systemFont(ofSize: 11)
     let noteWidth: CGFloat = 600
     let noteHeight = height(of: note, font: noteFont, width: noteWidth)
