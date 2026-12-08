@@ -141,7 +141,7 @@
 - [ ] **Step 2:** Monitor tests: `desktopHasNoMacBatteryItemButAPage` (fake `hasBattery() == false`) → no `"battery"` id, `settingsPage != nil`; `deviceItemReadsTheLowerBud` (`reading().valueText == "67%"`); `deviceItemTurnsRedBelowTheSharedThreshold`.
 - [ ] **Step 3:** FAIL → implement → PASS (package + app suites). Commit `feat: show chosen Bluetooth devices as menu bar items`.
 
-### Task 6: Device dropdown
+### Task 6: Device dropdown, and devices in the Battery dropdown
 
 **Files:**
 - Create: `Packages/GaugeKit/Sources/BatteryFeature/Views/DeviceDetailView.swift`
@@ -149,7 +149,9 @@
 - Test: `Packages/GaugeKit/Tests/BatteryFeatureTests/DeviceDetailViewTests.swift`
 
 - [ ] **Step 1:** Test `budRowsListCaseLeftRight` on a pure helper `DeviceDetailView.rows(_ device: DeviceBattery) -> [(label: LocalizedStringResource, level: Double)]`: AirPods → Left, Right, Case in that order; mouse → one row with no label (name only).
-- [ ] **Step 2:** FAIL → implement (tile style as `BatteryHealthTile`) → PASS. Commit `feat: add the device dropdown`.
+- [ ] **Step 2:** FAIL → implement (tile style as `BatteryHealthTile`) → PASS.
+- [ ] **Step 3:** Create `Packages/GaugeKit/Sources/BatteryFeature/Views/BatteryDevicesTile.swift`: `struct BatteryDevicesTile: View { let devices: [DeviceBattery] }` — `Tile(title: "Devices")`, one row per device: name (leading) and `Formatters.percent(level)` (trailing) over a `CapacityBar(fraction: level, color: GaugeColor.battery)`. Add it after `BatteryPowerTile` in `BatteryDetailView` (pass `DeviceBatteryModel.connected`), only when non-empty. `BatteryMonitor.detailDidOpen()` also calls `deviceModel.refresh(forceReport: true)`; `start`'s tick refreshes devices too.
+- [ ] **Step 4:** Test in `BatteryDetailViewTests`: `devicesTileListsConnectedDevices` — with a fake device reader returning a Magic Mouse at 0.5, the detail view's devices are `["Keval's Magic Mouse"]` with level 0.5 (expose `BatteryDetailView.devices` for the test); `devicesTileHiddenWithoutDevices` → empty. Run → PASS. Commit `feat: add the device dropdown and list devices in the Battery dropdown`.
 
 ### Task 7: Devices on the Battery page
 

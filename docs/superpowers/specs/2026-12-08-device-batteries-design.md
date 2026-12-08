@@ -19,6 +19,9 @@ page of Settings, in native macOS style (grouped `Form`, as the rest of Settings
   in the same place, when it reconnects.
 - Chosen devices appear in **General → Menu Bar Order**, so they can be placed anywhere
   among the other items. Disconnected ones are dimmed there (as items that are off are).
+- The Mac's **Battery dropdown** (clicking the Battery item) lists every connected device
+  that reports a battery, each with its name, percentage and a bar (requested by the user
+  with a screenshot: "Keval's Magic Mouse  50%" over a bar).
 - **AirPods** (and other buds that report left and right) show the **lower** earbud level
   in the menu bar; the dropdown shows case, left and right.
 
@@ -139,6 +142,17 @@ item) and disappear-when-disconnected (over staying dimmed with the last level).
   accessories), so a device in a charging case can still turn red.
 - Dropdown: name, the level, and for buds a row each for left, right and case; plus
   "Open Bluetooth Settings…".
+
+### The Battery dropdown
+
+- A **Devices** tile below Health and Power in `BatteryDetailView`, listing every
+  **connected** device with a level (chosen or not): name and percentage on one line, a
+  `CapacityBar` (GaugeUI, as Disk's volumes) below. Buds show their `level` (lower bud).
+- Hidden when no device is connected. Opening the dropdown forces a report refresh
+  (`detailDidOpen`); while it is open, devices refresh every sampler tick (report at
+  most every 30 s).
+- On a Mac without a built-in battery there is no Battery dropdown, so this tile only
+  exists on Macs with a battery; device items' own dropdowns cover desktops.
 
 ### Settings: the Devices part of the Battery page
 
