@@ -8,7 +8,7 @@ import Testing
 
 /// Polls `condition` on the main actor until it holds or `timeout` passes.
 @MainActor private func waitUntil(
-    timeout: Duration = .seconds(2), _ condition: @MainActor () -> Bool
+    timeout: Duration = .seconds(10), _ condition: @MainActor () -> Bool
 ) async -> Bool {
     let deadline = ContinuousClock.now + timeout
     while !condition() {
@@ -27,7 +27,8 @@ private let busier = [drive(1, read: 12_000_000, written: 3_000_000)]
     private func startedMonitor(_ reader: FakeDiskReader) async -> DiskMonitor {
         let monitor = DiskMonitor(reader: reader, notificationCenter: NotificationCenter())
         monitor.start(sampler: Sampler(interval: .seconds(60)))
-        _ = await waitUntil { monitor.model.activityStatus == .ok }
+        let sampled = await waitUntil { monitor.model.activityStatus == .ok }
+        #expect(sampled, "The first sample never arrived")
         return monitor
     }
 

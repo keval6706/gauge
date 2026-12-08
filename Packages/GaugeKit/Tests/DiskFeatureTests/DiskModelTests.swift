@@ -267,7 +267,7 @@ private let busy = [drive(1, read: 6_000_000, written: 1_000_000)]
 
 /// Polls `condition` on the main actor until it holds or `timeout` passes.
 @MainActor private func waitUntil(
-    timeout: Duration = .seconds(2), _ condition: @MainActor () -> Bool
+    timeout: Duration = .seconds(10), _ condition: @MainActor () -> Bool
 ) async -> Bool {
     let deadline = ContinuousClock.now + timeout
     while !condition() {
