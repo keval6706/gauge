@@ -49,7 +49,14 @@ private struct MenuBarOrderList: View {
         }
         .coordinateSpace(.named(Self.space))
         .animation(.snappy(duration: 0.2), value: order)
+        // The form keeps the same inset above and below its row as at the sides. Each
+        // row also has room above and below its icon, so take that back at the ends:
+        // the first and last icons then sit as far from the card's edge as at the sides.
+        .padding(.vertical, -Self.iconMargin)
     }
+
+    /// The room a row keeps above and below its icon.
+    private static let iconMargin = (rowHeight - SidebarIcon.Size.row.side) / 2
 
     /// The order on screen: the saved one, with the dragged row at the place it would drop.
     private func displayedOrder(_ ids: [String]) -> [String] {
