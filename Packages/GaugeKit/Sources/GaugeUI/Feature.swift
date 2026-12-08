@@ -35,6 +35,8 @@ public protocol Feature: AnyObject, HistorySource {
     /// The dropdown the menu bar item `itemID` opens. Defaults to ``detailView``; override it
     /// when the feature's items open different dropdowns.
     func detailView(for itemID: String) -> AnyView
+    /// The commands below `itemID`'s dropdown. Defaults to ``menuItems``.
+    func menuItems(for itemID: String) -> [DropdownMenuItem]
     /// The history charts shown on hover over the graph of `itemID`'s dropdown. Defaults to
     /// ``historyCharts``.
     func historyCharts(for itemID: String) -> [HistoryChartSpec]
@@ -70,6 +72,9 @@ extension Feature {
 
     /// Every item opens the feature's one dropdown.
     public func detailView(for itemID: String) -> AnyView { detailView }
+
+    /// Every item's dropdown shows the feature's commands.
+    public func menuItems(for itemID: String) -> [DropdownMenuItem] { menuItems }
 
     /// Every item's dropdown shows all of the feature's history charts.
     public func historyCharts(for itemID: String) -> [HistoryChartSpec] { historyCharts }

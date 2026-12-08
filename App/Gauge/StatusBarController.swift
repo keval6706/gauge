@@ -224,7 +224,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         popover.behavior = .transient
         popover.delegate = self
         let content = PopoverContent(
-            detail: feature.detailView(for: itemID), menuItems: feature.menuItems, visibleHeight: nil,
+            detail: feature.detailView(for: itemID), menuItems: feature.menuItems(for: itemID), visibleHeight: nil,
             historyHover: historyHoverAction(for: feature, itemID: itemID)
         ) { [weak popover] in
             popover?.performClose(nil)

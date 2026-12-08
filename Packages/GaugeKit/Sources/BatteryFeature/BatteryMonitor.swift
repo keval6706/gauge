@@ -113,8 +113,33 @@ public final class BatteryMonitor: Feature {
 
     /// The popover detail view.
     public var detailView: AnyView {
-        AnyView(BatteryDetailView(model: model, temperatureUnit: { [settings] in settings.temperatureUnit }))
+        AnyView(
+            BatteryDetailView(
+                model: model, devices: devices, temperatureUnit: { [settings] in settings.temperatureUnit }))
     }
+
+    /// A device item opens its own dropdown; the Battery item opens ``detailView``.
+    public func detailView(for itemID: String) -> AnyView {
+        guard let id = Self.deviceID(itemID) else { return detailView }
+        let name = settings.knownDevices[id]?.name ?? ""
+        return AnyView(DeviceDetailView(devices: devices, id: id, name: name))
+    }
+
+    /// Devices have no history.
+    public func historyCharts(for itemID: String) -> [HistoryChartSpec] {
+        Self.deviceID(itemID) == nil ? historyCharts : []
+    }
+
+    /// The device address in a device item's id, or nil for the Battery item.
+    static func deviceID(_ itemID: String) -> String? {
+        let prefix = DeviceBatteryModel.itemID("")
+        return itemID.hasPrefix(prefix) ? String(itemID.dropFirst(prefix.count)) : nil
+    }
+
+    /// The Bluetooth pane of System Settings, which "Open Bluetooth Settings…" opens.
+    static let bluetoothSettingsURL =
+        URL(string: "x-apple.systempreferences:com.apple.BluetoothSettings")
+        ?? URL(fileURLWithPath: "/System/Applications/System Settings.app")
 
     /// The Charge chart, then the signed Power chart.
     public var historyCharts: [HistoryChartSpec] {
@@ -157,6 +182,20 @@ public final class BatteryMonitor: Feature {
         ) {
             if !NSWorkspace.shared.open(Self.batterySettingsURL) {
                 Self.logger.error("Couldn't open Battery Settings")
+            }
+        }
+        return [openSettings]
+    }
+
+    /// "Open Bluetooth Settings…" under a device's dropdown, the Battery commands otherwise.
+    public func menuItems(for itemID: String) -> [DropdownMenuItem] {
+        guard Self.deviceID(itemID) != nil else { return menuItems }
+        let openSettings = DropdownMenuItem(
+            id: "bluetoothSettings",
+            title: LocalizedStringResource("Open Bluetooth Settings…", bundle: .batteryFeature)
+        ) {
+            if !NSWorkspace.shared.open(Self.bluetoothSettingsURL) {
+                Self.logger.error("Couldn't open Bluetooth Settings")
             }
         }
         return [openSettings]
