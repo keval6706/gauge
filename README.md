@@ -35,21 +35,11 @@ Gauge is a free, open-source menu bar system monitor for macOS, written in Swift
 2. Open the `.dmg` and drag **Gauge** into **Applications**.
 3. Open Gauge from Applications. Its icon appears in the menu bar.
 
-### First launch: allow Gauge once
+### First launch
 
-Gauge is free and open source, and releases are not signed with an Apple Developer ID. The first time you open it, macOS says it "could not verify" Gauge and offers only **Done** or **Move to Trash**. Click **Done**, then:
+Releases are signed with the Apple Developer ID of **WEED POS LLC** and notarized by Apple, so macOS shows that name as Gauge's developer (for example when you turn on Launch at Login). The first time you open Gauge, macOS asks whether to open an app downloaded from the internet. Click **Open**. You only see this once.
 
-1. Open **System Settings > Privacy & Security**.
-2. Scroll down to **Security**. Next to the message about Gauge, click **Open Anyway**.
-3. In the dialog that follows, click **Open Anyway** again and enter your Mac password or use Touch ID.
-
-You only do this once. Gauge opens normally afterwards, and updates installed from inside Gauge don't ask again. The **Open Anyway** button stays for about an hour after the first attempt. If you don't see it, open Gauge once more and check again.
-
-If you prefer Terminal, this command does the same thing:
-
-```sh
-xattr -dr com.apple.quarantine /Applications/Gauge.app
-```
+Releases before 1.0.0-beta.3 are not signed. If macOS says it "could not verify" one of those, click **Done**, open **System Settings > Privacy & Security**, and click **Open Anyway** next to the message about Gauge. Better still, download the latest release.
 
 Every release is built by a public [GitHub Actions workflow](.github/workflows/release.yml) from the tagged source. You can also [build it yourself](#build-in-3-steps).
 

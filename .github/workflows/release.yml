@@ -1,8 +1,10 @@
-# Builds an unsigned (ad-hoc signed) Gauge .dmg and an EdDSA-signed Sparkle appcast for
-# each version tag, and publishes both to a GitHub release. See docs/RELEASING.md.
+# Builds a Developer ID signed, notarized Gauge .dmg and an EdDSA-signed Sparkle appcast
+# for each version tag, and publishes both to a GitHub release. See docs/RELEASING.md.
 #
-# Two jobs: `build` holds the signing secret and runs third-party package code with a
+# Two jobs: `build` holds the signing secrets and runs third-party package code with a
 # read-only token; `publish` holds the only write token and just creates the release.
+# Each secret is given only to the steps that need it, and the Developer ID certificate
+# is imported only after the build, into a temporary keychain deleted at the end.
 #
 # Never rename this file: CFBundleVersion comes from github.run_number, which restarts at 1
 # for a renamed or recreated workflow, and Sparkle would then see every later build as older.
@@ -24,6 +26,9 @@ env:
   SPARKLE_VERSION: 2.10.1
   SPARKLE_SHA256: 1a856d2a9edb8e628de88121d7be04cf0e2167f8641650b78fca00b14244cf27
   APP: build/Build/Products/Release/Gauge.app
+  # The Developer ID certificate in the DEVELOPER_ID_P12 secret, and its team.
+  SIGNING_IDENTITY: 'Developer ID Application: WEED POS LLC (U74WVVWG6K)'
+  TEAM_ID: U74WVVWG6K
 
 jobs:
   build:
@@ -67,14 +72,25 @@ jobs:
           fi
 
       - name: Secret guard
+        # Checks only that each secret is set; their values stay out of this step.
         env:
-          SPARKLE_ED_PRIVATE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
+          HAS_SPARKLE_ED_PRIVATE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY != '' }}
+          HAS_DEVELOPER_ID_P12: ${{ secrets.DEVELOPER_ID_P12 != '' }}
+          HAS_DEVELOPER_ID_P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD != '' }}
+          HAS_NOTARY_API_KEY: ${{ secrets.NOTARY_API_KEY != '' }}
+          HAS_NOTARY_API_KEY_ID: ${{ secrets.NOTARY_API_KEY_ID != '' }}
         run: |
           set -euo pipefail
-          if [[ -z "$SPARKLE_ED_PRIVATE_KEY" ]]; then
-            echo "::error::The SPARKLE_ED_PRIVATE_KEY repository secret is not set (docs/RELEASING.md)"
-            exit 1
-          fi
+          missing=0
+          for name in SPARKLE_ED_PRIVATE_KEY DEVELOPER_ID_P12 DEVELOPER_ID_P12_PASSWORD \
+            NOTARY_API_KEY NOTARY_API_KEY_ID; do
+            flag="HAS_$name"
+            if [[ "${!flag}" != "true" ]]; then
+              echo "::error::The $name repository secret is not set (docs/RELEASING.md)"
+              missing=1
+            fi
+          done
+          exit "$missing"
 
       - name: Build
         # ARCHS=arm64: a generic destination would also build x86_64, which GaugeKit rejects.
@@ -88,6 +104,38 @@ jobs:
             CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= \
             CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO \
             build
+
+      - name: Signing keychain
+        # After the build, so package code run during the build never sees the certificate.
+        env:
+          DEVELOPER_ID_P12: ${{ secrets.DEVELOPER_ID_P12 }}
+          DEVELOPER_ID_P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
+        run: |
+          set -euo pipefail
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
+          KEYCHAIN_PASSWORD="$(openssl rand -base64 32)"
+          CERTIFICATE="$RUNNER_TEMP/developer-id.p12"
+          (umask 077 && printf '%s' "$DEVELOPER_ID_P12" | base64 --decode >"$CERTIFICATE")
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 3600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$CERTIFICATE" -k "$KEYCHAIN" -f pkcs12 -P "$DEVELOPER_ID_P12_PASSWORD" \
+            -T /usr/bin/codesign
+          rm -f "$CERTIFICATE"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" >/dev/null
+          # codesign --timestamp and notarytool look certificates up in the search list.
+          EXISTING="$(security list-keychains -d user | tr -d '"' | xargs)"
+          # shellcheck disable=SC2086 # one keychain path per word
+          security list-keychains -d user -s "$KEYCHAIN" $EXISTING
+          IDENTITIES="$(security find-identity -v -p codesigning "$KEYCHAIN")"
+          if ! grep -qF "\"$SIGNING_IDENTITY\"" <<<"$IDENTITIES"; then
+            echo "::error::DEVELOPER_ID_P12 does not hold \"$SIGNING_IDENTITY\" (docs/RELEASING.md)"
+            exit 1
+          fi
+          echo "SIGNING_KEYCHAIN=$KEYCHAIN" >> "$GITHUB_ENV"
+
+      - name: Sign
+        run: scripts/release/sign-app.sh "$APP" "$SIGNING_IDENTITY" "$TEAM_ID"
 
       - name: Check the bundle
         run: |
@@ -122,6 +170,20 @@ jobs:
           mkdir -p dist
           "$RUNNER_TEMP/dmgbuild/bin/dmgbuild" -s scripts/dmg/settings.py -D app="$APP" \
             Gauge "dist/Gauge-$VERSION.dmg"
+
+      - name: Notarize
+        # Before the appcast: stapling changes the .dmg, and Sparkle signs the final file.
+        env:
+          NOTARY_API_KEY: ${{ secrets.NOTARY_API_KEY }}
+          NOTARY_API_KEY_ID: ${{ secrets.NOTARY_API_KEY_ID }}
+          # Only for a team API key; individual keys have no issuer ID.
+          NOTARY_API_ISSUER_ID: ${{ secrets.NOTARY_API_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          export NOTARY_API_KEY_PATH="$RUNNER_TEMP/notary-api-key.p8"
+          (umask 077 && printf '%s\n' "$NOTARY_API_KEY" >"$NOTARY_API_KEY_PATH")
+          trap 'rm -f "$NOTARY_API_KEY_PATH"' EXIT
+          scripts/release/notarize-dmg.sh "dist/Gauge-$VERSION.dmg" "$SIGNING_IDENTITY"
 
       - name: Sparkle tools
         env:
@@ -160,6 +222,13 @@ jobs:
             dist/appcast.xml
           if-no-files-found: error
           retention-days: 7
+
+      - name: Remove the signing keychain
+        if: always()
+        run: |
+          if [[ -n "${SIGNING_KEYCHAIN:-}" ]]; then
+            security delete-keychain "$SIGNING_KEYCHAIN" || true
+          fi
 
   publish:
     needs: build

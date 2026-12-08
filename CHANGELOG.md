@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- Releases are now signed with the Developer ID of WEED POS LLC and notarized by Apple. The first launch asks only whether to open an app downloaded from the internet, instead of needing Open Anyway in System Settings. macOS shows WEED POS LLC as Gauge's developer. After updating from an unsigned release, macOS may ask for Location access again.
+
+### Security
+
+- Release builds keep library validation on: the app and Sparkle are signed by the same team, so the `disable-library-validation` exception is now used only by local development builds.
+
 ## [1.0.0-beta.2] - 2026-12-08
 
 ### Changed
