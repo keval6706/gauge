@@ -12,11 +12,12 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-# Build caches. Compiled output only works with the toolchain that made it, so each key
-# starts with a hash of `xcodebuild -version`; it also includes the dependency lock files,
-# so a new Xcode or a dependency bump starts a fresh cache. The caches mostly save
-# rebuilding the dependencies (swift-collections, swift-argument-parser, Sparkle): the
-# checkout gives Gauge's own sources new modification times, so they always recompile.
+# The build job caches derived data. Compiled output only works with the toolchain that
+# made it, so the key starts with a hash of `xcodebuild -version`; it also includes the
+# dependency lock files, so a new Xcode or a dependency bump starts a fresh cache. The
+# checkout gives Gauge's own sources new modification times, so they always recompile;
+# the cache saves the rest (about half the build). The test job has no cache: its time
+# is almost all Gauge's own code, and restoring a cache saved nothing there.
 
 jobs:
   test:
@@ -24,14 +25,6 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Identify the toolchain
-        id: toolchain
-        run: echo "id=$(xcodebuild -version | shasum -a 256 | cut -c1-16)" >> "$GITHUB_OUTPUT"
-      - name: Cache the package build
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: Packages/GaugeKit/.build
-          key: gaugekit-${{ steps.toolchain.outputs.id }}-${{ hashFiles('Packages/GaugeKit/Package.resolved') }}
       - name: Test
         # CI VMs have no SMC, so hardware-tagged tests are skipped.
         run: GAUGE_SKIP_HARDWARE=1 swift test --package-path Packages/GaugeKit
