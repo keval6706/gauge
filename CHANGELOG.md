@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.0.0-beta.4] - 2026-12-08
+
 ### Added
 
 - Settings → General lists every menu bar item under Menu Bar Order. Drag an item up or down: it follows the pointer, the others slide aside, and it settles where you let go. The menu bar and the Settings sidebar follow. Items that are off stay in the list, dimmed, and keep their place for when they are turned on. VoiceOver users can use the Move Left and Move Right actions.
@@ -76,7 +78,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Temperature unit (Celsius or Fahrenheit) in Settings → General.
 - Added: Sparkle 2.10.1 update checks with consent on second launch; Settings → General → Updates; release workflow producing an unsigned .dmg and an EdDSA-signed appcast.
 
-[Unreleased]: https://github.com/keval6706/gauge/compare/v1.0.0-beta.3...HEAD
+[Unreleased]: https://github.com/keval6706/gauge/compare/v1.0.0-beta.4...HEAD
+[1.0.0-beta.4]: https://github.com/keval6706/gauge/compare/v1.0.0-beta.3...v1.0.0-beta.4
 [1.0.0-beta.3]: https://github.com/keval6706/gauge/compare/v1.0.0-beta.2...v1.0.0-beta.3
 [1.0.0-beta.2]: https://github.com/keval6706/gauge/compare/v1.0.0-beta.1...v1.0.0-beta.2
 [1.0.0-beta.1]: https://github.com/keval6706/gauge/releases/tag/v1.0.0-beta.1
