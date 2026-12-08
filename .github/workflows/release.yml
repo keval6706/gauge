@@ -106,13 +106,22 @@ jobs:
           # Forget the launch, so Sparkle's first-launch state doesn't carry into later runs.
           defaults delete "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Contents/Info.plist")" || true
 
+      # dmgbuild needs Python 3.11 or later.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+
       - name: DMG
+        # The installer window: background picture, icon positions and window size from
+        # scripts/dmg/ (see docs/RELEASING.md). dmgbuild is pinned by hash.
         run: |
           set -euo pipefail
-          mkdir -p dmg dist
-          cp -R "$APP" dmg/
-          ln -s /Applications dmg/Applications
-          hdiutil create -volname Gauge -srcfolder dmg -fs HFS+ -format UDZO "dist/Gauge-$VERSION.dmg"
+          python -m venv "$RUNNER_TEMP/dmgbuild"
+          "$RUNNER_TEMP/dmgbuild/bin/pip" install --quiet --only-binary=:all: --require-hashes \
+            -r scripts/dmg/requirements.txt
+          mkdir -p dist
+          "$RUNNER_TEMP/dmgbuild/bin/dmgbuild" -s scripts/dmg/settings.py -D app="$APP" \
+            Gauge "dist/Gauge-$VERSION.dmg"
 
       - name: Sparkle tools
         env:

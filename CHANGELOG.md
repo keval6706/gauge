@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- The installer (`.dmg`) window now says "Drag Gauge to Applications", with an arrow from the Gauge icon to the Applications folder and a note on allowing Gauge on first launch.
+
 ## [1.0.0-beta.1] - 2026-12-08
 
 ### Added
