@@ -171,11 +171,9 @@ jobs:
           VERSION: ${{ needs.build.outputs.version }}
         run: |
           set -euo pipefail
-          PRERELEASE=()
-          if [[ "$VERSION" == *-* ]]; then
-            # Prereleases never become "latest", so the feed doesn't offer them.
-            PRERELEASE=(--prerelease)
-          fi
+          # Every release, betas included, is published as a normal release and marked
+          # "latest": the app's feed is releases/latest/download/appcast.xml, and GitHub's
+          # "latest" skips prereleases, so a prerelease would leave the feed out of date.
           gh release create "$GITHUB_REF_NAME" "dist/Gauge-$VERSION.dmg" dist/appcast.xml \
-            --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "Gauge $VERSION" --generate-notes ${PRERELEASE[@]+"${PRERELEASE[@]}"}
+            --repo "$GITHUB_REPOSITORY" --verify-tag --latest \
+            --title "Gauge $VERSION" --generate-notes
