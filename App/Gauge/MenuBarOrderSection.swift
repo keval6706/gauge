@@ -1,5 +1,6 @@
 import AppKit
 import GaugeCore
+import GaugeUI
 import SwiftUI
 
 /// Every menu bar item in menu bar order, left to right reading top to bottom. Items that

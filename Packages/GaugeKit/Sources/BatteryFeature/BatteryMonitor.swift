@@ -84,7 +84,12 @@ public final class BatteryMonitor: Feature {
         return FeatureSettingsPage(
             title: Self.displayName, symbolName: Self.symbolName, tint: .green,
             summary: LocalizedStringResource("Bluetooth device batteries.", bundle: .batteryFeature),
-            content: AnyView(EmptyView()))
+            content: AnyView(DevicesSettingsSection(devices: devices, settings: settings)))
+    }
+
+    /// The Devices part, below the Battery item's own settings.
+    public func settingsSections(for itemID: String) -> AnyView? {
+        itemID == "battery" ? AnyView(DevicesSettingsSection(devices: devices, settings: settings)) : nil
     }
 
     /// The menu bar reading for `model`: the charge, its history and the battery glyph. The

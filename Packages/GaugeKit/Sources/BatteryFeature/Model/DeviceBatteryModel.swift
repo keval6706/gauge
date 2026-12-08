@@ -61,6 +61,12 @@ final class DeviceBatteryModel {
         onChange?()
     }
 
+    /// Tells the app a device setting changed, such as the shared warning, so the menu bar
+    /// redraws.
+    func settingsDidChange() {
+        onChange?()
+    }
+
     /// The connected device with `id`, if any.
     func device(_ id: String) -> DeviceBattery? {
         connected.first { $0.id == id }

@@ -2,15 +2,15 @@ import SwiftUI
 
 /// A white SF Symbol on a rounded square filled with a system colour, like the icons in
 /// the System Settings sidebar and at the top of its pages.
-struct SidebarIcon: View {
+public struct SidebarIcon: View {
     /// The two sizes System Settings uses.
-    enum Size {
+    public enum Size: Sendable {
         /// A sidebar row.
         case row
         /// The header card at the top of a settings page.
         case header
 
-        var side: CGFloat {
+        public var side: CGFloat {
             switch self {
             case .row: 20
             case .header: 46
@@ -38,9 +38,16 @@ struct SidebarIcon: View {
 
     let symbolName: String
     let tint: Color
-    var size: Size = .row
+    let size: Size
 
-    var body: some View {
+    /// Creates an icon showing `symbolName` on a square filled with `tint`.
+    public init(symbolName: String, tint: Color, size: Size = .row) {
+        self.symbolName = symbolName
+        self.tint = tint
+        self.size = size
+    }
+
+    public var body: some View {
         RoundedRectangle(cornerRadius: size.cornerRadius, style: .continuous)
             .fill(tint.gradient)
             .frame(width: size.side, height: size.side)

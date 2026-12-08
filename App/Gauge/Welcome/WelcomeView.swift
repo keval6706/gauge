@@ -1,3 +1,4 @@
+import GaugeUI
 import SwiftUI
 
 /// The content of the Welcome window: the app icon, a greeting, one switch per menu bar item,
