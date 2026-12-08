@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.0.0-beta.3] - 2026-12-08
+
 ### Changed
 
 - Releases are now signed with the Developer ID of WEED POS LLC and notarized by Apple. The first launch asks only whether to open an app downloaded from the internet, instead of needing Open Anyway in System Settings. macOS shows WEED POS LLC as Gauge's developer. After updating from an unsigned release, macOS may ask for Location access again.
@@ -60,6 +62,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Temperature unit (Celsius or Fahrenheit) in Settings → General.
 - Added: Sparkle 2.10.1 update checks with consent on second launch; Settings → General → Updates; release workflow producing an unsigned .dmg and an EdDSA-signed appcast.
 
-[Unreleased]: https://github.com/keval6706/gauge/compare/v1.0.0-beta.2...HEAD
+[Unreleased]: https://github.com/keval6706/gauge/compare/v1.0.0-beta.3...HEAD
+[1.0.0-beta.3]: https://github.com/keval6706/gauge/compare/v1.0.0-beta.2...v1.0.0-beta.3
 [1.0.0-beta.2]: https://github.com/keval6706/gauge/compare/v1.0.0-beta.1...v1.0.0-beta.2
 [1.0.0-beta.1]: https://github.com/keval6706/gauge/releases/tag/v1.0.0-beta.1
