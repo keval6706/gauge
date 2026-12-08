@@ -9,6 +9,8 @@ struct HistoryChartModel {
     let buckets: [String: [HistoryPoint]]
     let domain: ClosedRange<Double>
     let marks: [HistoryMark]
+    /// The marks grouped into continuous runs, each drawn as one band and one line.
+    let runs: [HistoryRun]
     /// The VoiceOver summary, one sentence per series with data.
     let summary: [String]
 
@@ -22,7 +24,9 @@ struct HistoryChartModel {
         self.range = range
         self.buckets = buckets
         self.domain = domain
-        self.marks = HistoryMark.marks(spec: spec, range: range, buckets: buckets, domain: domain)
+        let marks = HistoryMark.marks(spec: spec, range: range, buckets: buckets, domain: domain)
+        self.marks = marks
+        self.runs = HistoryRun.runs(of: marks)
         self.summary = HistoryChartMath.summary(spec, points: buckets)
     }
 
@@ -48,7 +52,7 @@ struct HistoryMark: Identifiable {
     }
 
     let id: Key
-    /// The Swift Charts series, "<key>#<n>" for the n-th continuous run.
+    /// The run the bucket belongs to, "<key>#<n>" for the n-th continuous run of its series.
     let series: String
     let color: Color
     let date: Date
@@ -58,7 +62,7 @@ struct HistoryMark: Identifiable {
     /// The only bucket of its run, so it draws as a point (a line needs two).
     let isLone: Bool
 
-    /// Every bucket of `spec`, one Swift Charts series per continuous run.
+    /// Every bucket of `spec`, one series name per continuous run.
     static func marks(
         spec: HistoryChartSpec, range: HistoryRange, buckets: [String: [HistoryPoint]],
         domain: ClosedRange<Double>
@@ -79,5 +83,29 @@ struct HistoryMark: Identifiable {
                 }
             }
         }
+    }
+}
+
+/// One continuous run of a series: buckets with no gap between them, oldest first.
+struct HistoryRun: Identifiable {
+    /// The run's series name, "<key>#<n>".
+    let id: String
+    let color: Color
+    let marks: [HistoryMark]
+
+    /// `marks` split where the series name changes, in drawing order.
+    static func runs(of marks: [HistoryMark]) -> [HistoryRun] {
+        marks.chunked { $0.series == $1.series }.compactMap { chunk in
+            chunk.first.map { HistoryRun(id: $0.series, color: $0.color, marks: Array(chunk)) }
+        }
+    }
+}
+
+extension Array {
+    /// Splits the array wherever `belongsTogether` is false for two neighbours.
+    fileprivate func chunked(by belongsTogether: (Element, Element) -> Bool) -> [ArraySlice<Element>] {
+        guard !isEmpty else { return [] }
+        let breaks = indices.dropFirst().filter { !belongsTogether(self[$0 - 1], self[$0]) }
+        return zip([startIndex] + breaks, breaks + [endIndex]).map { self[$0..<$1] }
     }
 }

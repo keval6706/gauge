@@ -26,9 +26,14 @@ final class SettingsModel {
     /// Sampling intervals offered in Settings, in seconds.
     static let intervalChoices = [1, 2, 5]
 
-    /// Every menu bar item of the features that can run on this Mac, in menu bar order.
-    let entries: [Entry]
+    /// Every menu bar item of the features that can run on this Mac, shown or not, in menu
+    /// bar order: the order saved in Settings, or feature order until the user moves one.
+    private(set) var entries: [Entry]
 
+    /// Pages of features whose items have no page of their own, in feature order.
+    private(set) var featurePages: [(feature: any Feature, page: FeatureSettingsPage)]
+
+    @ObservationIgnored private let features: [any Feature]
     @ObservationIgnored private let settings: SettingsStore
     @ObservationIgnored private let sampler: Sampler
     @ObservationIgnored private let controller: StatusBarController
@@ -77,9 +82,9 @@ final class SettingsModel {
         features: [any Feature], settings: SettingsStore, sampler: Sampler,
         controller: StatusBarController, historyRecorder: HistoryRecorder
     ) {
-        self.entries = features.filter(\.isAvailable).flatMap { feature in
-            feature.menuBarItems.map { Entry(item: $0, feature: feature) }
-        }
+        self.entries = Self.arrangedEntries(features, settings: settings)
+        self.featurePages = Self.featurePages(features)
+        self.features = features
         self.settings = settings
         self.sampler = sampler
         self.controller = controller
@@ -87,6 +92,38 @@ final class SettingsModel {
         self.intervalSeconds = Int(settings.interval.components.seconds)
         self.temperatureUnit = settings.temperatureUnit
         self.keepsHistory = settings.keepsHistory
+        readItemSettings()
+    }
+
+    /// Lists the features' items again, after one changed its items on its own (a device
+    /// connected or went away), and re-reads their settings.
+    func refreshEntries() {
+        entries = Self.arrangedEntries(features, settings: settings)
+        featurePages = Self.featurePages(features)
+        readItemSettings()
+    }
+
+    /// Every item of the available features, in the saved menu bar order.
+    private static func arrangedEntries(_ features: [any Feature], settings: SettingsStore) -> [Entry] {
+        MenuBarOrder.arrange(
+            features.filter(\.isAvailable).flatMap { feature in
+                feature.menuBarItems.map { Entry(item: $0, feature: feature) }
+            },
+            id: \.id, savedOrder: settings.menuBarOrder)
+    }
+
+    /// The pages of available features none of whose items has a page of its own.
+    private static func featurePages(_ features: [any Feature]) -> [(feature: any Feature, page: FeatureSettingsPage)] {
+        features.filter(\.isAvailable).compactMap { feature in
+            guard !feature.menuBarItems.contains(where: \.hasSettingsPage), let page = feature.settingsPage else {
+                return nil
+            }
+            return (feature, page)
+        }
+    }
+
+    /// Reads whether each listed item is shown and how it is drawn.
+    private func readItemSettings() {
         for item in entries.map(\.item) {
             enabled[item.id] = settings.isEnabled(itemID: item.id, default: item.defaultEnabled)
             itemOptions[item.id] = item.options(in: settings)
@@ -118,6 +155,27 @@ final class SettingsModel {
             settings.setEnabled(isOn, itemID: entry.id)
             enabled[entry.id] = isOn
         }
+        controller.reload()
+    }
+
+    /// Moves the item with `id` to where the item `target` is, as when its row is dragged
+    /// onto that row, saves the new order and redraws the menu bar. Hidden items keep
+    /// their place in the order. Unknown ids are ignored.
+    func moveItem(_ id: String, onto target: String) {
+        reorder(MenuBarOrder.moving(id, onto: target, in: entries.map(\.id)))
+    }
+
+    /// Moves the item with `id` to `index` in the list, saves the new order and redraws
+    /// the menu bar. An unknown id is ignored.
+    func moveItem(_ id: String, to index: Int) {
+        reorder(MenuBarOrder.moving(id, to: index, in: entries.map(\.id)))
+    }
+
+    /// Saves `moved` as the menu bar order and applies it, unless nothing changed.
+    private func reorder(_ moved: [String]) {
+        guard moved != entries.map(\.id) else { return }
+        settings.menuBarOrder = moved
+        entries = MenuBarOrder.arrange(entries, id: \.id, savedOrder: moved)
         controller.reload()
     }
 

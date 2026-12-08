@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Settings → General lists every menu bar item under Menu Bar Order. Drag an item up or down: it follows the pointer, the others slide aside, and it settles where you let go. The menu bar and the Settings sidebar follow. Items that are off stay in the list, dimmed, and keep their place for when they are turned on. VoiceOver users can use the Move Left and Move Right actions.
+- Bluetooth device batteries: AirPods, Magic Mouse, Magic Keyboard and Magic Trackpad. On the Battery page in Settings, turn a device's switch on to give it its own menu bar item, which shows its level (the lower earbud for AirPods) and disappears while the device is disconnected. Clicking it lists each earbud and the case. The Battery dropdown lists every connected device with its level. Devices turn red below a level you set, 20 % by default. Reading them needs no Bluetooth permission. On a Mac without a battery, the Battery page holds only the devices.
+
+### Fixed
+
+- Graphs no longer make Gauge's memory jump by about 200 MB on every update. A menu bar item in the Graph style did this all the time, and every dropdown did while open; they now stay near 30 MB and 45 MB. The menu bar graph, the dropdown graphs and the CPU core bars are drawn directly instead of with Swift Charts.
+- The history popover no longer makes memory jump by about 200 MB each time its charts reload (every 10 seconds on 1 Hour, every minute on the longer ranges) or the range changes. Its charts are drawn directly too, so Gauge no longer uses Swift Charts anywhere. Time labels now fall on round times: quarter hours, every six hours, midnights.
+- The Cores tile in the CPU dropdown shows each core as a bar rising from the bottom, as designed, instead of a small block floating at the core's load.
+- Memory no longer creeps up in rare cases over a long run: history waiting for a disk write that never finishes is capped at 10 minutes, at most 32 Bluetooth devices are remembered (ones you chose or that are connected are always kept), and a hover popover removed while shown stops watching the keyboard.
+- Opening a Gauge dropdown closes the one already open, so two are never open at once.
+- The Settings window no longer leaves an empty band under the page name: its toolbar is 52 pt high, as in System Settings, instead of 66 pt. A line now always divides the toolbar from the page, and the first card sits 20 pt below it, the same as its side margins.
+
 ## [1.0.0-beta.3] - 2026-12-08
 
 ### Changed

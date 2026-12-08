@@ -24,6 +24,7 @@ struct GeneralSettingsPane: View {
                 Toggle("Launch at login", isOn: launchAtLoginBinding)
                 launchAtLoginNote
             }
+            MenuBarOrderSection(model: model)
             Section {
                 SettingsPicker("Update interval", selection: $model.intervalSeconds) {
                     ForEach(SettingsModel.intervalChoices, id: \.self) { seconds in

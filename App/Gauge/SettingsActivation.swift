@@ -70,10 +70,16 @@ final class SettingsWindowTrackerView: NSView {
     /// strip with the page name, the window buttons inside the sidebar and the larger
     /// window corners. A `Settings` scene's window has no toolbar of its own, so without
     /// one it gets a plain title bar. macOS draws the toolbar; it holds no items.
+    ///
+    /// The toolbar shows icons only. A new toolbar defaults to icons and labels, and even
+    /// with no items it keeps room for a row of labels: the strip is 66 pt instead of
+    /// 52 pt, with the page name at its top and empty space below it on every page.
     private static func adoptUnifiedToolbar(_ window: NSWindow) {
         guard window.toolbar == nil else { return }
-        window.toolbar = NSToolbar(identifier: "io.github.gauge.settings")
+        let toolbar = NSToolbar(identifier: "io.github.gauge.settings")
+        toolbar.displayMode = .iconOnly
         window.toolbarStyle = .unified
+        window.toolbar = toolbar
     }
 
     override func viewDidMoveToWindow() {

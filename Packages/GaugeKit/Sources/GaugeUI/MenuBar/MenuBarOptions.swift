@@ -28,8 +28,9 @@ extension MenuBarItem {
         MenuBarOptions(
             style: resolvedStyle(settings.style(itemID: id, default: defaultStyle)),
             showValue: settings.showValue(itemID: id),
-            warningEnabled: warningRule.map { settings.warningEnabled(itemID: id, default: $0.defaultEnabled) }
-                ?? false,
-            warningThreshold: warningRule.map { settings.warningThreshold(itemID: id, rule: $0) } ?? 0)
+            warningEnabled: warningRule.map {
+                settings.warningEnabled(itemID: warningSettingsID, default: $0.defaultEnabled)
+            } ?? false,
+            warningThreshold: warningRule.map { settings.warningThreshold(itemID: warningSettingsID, rule: $0) } ?? 0)
     }
 }

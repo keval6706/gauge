@@ -34,6 +34,54 @@ import Testing
         #expect(s.temperatureUnit == .celsius)
     }
 
+    @Test func menuBarOrderIsEmptyUntilSavedAndRoundTrips() throws {
+        let (d, name) = try makeDefaults()
+        defer { d.removePersistentDomain(forName: name) }
+        let s = SettingsStore(defaults: d)
+        #expect(s.menuBarOrder.isEmpty)
+        s.menuBarOrder = ["network", "cpu"]
+        #expect(SettingsStore(defaults: d).menuBarOrder == ["network", "cpu"])
+    }
+
+    @Test func menuBarOrderOfTheWrongTypeReadsAsEmpty() throws {
+        let (d, name) = try makeDefaults()
+        defer { d.removePersistentDomain(forName: name) }
+        d.set("cpu", forKey: "menuBar.order")
+        #expect(SettingsStore(defaults: d).menuBarOrder.isEmpty)
+    }
+
+    @Test func knownDevicesRoundTrip() throws {
+        let (d, name) = try makeDefaults()
+        defer { d.removePersistentDomain(forName: name) }
+        let s = SettingsStore(defaults: d)
+        #expect(s.knownDevices.isEmpty)
+        s.knownDevices = ["00:81:2a:9c:7c:07": KnownDevice(name: "Keval’s Magic Mouse", kind: "mouse")]
+        #expect(SettingsStore(defaults: d).knownDevices["00:81:2a:9c:7c:07"]?.name == "Keval’s Magic Mouse")
+    }
+
+    /// The decoded devices are kept between reads, so a write from another store must still show.
+    @Test func knownDevicesFollowAnotherStoresWrites() throws {
+        let (d, name) = try makeDefaults()
+        defer { d.removePersistentDomain(forName: name) }
+        let reader = SettingsStore(defaults: d)
+        let writer = SettingsStore(defaults: d)
+        writer.knownDevices = ["a": KnownDevice(name: "One", kind: "mouse")]
+        #expect(reader.knownDevices["a"]?.name == "One")
+        writer.knownDevices = ["a": KnownDevice(name: "Two", kind: "mouse")]
+        #expect(reader.knownDevices["a"]?.name == "Two")
+        d.removeObject(forKey: "devices.known")
+        #expect(reader.knownDevices.isEmpty)
+    }
+
+    @Test func unreadableKnownDevicesAreEmpty() throws {
+        let (d, name) = try makeDefaults()
+        defer { d.removePersistentDomain(forName: name) }
+        d.set("x", forKey: "devices.known")
+        #expect(SettingsStore(defaults: d).knownDevices.isEmpty)
+        d.set(Data("not json".utf8), forKey: "devices.known")
+        #expect(SettingsStore(defaults: d).knownDevices.isEmpty)
+    }
+
     @Test func invalidIntervalIsIgnored() throws {
         let (d, name) = try makeDefaults()
         defer { d.removePersistentDomain(forName: name) }

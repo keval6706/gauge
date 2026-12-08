@@ -2,15 +2,22 @@ import GaugeCore
 import GaugeUI
 import SwiftUI
 
-/// The Battery dropdown: charge, a charge history graph, and the Health and Power tiles
-/// (UI spec §5.2), built from the shared GaugeUI parts in the same structure as CPU's.
+/// The Battery dropdown: charge, a charge history graph, the Health and Power tiles
+/// (UI spec §5.2), and the connected Bluetooth devices, built from the shared GaugeUI
+/// parts in the same structure as CPU's.
 struct BatteryDetailView: View {
     let model: BatteryModel
+    /// Connected Bluetooth devices; nil in previews without them.
+    let deviceModel: DeviceBatteryModel?
     /// The user's temperature unit, read on every render so a change shows at once.
     let temperatureUnit: @MainActor () -> TemperatureUnit
 
-    init(model: BatteryModel, temperatureUnit: @escaping @MainActor () -> TemperatureUnit) {
+    init(
+        model: BatteryModel, devices: DeviceBatteryModel? = nil,
+        temperatureUnit: @escaping @MainActor () -> TemperatureUnit
+    ) {
         self.model = model
+        self.deviceModel = devices
         self.temperatureUnit = temperatureUnit
     }
 
@@ -29,8 +36,14 @@ struct BatteryDetailView: View {
             historyTile
             BatteryHealthTile(snapshot: snapshot, loadState: loadState)
             BatteryPowerTile(snapshot: snapshot, loadState: loadState, temperatureUnit: temperatureUnit())
+            if !devices.isEmpty {
+                BatteryDevicesTile(devices: devices)
+            }
         }
     }
+
+    /// The connected devices the Devices tile lists; the tile is hidden when there are none.
+    var devices: [DeviceBattery] { deviceModel?.connected ?? [] }
 
     /// Whether the graph draws in its live style: while loading too, so it doesn't look
     /// unavailable during the first second after launch.

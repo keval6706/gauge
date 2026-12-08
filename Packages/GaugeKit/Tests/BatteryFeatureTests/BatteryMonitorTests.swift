@@ -29,7 +29,27 @@ private func repeating(_ snapshot: BatterySnapshot, count: Int = 1_000, hasBatte
     FakeBatteryReader(Array(repeating: .success(snapshot), count: count), hasBattery: hasBattery)
 }
 
-@Suite @MainActor struct BatteryMonitorTests {
+/// Defaults cleared for one test; device tests share this suite and run one at a time.
+private func deviceDefaults() -> UserDefaults {
+    let name = "test.gauge.BatteryMonitorTests.devices"
+    let defaults = UserDefaults(suiteName: name) ?? .standard
+    defaults.removePersistentDomain(forName: name)
+    return defaults
+}
+
+/// A monitor whose chosen AirPods are connected, buds at 68 % and 67 %.
+@MainActor private func monitorWithBuds() async -> (BatteryMonitor, SettingsStore) {
+    let settings = SettingsStore(defaults: deviceDefaults())
+    let reader = FakeDeviceBatteryReader()
+    reader.reportData = BluetoothReportFixture.report(connected: [BluetoothReportFixture.buds()])
+    let monitor = BatteryMonitor(
+        reader: FakeBatteryReader([], hasBattery: true), deviceReader: reader, settings: settings)
+    monitor.devices.setChosen(true, BluetoothReportFixture.budsAddress)
+    await monitor.devices.refresh(forceReport: true)
+    return (monitor, settings)
+}
+
+@Suite(.serialized) @MainActor struct BatteryMonitorTests {
     @Test func contributesOneBatteryItem() throws {
         let monitor = BatteryMonitor(reader: FakeBatteryReader([], hasBattery: true))
         #expect(BatteryMonitor.id == "battery")
@@ -49,10 +69,44 @@ private func repeating(_ snapshot: BatterySnapshot, count: Int = 1_000, hasBatte
         #expect(item.formatThreshold(0.2) == Formatters.percent(0.2))
     }
 
-    @Test func desktopMacIsUnavailableAndOffByDefault() {
-        let monitor = BatteryMonitor(reader: FakeBatteryReader([], hasBattery: false))
-        #expect(monitor.isAvailable == false)
-        #expect(monitor.menuBarItems.first?.defaultEnabled == false)
+    /// A Mac without a battery keeps the feature for Bluetooth devices: no Mac battery item,
+    /// and a page of its own in Settings.
+    @Test func desktopHasNoMacBatteryItemButAPage() {
+        let monitor = BatteryMonitor(
+            reader: FakeBatteryReader([], hasBattery: false), deviceReader: FakeDeviceBatteryReader(),
+            settings: SettingsStore(defaults: deviceDefaults()))
+        #expect(monitor.isAvailable)
+        #expect(!monitor.menuBarItems.map(\.id).contains("battery"))
+        #expect(monitor.settingsPage != nil)
+    }
+
+    @Test func laptopHasNoFeaturePage() {
+        let monitor = BatteryMonitor(
+            reader: FakeBatteryReader([], hasBattery: true), deviceReader: FakeDeviceBatteryReader(),
+            settings: SettingsStore(defaults: deviceDefaults()))
+        #expect(monitor.settingsPage == nil)
+    }
+
+    @Test func deviceItemReadsTheLowerBud() async throws {
+        let (monitor, settings) = await monitorWithBuds()
+        let item = try #require(monitor.menuBarItems.first { $0.id.hasPrefix("battery.device.") })
+        #expect(item.id == "battery.device.\(BluetoothReportFixture.budsAddress)")
+        #expect(item.isPresent)
+        #expect(item.hasSettingsPage == false)
+        #expect(item.supportedStyles == [.value])
+        #expect(item.defaultEnabled == false)
+        #expect(item.reading().valueText == Formatters.percent(0.67))
+        #expect(item.options(in: settings).warningEnabled)
+    }
+
+    @Test func deviceItemTurnsRedBelowTheSharedThreshold() async throws {
+        let (monitor, settings) = await monitorWithBuds()
+        settings.setWarningThreshold(0.4, itemID: DeviceMenuBarItems.warningSettingsID)
+        let item = try #require(monitor.menuBarItems.first { $0.id.hasPrefix("battery.device.") })
+        let options = item.options(in: settings)
+        #expect(options.warningThreshold == 0.4)
+        #expect(item.reading().warningValue == 0.67)
+        #expect(item.warningRule?.comparison == .below)
     }
 
     @Test func readingShowsChargeAsValueAndFraction() async {

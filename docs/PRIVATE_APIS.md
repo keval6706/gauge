@@ -44,6 +44,19 @@ The public `IOHIDEventSystemClientCreateSimpleClient` was tried as a replacement
 
 **If it changes.** Opening the connection or reading a key throws a `SystemKitError`; callers keep their last good value and report `.unavailable`.
 
+## Bluetooth accessory batteries (undocumented)
+
+**What.** Two undocumented sources, read without any private symbol or Bluetooth permission:
+
+- The IORegistry properties `BatteryPercent`, `DeviceAddress` and `Product` of `AppleDeviceManagementHIDEventService` services, read with the public `IOServiceGetMatchingServices` and `IORegistryEntryCreateCFProperties`. Apple keyboards, mice and trackpads report their level there while connected.
+- The JSON printed by `/usr/sbin/system_profiler SPBluetoothDataType -json`: the `device_connected` list, each device's `device_address` and `device_minorType`, and for AirPods `device_batteryLevelLeft`, `…Right`, `…Case` and `…Main` as strings such as `"61%"`.
+
+**Why.** No public API reports Bluetooth accessory batteries. `IOBluetooth` and Core Bluetooth would need Bluetooth permission, which Gauge doesn't ask for.
+
+**Where.** `Packages/GaugeKit/Sources/SystemKit/Bluetooth/AccessoryBatteries.swift` (IORegistry) and `BluetoothReport.swift` (runs `system_profiler` with a 5 s timeout, at most every 30 s, never on the main actor or the sampler's tick). `Packages/GaugeKit/Sources/BatteryFeature/Reader/DeviceBatteryParser.swift` merges the two by address and ignores unknown keys.
+
+**If it changes.** A missing property skips that accessory. A report that fails, times out or doesn't parse is dropped: accessories stay, with their remembered names, and AirPods disappear until a report works. Nothing crashes.
+
 ## Probing
 
 `swift run --package-path Packages/GaugeKit sensor-probe` lists SMC keys with their type and value, and `--hid` lists the HID temperature sensors.

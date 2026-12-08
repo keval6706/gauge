@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import GaugeCore
 import GaugeUI
@@ -67,6 +68,17 @@ final class StatusBarControllerTests {
         #expect(controller.creationLog == ["b1", "a2", "a1"])
     }
 
+    /// Every rebuild logs its items; the log must not grow for as long as Gauge runs.
+    @Test func creationLogKeepsOnlyTheLatestItems() {
+        let controller = controller([ItemsFeature(itemIDs: ["a1", "a2"])])
+        for round in 0..<StatusBarController.creationLogLimit {
+            settings.setEnabled(round.isMultiple(of: 2), itemID: "a1")
+            controller.reload()
+        }
+        #expect(controller.creationLog.count == StatusBarController.creationLogLimit)
+        #expect(controller.creationLog.last == "a2")
+    }
+
     /// Turning an item on later rebuilds every item, so it lands in its place, not at the left.
     @Test func turningAnItemOnLaterRebuildsAllItemsInOrder() {
         let controller = controller([
@@ -81,12 +93,104 @@ final class StatusBarControllerTests {
         #expect(controller.creationLog == ["b1", "a2", "b1", "a2", "a1"])
     }
 
+    /// Items follow the order saved in Settings, across features, and still skip hidden ones.
+    @Test func showsItemsInTheSavedOrder() {
+        let controller = controller([
+            ItemsFeature(itemIDs: ["a1", "a2"]), ItemsFeature(itemIDs: ["b1"]),
+        ])
+        settings.menuBarOrder = ["b1", "a2", "a1"]
+        settings.setEnabled(false, itemID: "a2")
+        controller.reload()
+        #expect(controller.displayedItemIDs == ["b1", "a1"])
+        #expect(controller.creationLog == ["a1", "b1"])
+    }
+
+    /// A new order rebuilds the items, even though the same ones are shown.
+    @Test func changingTheOrderRebuildsTheItems() {
+        let controller = controller([ItemsFeature(itemIDs: ["a1", "a2"])])
+        controller.reload()
+        settings.menuBarOrder = ["a2", "a1"]
+        controller.reload()
+        #expect(controller.displayedItemIDs == ["a2", "a1"])
+        #expect(controller.creationLog == ["a2", "a1", "a1", "a2"])
+    }
+
     @Test func reloadWithTheSameItemsKeepsTheStatusItems() {
         let controller = controller([ItemsFeature(itemIDs: ["a1", "a2"])])
         controller.reload()
         settings.setStyle(.ring, itemID: "a1")
         controller.reload()
         #expect(controller.creationLog == ["a2", "a1"])
+    }
+
+    /// Opening one dropdown closes any other, so two are never open at once.
+    @Test func openingADropdownClosesTheOtherOne() async {
+        let controller = StatusBarController(
+            features: [ItemsFeature(itemIDs: ["a1", "a2"])], settings: settings, sampler: Sampler(),
+            activator: QuietActivator())
+        controller.reload()
+        // New status items are placed in the menu bar on the next turns of the run loop.
+        try? await Task.sleep(for: .milliseconds(300))
+        controller.toggleDropdown(itemID: "a1")
+        #expect(await settles { controller.shownDropdownIDs == ["a1"] })
+        controller.toggleDropdown(itemID: "a2")
+        #expect(await settles { controller.shownDropdownIDs == ["a2"] })
+        controller.toggleDropdown(itemID: "a2")
+    }
+
+    /// A device coming or going while a dropdown is open waits for it to close, instead of
+    /// rebuilding the menu bar under it and closing it.
+    @Test func itemsChangingWhileADropdownIsOpenWaitForItToClose() async {
+        let feature = ItemsFeature(itemIDs: ["a1", "a2"], present: ["a1"])
+        let controller = StatusBarController(
+            features: [feature], settings: settings, sampler: Sampler(), activator: QuietActivator())
+        controller.reload()
+        try? await Task.sleep(for: .milliseconds(300))
+        controller.toggleDropdown(itemID: "a1")
+        #expect(await settles { controller.shownDropdownIDs == ["a1"] })
+        feature.present = ["a1", "a2"]
+        feature.itemsChanged()
+        #expect(controller.shownDropdownIDs == ["a1"])
+        #expect(controller.displayedItemIDs == ["a1"])
+        controller.toggleDropdown(itemID: "a1")
+        #expect(await settles { controller.displayedItemIDs == ["a1", "a2"] })
+    }
+
+    /// Waits up to two seconds, letting the run loop turn, for `condition` to hold.
+    private func settles(_ condition: () -> Bool) async -> Bool {
+        let deadline = ContinuousClock.now + .seconds(2)
+        while !condition() {
+            guard ContinuousClock.now < deadline else { return false }
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+        return true
+    }
+
+    @Test func itemsThatAreNotPresentAreNotShown() {
+        let controller = controller([ItemsFeature(itemIDs: ["a1", "a2"], present: ["a1"])])
+        controller.reload()
+        #expect(controller.displayedItemIDs == ["a1"])
+    }
+
+    /// A feature keeps running while an enabled item is away, so it notices the item return.
+    @Test func featureRunsWhileAnItemIsEnabledButNotPresent() {
+        let feature = RecordingFeature(isAvailable: true, defaultEnabled: true, isPresent: false)
+        let controller = controller([feature])
+        controller.reload()
+        #expect(feature.startCount == 1)
+        #expect(controller.displayedItemIDs.isEmpty)
+    }
+
+    @Test func itemsChangeReloadsTheMenuBar() {
+        let feature = ItemsFeature(itemIDs: ["a1", "a2"], present: ["a1"])
+        let controller = controller([feature])
+        var changes = 0
+        controller.onItemsChange = { changes += 1 }
+        controller.reload()
+        feature.present = ["a1", "a2"]
+        feature.itemsChanged()
+        #expect(controller.displayedItemIDs == ["a1", "a2"])
+        #expect(changes == 1)
     }
 }
 
@@ -99,18 +203,31 @@ private final class ItemsFeature: Feature {
 
     let isAvailable = true
     private let itemIDs: [String]
+    /// Ids of the items that are present; nil means all of them.
+    var present: Set<String>?
+    private var onItemsChange: (@MainActor () -> Void)?
 
-    init(itemIDs: [String]) {
+    init(itemIDs: [String], present: Set<String>? = nil) {
         self.itemIDs = itemIDs
+        self.present = present
     }
 
     var menuBarItems: [MenuBarItem] {
         itemIDs.map { id in
             MenuBarItem(
                 id: id, title: "Item", caption: "Item", symbolName: Self.symbolName, tint: .gray,
-                defaultEnabled: true,
+                defaultEnabled: true, isPresent: present?.contains(id) ?? true,
                 reading: { MenuBarReading(valueText: nil, fraction: nil, warningValue: nil) })
         }
+    }
+
+    func observeMenuBarItems(_ onChange: @escaping @MainActor () -> Void) {
+        onItemsChange = onChange
+    }
+
+    /// Tells the observer the items changed, as a feature does when a device comes or goes.
+    func itemsChanged() {
+        onItemsChange?()
     }
 
     var detailView: AnyView { AnyView(EmptyView()) }
@@ -131,18 +248,21 @@ private final class RecordingFeature: Feature {
 
     let isAvailable: Bool
     private let defaultEnabled: Bool
+    private let isPresent: Bool
     private(set) var startCount = 0
     private(set) var stopCount = 0
 
-    init(isAvailable: Bool, defaultEnabled: Bool) {
+    init(isAvailable: Bool, defaultEnabled: Bool, isPresent: Bool = true) {
         self.isAvailable = isAvailable
         self.defaultEnabled = defaultEnabled
+        self.isPresent = isPresent
     }
 
     var menuBarItems: [MenuBarItem] {
         let item = MenuBarItem(
             id: Self.itemID, title: Self.displayName, caption: Self.displayName,
             symbolName: Self.symbolName, tint: .gray, defaultEnabled: defaultEnabled,
+            isPresent: isPresent,
             reading: { MenuBarReading(valueText: nil, fraction: nil, warningValue: nil) })
         return [item]
     }
@@ -153,4 +273,12 @@ private final class RecordingFeature: Feature {
     func stop() { stopCount += 1 }
     func detailDidOpen() {}
     func detailDidClose() {}
+}
+
+/// Opens dropdowns without activating the test host or moving focus.
+@MainActor
+private final class QuietActivator: DropdownActivating {
+    func activateApp() {}
+    func makeKey(_ window: NSWindow?) {}
+    func returnFocus() {}
 }

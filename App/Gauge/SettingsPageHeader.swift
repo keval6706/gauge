@@ -12,7 +12,7 @@ struct SettingsPageAppearance {
 
     static let general = SettingsPageAppearance(
         title: Text("General"), symbolName: "gearshape", tint: .gray,
-        description: Text("Startup, refresh rate, units and updates."))
+        description: Text("Startup, menu bar order, refresh rate, units and updates."))
 
     static let about = SettingsPageAppearance(
         title: Text("About"), symbolName: "info.circle", tint: .gray,
@@ -26,6 +26,13 @@ struct SettingsPageAppearance {
             title: Text(item.title), symbolName: item.symbolName,
             tint: tint(itemID: item.id) ?? item.tint,
             description: description(itemID: item.id) ?? Text(item.summary))
+    }
+
+    /// A feature's own page, drawn from what the feature gives.
+    static func page(_ page: FeatureSettingsPage) -> SettingsPageAppearance {
+        SettingsPageAppearance(
+            title: Text(page.title), symbolName: page.symbolName, tint: page.tint,
+            description: Text(page.summary))
     }
 
     /// The app's colour for a known menu bar item, also used by the Welcome window.

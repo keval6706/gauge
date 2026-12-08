@@ -35,11 +35,21 @@ public protocol Feature: AnyObject, HistorySource {
     /// The dropdown the menu bar item `itemID` opens. Defaults to ``detailView``; override it
     /// when the feature's items open different dropdowns.
     func detailView(for itemID: String) -> AnyView
+    /// The commands below `itemID`'s dropdown. Defaults to ``menuItems``.
+    func menuItems(for itemID: String) -> [DropdownMenuItem]
     /// The history charts shown on hover over the graph of `itemID`'s dropdown. Defaults to
     /// ``historyCharts``.
     func historyCharts(for itemID: String) -> [HistoryChartSpec]
     /// The "Dropdown" rows of `itemID`'s Settings page. Defaults to ``settingsView``.
     func settingsView(for itemID: String) -> AnyView?
+    /// Asks the feature to call `onChange` whenever ``menuBarItems`` changes on its own,
+    /// such as when a device connects. The app reloads the menu bar and Settings then.
+    func observeMenuBarItems(_ onChange: @escaping @MainActor () -> Void)
+    /// Extra sections appended to `itemID`'s Settings page, after "Dropdown".
+    func settingsSections(for itemID: String) -> AnyView?
+    /// A Settings page of the feature's own, listed under Menu Bar Items when none of its
+    /// items has a page (``MenuBarItem/hasSettingsPage``).
+    var settingsPage: FeatureSettingsPage? { get }
     /// Begins sampling by subscribing to the shared sampler.
     func start(sampler: Sampler)
     /// Stops sampling and releases subscriptions.
@@ -63,11 +73,23 @@ extension Feature {
     /// Every item opens the feature's one dropdown.
     public func detailView(for itemID: String) -> AnyView { detailView }
 
+    /// Every item's dropdown shows the feature's commands.
+    public func menuItems(for itemID: String) -> [DropdownMenuItem] { menuItems }
+
     /// Every item's dropdown shows all of the feature's history charts.
     public func historyCharts(for itemID: String) -> [HistoryChartSpec] { historyCharts }
 
     /// Every item's Settings page shows the feature's dropdown rows.
     public func settingsView(for itemID: String) -> AnyView? { settingsView }
+
+    /// The items never change on their own.
+    public func observeMenuBarItems(_ onChange: @escaping @MainActor () -> Void) {}
+
+    /// No sections beyond "Dropdown".
+    public func settingsSections(for itemID: String) -> AnyView? { nil }
+
+    /// No page of the feature's own.
+    public var settingsPage: FeatureSettingsPage? { nil }
 
     /// History is keyed by the feature's own id.
     public var historySourceID: FeatureID { Self.id }

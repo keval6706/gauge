@@ -1,10 +1,10 @@
-import Charts
 import SwiftUI
 
-/// The shared Swift Charts body of ``HistoryChart`` and ``MirroredChart``.
+/// The shared body of ``HistoryChart`` and ``MirroredChart``: a filled band and a line per
+/// series, drawn as plain paths (see ``ChartGeometry``).
 ///
-/// The marks are hidden from accessibility; the chart is one VoiceOver element whose value
-/// is the caller's summary of the raw series (not the plotted, stacked or negated values).
+/// The chart is one VoiceOver element whose value is the caller's summary of the raw
+/// series (not the plotted, stacked or negated values).
 struct AreaLineChart: View {
     let points: [StackedPoint]
     let colors: [String: Color]
@@ -15,9 +15,9 @@ struct AreaLineChart: View {
     let summary: [String]
     let isAvailable: Bool
 
-    private func clamped(_ value: Double) -> Double {
-        min(max(value, domain.lowerBound), domain.upperBound)
-    }
+    private static let height: CGFloat = 60
+    private static let lineWidth: CGFloat = 1.5
+    private static let areaOpacity = 0.3
 
     private var accessibilityValue: Text {
         summary.isEmpty
@@ -25,45 +25,78 @@ struct AreaLineChart: View {
             : Text(verbatim: summary.formatted(.list(type: .and, width: .narrow)))
     }
 
+    /// `points` split by series, in the order each series first appears.
+    nonisolated static func grouped(_ points: [StackedPoint]) -> [(series: String, points: [StackedPoint])] {
+        var order: [String] = []
+        var bySeries: [String: [StackedPoint]] = [:]
+        for point in points {
+            if bySeries[point.series] == nil { order.append(point.series) }
+            bySeries[point.series, default: []].append(point)
+        }
+        return order.map { ($0, bySeries[$0] ?? []) }
+    }
+
     var body: some View {
-        Chart {
+        let xDomain = 0...Double(max(sampleCount - 1, 1))
+        ZStack {
             if showsCentreLine {
-                RuleMark(y: .value(Text("Value", bundle: .module), 0))
-                    .foregroundStyle(Color(nsColor: .separatorColor))
-                    .lineStyle(StrokeStyle(lineWidth: 1))
-                    .accessibilityHidden(true)
+                RuleShape(value: 0, domain: domain)
+                    .stroke(Color(nsColor: .separatorColor), lineWidth: 1)
             }
-            ForEach(points, id: \.self) { point in
-                let color = colors[point.series] ?? .accentColor
-                AreaMark(
-                    x: .value(Text("Sample", bundle: .module), point.index),
-                    yStart: .value(Text("Value", bundle: .module), clamped(point.lower)),
-                    yEnd: .value(Text("Value", bundle: .module), clamped(point.upper)),
-                    series: .value(Text("Series", bundle: .module), point.series)
-                )
-                .foregroundStyle(color.opacity(0.3))
-                .interpolationMethod(.monotone)
-                .accessibilityHidden(true)
-                LineMark(
-                    x: .value(Text("Sample", bundle: .module), point.index),
-                    y: .value(Text("Value", bundle: .module), clamped(point.upper)),
-                    series: .value(Text("Series", bundle: .module), point.series)
-                )
-                .foregroundStyle(color)
-                .lineStyle(StrokeStyle(lineWidth: 1.5))
-                .interpolationMethod(.monotone)
-                .accessibilityHidden(true)
+            ForEach(Self.grouped(points), id: \.series) { series, points in
+                let color = colors[series] ?? .accentColor
+                let shape = SeriesShape(points: points, xDomain: xDomain, yDomain: domain)
+                shape.band.fill(color.opacity(Self.areaOpacity))
+                shape.line.stroke(color, style: StrokeStyle(lineWidth: Self.lineWidth, lineJoin: .round))
             }
         }
-        .chartXAxis(.hidden)
-        .chartYAxis(.hidden)
-        .chartLegend(.hidden)
-        .chartXScale(domain: 0...max(sampleCount - 1, 1))
-        .chartYScale(domain: domain)
-        .frame(height: 60)
+        .frame(height: Self.height)
         .dimmedWhenUnavailable(!isAvailable)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(label))
         .accessibilityValue(accessibilityValue)
+    }
+}
+
+/// One series' band (between its lower and upper edges) or the line along its upper edge.
+private struct SeriesShape: Shape {
+    enum Part {
+        case band
+        case line
+    }
+
+    let points: [StackedPoint]
+    let xDomain: ClosedRange<Double>
+    let yDomain: ClosedRange<Double>
+    var part = Part.line
+
+    var band: SeriesShape { SeriesShape(points: points, xDomain: xDomain, yDomain: yDomain, part: .band) }
+    var line: SeriesShape { SeriesShape(points: points, xDomain: xDomain, yDomain: yDomain, part: .line) }
+
+    func path(in rect: CGRect) -> Path {
+        let upper = points.map { place($0.index, $0.upper, in: rect) }
+        switch part {
+        case .line: return ChartGeometry.line(through: upper)
+        case .band: return ChartGeometry.band(upper: upper, lower: points.map { place($0.index, $0.lower, in: rect) })
+        }
+    }
+
+    private func place(_ index: Int, _ value: Double, in rect: CGRect) -> CGPoint {
+        let clamped = min(max(value, yDomain.lowerBound), yDomain.upperBound)
+        return ChartGeometry.point(x: Double(index), y: clamped, xDomain: xDomain, yDomain: yDomain, in: rect)
+    }
+}
+
+/// A horizontal line across the chart at `value`.
+private struct RuleShape: Shape {
+    let value: Double
+    let domain: ClosedRange<Double>
+
+    func path(in rect: CGRect) -> Path {
+        let height = ChartGeometry.point(x: 0, y: value, xDomain: 0...1, yDomain: domain, in: rect).y
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: height))
+        path.addLine(to: CGPoint(x: rect.maxX, y: height))
+        return path
     }
 }

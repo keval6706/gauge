@@ -6,4 +6,6 @@ public enum SystemKitError: Error, Equatable, Sendable {
     case kernel(operation: String, code: Int32)
     /// The SMC does not expose the requested key.
     case keyNotFound(String)
+    /// A command-line tool failed, exited with an error or ran past its time limit.
+    case commandFailed(String)
 }

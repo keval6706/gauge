@@ -16,13 +16,15 @@ struct SettingsView: View {
         case general
         /// A menu bar item, by id.
         case item(String)
+        /// A feature's own page, for features whose items have none.
+        case featurePage(FeatureID)
         case about
     }
 
     /// The sidebar's fixed width, as in System Settings.
     private static let sidebarWidth: CGFloat = 214
-    /// The content's size, below the toolbar: with the unified toolbar the window is
-    /// about 780 × 580. It is fixed, so zoom stays dimmed as in System Settings.
+    /// The content's size, below the toolbar: with the 52 pt unified toolbar the window is
+    /// 780 × 566. It is fixed, so zoom stays dimmed as in System Settings.
     private static let windowSize = CGSize(width: 780, height: 514)
 
     let model: SettingsModel
@@ -42,6 +44,11 @@ struct SettingsView: View {
                 .toolbar(removing: .sidebarToggle)
         } detail: {
             detail
+                // A line always divides the toolbar from the page. macOS draws one only
+                // once the page scrolls under the toolbar; this one sits in the same place.
+                // Below it the grouped form keeps 20 pt above the first card, the same as
+                // its side margins.
+                .overlay(alignment: .top) { Divider() }
         }
         .overlay(alignment: .topLeading) {
             SettingsWindowTracker()
@@ -55,10 +62,14 @@ struct SettingsView: View {
             row(.general)
                 .tag(Pane.general)
             Section("Menu Bar Items") {
-                ForEach(model.entries) { entry in
+                ForEach(model.entries.filter(\.item.hasSettingsPage)) { entry in
                     row(.item(entry.item))
                         .badge(model.isEnabled(entry.item) ? nil : Text("Off"))
                         .tag(Pane.item(entry.id))
+                }
+                ForEach(model.featurePages, id: \.feature.featureID) { feature, page in
+                    row(.page(page))
+                        .tag(Pane.featurePage(feature.featureID))
                 }
             }
             Section("Gauge") {
@@ -105,6 +116,18 @@ struct SettingsView: View {
                     .navigationTitle(Text(entry.item.title))
                     // A fresh form per item, so one page's scroll position isn't reused.
                     .id(id)
+            }
+        case .featurePage(let id):
+            if let page = model.featurePages.first(where: { $0.feature.featureID == id })?.page {
+                Form {
+                    Section {
+                        SettingsPageHeader(appearance: .page(page))
+                    }
+                    page.content
+                }
+                .formStyle(.grouped)
+                .navigationTitle(Text(page.title))
+                .id(id)
             }
         case .about:
             AboutPane()

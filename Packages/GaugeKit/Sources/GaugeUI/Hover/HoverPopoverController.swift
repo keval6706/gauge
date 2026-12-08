@@ -52,6 +52,16 @@ public final class HoverPopoverController<Content: View> {
         }
     }
 
+    /// Released while shown (its view went away without disappearing first): stop watching
+    /// keys and the dropdown, which AppKit would otherwise keep registered for good, and
+    /// close the popover.
+    isolated deinit {
+        pending?.cancel()
+        if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
+        if let dropdownObserver { NotificationCenter.default.removeObserver(dropdownObserver) }
+        popover?.close()
+    }
+
     /// The pointer entered or left the anchor, whose tracking view is `anchor`.
     public func anchorHovered(_ hovering: Bool, anchor: NSView) {
         self.anchor = anchor

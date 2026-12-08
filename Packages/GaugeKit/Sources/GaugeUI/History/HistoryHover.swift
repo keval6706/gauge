@@ -1,4 +1,3 @@
-import Charts
 import GaugeCore
 import Observation
 import SwiftUI
@@ -55,21 +54,20 @@ struct HistoryHover {
 /// left of it in the right half), so it never covers the axis labels.
 struct HistoryHoverLayer: View {
     let model: HistoryChartModel
-    let proxy: ChartProxy
+    /// Where times lie in the plot, which this layer covers exactly.
+    let geometry: HistoryPlotGeometry
     let hover: HistoryHoverTracker
 
     var body: some View {
-        GeometryReader { geometry in
-            let plot = proxy.plotFrame.map { geometry[$0] } ?? .zero
+        let plot = geometry.rect
+        ZStack(alignment: .topLeading) {
             Rectangle().fill(.clear).contentShape(Rectangle())
                 .onContinuousHover { phase in
-                    let time = Self.time(at: phase, plot: plot, proxy: proxy)
+                    let time = time(at: phase)
                     if hover.time != time { hover.time = time }
                 }
-            if let time = hover.time, let current = HistoryHover(model: model, time: time),
-                let ruleX = proxy.position(forX: current.date)
-            {
-                marker(current, ruleX: ruleX, plot: plot)
+            if let time = hover.time, let current = HistoryHover(model: model, time: time) {
+                marker(current, ruleX: geometry.xPosition(of: current.date) - plot.minX, plot: plot)
             }
         }
     }
@@ -88,7 +86,7 @@ struct HistoryHoverLayer: View {
                 .alignmentGuide(.top) { _ in -Self.annotationInset }
         }
         .frame(width: plot.width, height: plot.height, alignment: .topLeading)
-        .offset(x: plot.minX, y: plot.minY)
+        .foregroundStyle(.primary)
         .allowsHitTesting(false)
     }
 
@@ -103,9 +101,9 @@ struct HistoryHoverLayer: View {
     }
 
     /// The hovered time in Unix seconds, or `nil` when the pointer left the plot.
-    private static func time(at phase: HoverPhase, plot: CGRect, proxy: ChartProxy) -> Int64? {
+    private func time(at phase: HoverPhase) -> Int64? {
         guard case .active(let location) = phase else { return nil }
-        return proxy.value(atX: location.x - plot.minX, as: Date.self).map { Int64($0.timeIntervalSince1970) }
+        return geometry.time(atX: location.x + geometry.rect.minX)
     }
 }
 
