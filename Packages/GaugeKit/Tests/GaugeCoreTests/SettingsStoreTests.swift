@@ -50,6 +50,24 @@ import Testing
         #expect(SettingsStore(defaults: d).menuBarOrder.isEmpty)
     }
 
+    @Test func knownDevicesRoundTrip() throws {
+        let (d, name) = try makeDefaults()
+        defer { d.removePersistentDomain(forName: name) }
+        let s = SettingsStore(defaults: d)
+        #expect(s.knownDevices.isEmpty)
+        s.knownDevices = ["00:81:2a:9c:7c:07": KnownDevice(name: "Keval’s Magic Mouse", kind: "mouse")]
+        #expect(SettingsStore(defaults: d).knownDevices["00:81:2a:9c:7c:07"]?.name == "Keval’s Magic Mouse")
+    }
+
+    @Test func unreadableKnownDevicesAreEmpty() throws {
+        let (d, name) = try makeDefaults()
+        defer { d.removePersistentDomain(forName: name) }
+        d.set("x", forKey: "devices.known")
+        #expect(SettingsStore(defaults: d).knownDevices.isEmpty)
+        d.set(Data("not json".utf8), forKey: "devices.known")
+        #expect(SettingsStore(defaults: d).knownDevices.isEmpty)
+    }
+
     @Test func invalidIntervalIsIgnored() throws {
         let (d, name) = try makeDefaults()
         defer { d.removePersistentDomain(forName: name) }

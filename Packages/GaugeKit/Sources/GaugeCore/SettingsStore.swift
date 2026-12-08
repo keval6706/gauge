@@ -1,5 +1,19 @@
 import Foundation
 
+/// A Bluetooth device remembered by ``SettingsStore/knownDevices``.
+public struct KnownDevice: Codable, Sendable, Equatable {
+    /// The device's name, as macOS showed it when last seen.
+    public let name: String
+    /// Its kind, as the Battery feature names it (`mouse`, `headphones`…).
+    public let kind: String
+
+    /// Creates a remembered device.
+    public init(name: String, kind: String) {
+        self.name = name
+        self.kind = kind
+    }
+}
+
 /// Typed, `UserDefaults`-backed user settings.
 @MainActor
 public final class SettingsStore {
@@ -11,6 +25,7 @@ public final class SettingsStore {
     private static let keepsHistoryKey = "history.enabled"
     private static let hasSeenWelcomeKey = "hasSeenWelcome"
     private static let menuBarOrderKey = "menuBar.order"
+    private static let knownDevicesKey = "devices.known"
 
     private let defaults: UserDefaults
 
@@ -103,6 +118,19 @@ public final class SettingsStore {
     public var menuBarOrder: [String] {
         get { defaults.stringArray(forKey: Self.menuBarOrderKey) ?? [] }
         set { defaults.set(newValue, forKey: Self.menuBarOrderKey) }
+    }
+
+    /// Bluetooth devices seen with a battery, by address, so one that is chosen but not
+    /// connected can still be named. Empty when unset or unreadable.
+    public var knownDevices: [String: KnownDevice] {
+        get {
+            guard let data = defaults.data(forKey: Self.knownDevicesKey) else { return [:] }
+            return (try? JSONDecoder().decode([String: KnownDevice].self, from: data)) ?? [:]
+        }
+        set {
+            guard let data = try? JSONEncoder().encode(newValue) else { return }
+            defaults.set(data, forKey: Self.knownDevicesKey)
+        }
     }
 
     /// Whether long-term history is recorded. Defaults to true.
