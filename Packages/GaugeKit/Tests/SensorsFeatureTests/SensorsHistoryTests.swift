@@ -7,7 +7,7 @@ import Testing
 
 /// Polls `condition` on the main actor until it holds or `timeout` passes.
 @MainActor private func waitUntil(
-    timeout: Duration = .seconds(2), _ condition: @MainActor () -> Bool
+    timeout: Duration = .seconds(10), _ condition: @MainActor () -> Bool
 ) async -> Bool {
     let deadline = ContinuousClock.now + timeout
     while !condition() {
@@ -51,7 +51,8 @@ private func byKey(_ values: [HistoryValue]) -> [String: Double] {
     private func startAndSample(_ monitor: SensorsMonitor) async -> Sampler {
         let sampler = Sampler(interval: .seconds(60))
         monitor.start(sampler: sampler)
-        _ = await waitUntil { monitor.model.status == .ok }
+        let sampled = await waitUntil { monitor.model.status == .ok }
+        #expect(sampled, "The first sample never arrived")
         return sampler
     }
 

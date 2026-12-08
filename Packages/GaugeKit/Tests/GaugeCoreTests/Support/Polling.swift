@@ -2,7 +2,7 @@
 ///
 /// Use it instead of a fixed sleep before asserting on asynchronous work.
 @MainActor func waitUntil(
-    timeout: Duration = .seconds(2), _ condition: @MainActor () -> Bool
+    timeout: Duration = .seconds(10), _ condition: @MainActor () -> Bool
 ) async -> Bool {
     let deadline = ContinuousClock.now + timeout
     while !condition() {

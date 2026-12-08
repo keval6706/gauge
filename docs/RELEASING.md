@@ -89,8 +89,11 @@ Push one tag at a time and let its release finish first. Releases run one at a t
 GitHub keeps only the newest waiting run, so tags pushed together can be skipped or get
 build numbers out of order.
 
-A tag with a suffix (`v1.2.0-beta.1`) is published as a GitHub prerelease. Prereleases
-never become the "latest" release, so the update feed doesn't offer them.
+A tag with a suffix (`v1.2.0-beta.1`) is published like any other release: a normal
+GitHub release marked "latest", so everyone on the update feed is offered it. Don't mark a
+release as a prerelease on GitHub: "latest" skips prereleases, so the feed would keep
+serving the release before it (and return 404 if there is none). Gauge has one update
+channel; a separate beta channel would need its own feed.
 
 The workflow sets `CFBundleShortVersionString` from the tag and `CFBundleVersion` from
 `github.run_number`. Sparkle compares `CFBundleVersion`.
