@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import GaugeCore
 import GaugeUI
@@ -111,6 +112,31 @@ final class StatusBarControllerTests {
         #expect(controller.creationLog == ["a2", "a1"])
     }
 
+    /// Opening one dropdown closes any other, so two are never open at once.
+    @Test func openingADropdownClosesTheOtherOne() async {
+        let controller = StatusBarController(
+            features: [ItemsFeature(itemIDs: ["a1", "a2"])], settings: settings, sampler: Sampler(),
+            activator: QuietActivator())
+        controller.reload()
+        // New status items are placed in the menu bar on the next turns of the run loop.
+        try? await Task.sleep(for: .milliseconds(300))
+        controller.toggleDropdown(itemID: "a1")
+        #expect(await settles { controller.shownDropdownIDs == ["a1"] })
+        controller.toggleDropdown(itemID: "a2")
+        #expect(await settles { controller.shownDropdownIDs == ["a2"] })
+        controller.toggleDropdown(itemID: "a2")
+    }
+
+    /// Waits up to two seconds, letting the run loop turn, for `condition` to hold.
+    private func settles(_ condition: () -> Bool) async -> Bool {
+        let deadline = ContinuousClock.now + .seconds(2)
+        while !condition() {
+            guard ContinuousClock.now < deadline else { return false }
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+        return true
+    }
+
     @Test func itemsThatAreNotPresentAreNotShown() {
         let controller = controller([ItemsFeature(itemIDs: ["a1", "a2"], present: ["a1"])])
         controller.reload()
@@ -218,4 +244,12 @@ private final class RecordingFeature: Feature {
     func stop() { stopCount += 1 }
     func detailDidOpen() {}
     func detailDidClose() {}
+}
+
+/// Opens dropdowns without activating the test host or moving focus.
+@MainActor
+private final class QuietActivator: DropdownActivating {
+    func activateApp() {}
+    func makeKey(_ window: NSWindow?) {}
+    func returnFocus() {}
 }

@@ -233,6 +233,17 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         return (popover, controller)
     }
 
+    /// Ids of the items whose dropdown is open; at most one.
+    var shownDropdownIDs: [String] {
+        displayedItemIDs.filter { entries[$0]?.popover.isShown == true }
+    }
+
+    /// Opens or closes the dropdown of the item with `itemID`, as a click on it does.
+    func toggleDropdown(itemID: String) {
+        guard let button = entries[itemID]?.statusItem.button else { return }
+        togglePopover(button)
+    }
+
     @objc private func togglePopover(_ sender: NSStatusBarButton) {
         guard let entry = entries.values.first(where: { $0.statusItem.button === sender }) else {
             return
@@ -240,6 +251,11 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         if entry.popover.isShown {
             entry.popover.performClose(sender)
         } else {
+            // One dropdown at a time: a click on another Gauge item doesn't count as a click
+            // outside a transient popover, so the open one is closed here.
+            for other in entries.values where other.popover.isShown {
+                other.popover.performClose(sender)
+            }
             // Cap the dropdown for the screen this status item is on, not the main screen.
             // Set synchronously on the root view so the popover opens at its final size.
             // History is checked again on every open: the store opens after launch.
