@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.0.0-beta.1] - 2026-12-08
+
 ### Added
 
 - Welcome window on first launch: choose which items go in the menu bar (CPU, Memory and Temperature are on to start with) and whether Gauge launches at login. Items this Mac can't read are greyed out. Settings → General → "Show Welcome window again" reopens it.
@@ -39,3 +41,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Battery: charge in the menu bar (red when low and not on power), and a Battery dropdown with a charge history, health, cycle count, temperature and power details. Shown by default only on Macs with a battery.
 - Temperature unit (Celsius or Fahrenheit) in Settings → General.
 - Added: Sparkle 2.10.1 update checks with consent on second launch; Settings → General → Updates; release workflow producing an unsigned .dmg and an EdDSA-signed appcast.
+
+[Unreleased]: https://github.com/keval6706/gauge/compare/v1.0.0-beta.1...HEAD
+[1.0.0-beta.1]: https://github.com/keval6706/gauge/releases/tag/v1.0.0-beta.1
