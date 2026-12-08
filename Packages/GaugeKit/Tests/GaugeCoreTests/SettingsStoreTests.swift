@@ -34,6 +34,22 @@ import Testing
         #expect(s.temperatureUnit == .celsius)
     }
 
+    @Test func menuBarOrderIsEmptyUntilSavedAndRoundTrips() throws {
+        let (d, name) = try makeDefaults()
+        defer { d.removePersistentDomain(forName: name) }
+        let s = SettingsStore(defaults: d)
+        #expect(s.menuBarOrder.isEmpty)
+        s.menuBarOrder = ["network", "cpu"]
+        #expect(SettingsStore(defaults: d).menuBarOrder == ["network", "cpu"])
+    }
+
+    @Test func menuBarOrderOfTheWrongTypeReadsAsEmpty() throws {
+        let (d, name) = try makeDefaults()
+        defer { d.removePersistentDomain(forName: name) }
+        d.set("cpu", forKey: "menuBar.order")
+        #expect(SettingsStore(defaults: d).menuBarOrder.isEmpty)
+    }
+
     @Test func invalidIntervalIsIgnored() throws {
         let (d, name) = try makeDefaults()
         defer { d.removePersistentDomain(forName: name) }

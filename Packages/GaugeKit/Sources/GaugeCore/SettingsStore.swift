@@ -10,6 +10,7 @@ public final class SettingsStore {
 
     private static let keepsHistoryKey = "history.enabled"
     private static let hasSeenWelcomeKey = "hasSeenWelcome"
+    private static let menuBarOrderKey = "menuBar.order"
 
     private let defaults: UserDefaults
 
@@ -94,6 +95,14 @@ public final class SettingsStore {
             else { return }
             defaults.set(seconds, forKey: Self.intervalKey)
         }
+    }
+
+    /// The menu bar items' ids, left to right, as arranged in Settings. Empty until the
+    /// user moves an item, or when the stored value isn't a list of strings; see
+    /// ``MenuBarOrder`` for how it applies.
+    public var menuBarOrder: [String] {
+        get { defaults.stringArray(forKey: Self.menuBarOrderKey) ?? [] }
+        set { defaults.set(newValue, forKey: Self.menuBarOrderKey) }
     }
 
     /// Whether long-term history is recorded. Defaults to true.
