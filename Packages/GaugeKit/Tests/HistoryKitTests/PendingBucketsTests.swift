@@ -49,6 +49,19 @@ import Testing
         #expect(pending.isEmpty)
     }
 
+    @Test func keepNewestDropsTheOldestBucketStartsAcrossSeries() {
+        var pending = PendingBuckets()
+        for time in stride(from: Int64(100), through: 120, by: 2) {
+            pending.add([HistoryValue("cpu.total", 1)], at: time)
+        }
+        pending.add([HistoryValue("net.up", 1)], at: 100)
+        pending.keepNewest(4)
+        #expect(pending.oldestStart == 114)
+        #expect(pending.newestStart == 120)
+        pending.keepNewest(4)
+        #expect(pending.oldestStart == 114)
+    }
+
     @Test func restoredBucketsMergeWithNewOnes() {
         var pending = PendingBuckets()
         pending.add([HistoryValue("cpu.total", 4)], at: 100)

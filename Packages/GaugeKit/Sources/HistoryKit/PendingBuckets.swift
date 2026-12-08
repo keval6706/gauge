@@ -57,6 +57,13 @@ struct PendingBuckets {
         keep { $0 >= time }
     }
 
+    /// Keeps the buckets of the `count` newest bucket starts, whatever the clock says they are.
+    mutating func keepNewest(_ count: Int) {
+        let starts = Set(buckets.values.flatMap(\.keys))
+        guard starts.count > count, let cutoff = starts.sorted().suffix(count).first else { return }
+        dropOlder(than: cutoff)
+    }
+
     /// Removes buckets that start after `time`.
     mutating func dropNewer(than time: Int64) {
         keep { $0 <= time }

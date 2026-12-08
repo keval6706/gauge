@@ -39,6 +39,25 @@ final class DeviceBatteryModelTests {
         #expect(settings.knownDevices[Fixture.mouseAddress] == KnownDevice(name: Fixture.mouseName, kind: "mouse"))
     }
 
+    /// Devices seen once and never chosen must not pile up in the saved settings for good.
+    @Test func rememberedDevicesAreCappedKeepingChosenAndConnectedOnes() async {
+        let chosenAway = "aa:aa:aa:aa:aa:aa"
+        var seeded = [chosenAway: KnownDevice(name: "Away Keyboard", kind: "keyboard")]
+        for index in 0..<(DeviceBatteryModel.maxRemembered + 8) {
+            seeded[String(format: "00:00:00:00:00:%02x", index)] = KnownDevice(name: "Old \(index)", kind: "other")
+        }
+        settings.knownDevices = seeded
+        reader.reportData = Fixture.report(connected: [Fixture.mouse])
+        reader.hid = [Fixture.mouseHID()]
+        let model = makeModel()
+        model.setChosen(true, chosenAway)
+        await model.refresh(forceReport: false)
+        let known = settings.knownDevices
+        #expect(known.count == DeviceBatteryModel.maxRemembered)
+        #expect(known[chosenAway] != nil)
+        #expect(known[Fixture.mouseAddress] != nil)
+    }
+
     @Test func chosenButDisconnectedDeviceIsNamedButNotPresent() async throws {
         settings.knownDevices = [Fixture.mouseAddress: KnownDevice(name: Fixture.mouseName, kind: "mouse")]
         let model = makeModel()

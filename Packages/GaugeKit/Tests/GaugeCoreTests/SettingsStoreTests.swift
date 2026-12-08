@@ -59,6 +59,20 @@ import Testing
         #expect(SettingsStore(defaults: d).knownDevices["00:81:2a:9c:7c:07"]?.name == "Keval’s Magic Mouse")
     }
 
+    /// The decoded devices are kept between reads, so a write from another store must still show.
+    @Test func knownDevicesFollowAnotherStoresWrites() throws {
+        let (d, name) = try makeDefaults()
+        defer { d.removePersistentDomain(forName: name) }
+        let reader = SettingsStore(defaults: d)
+        let writer = SettingsStore(defaults: d)
+        writer.knownDevices = ["a": KnownDevice(name: "One", kind: "mouse")]
+        #expect(reader.knownDevices["a"]?.name == "One")
+        writer.knownDevices = ["a": KnownDevice(name: "Two", kind: "mouse")]
+        #expect(reader.knownDevices["a"]?.name == "Two")
+        d.removeObject(forKey: "devices.known")
+        #expect(reader.knownDevices.isEmpty)
+    }
+
     @Test func unreadableKnownDevicesAreEmpty() throws {
         let (d, name) = try makeDefaults()
         defer { d.removePersistentDomain(forName: name) }

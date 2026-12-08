@@ -28,8 +28,11 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
     private var entries: [String: Entry] = [:]
     /// Ids of the shown items, left to right.
     private(set) var displayedItemIDs: [String] = []
-    /// Ids of every status item created so far, oldest first, so tests can check the order.
+    /// Ids of the status items created most recently, oldest first, so tests can check the
+    /// order. Capped: the menu bar is rebuilt whenever a device connects or goes away.
     private(set) var creationLog: [String] = []
+    /// The most ids kept in ``creationLog``.
+    static let creationLogLimit = 64
     private var startedFeatures: Set<FeatureID> = []
     /// Whether the shown items changed while a dropdown was open, to rebuild once it closes.
     private var isRebuildPending = false
@@ -140,7 +143,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         entries[item.id] = Entry(
             feature: feature, itemID: item.id, statusItem: statusItem, hostingView: hostingView,
             popover: popover, popoverContent: popoverContent)
-        creationLog.append(item.id)
+        creationLog = Array((creationLog + [item.id]).suffix(Self.creationLogLimit))
     }
 
     /// Removes every feature status item.

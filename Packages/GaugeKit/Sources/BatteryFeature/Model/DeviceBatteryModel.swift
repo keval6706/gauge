@@ -12,6 +12,9 @@ import Observation
 final class DeviceBatteryModel {
     /// How often the Bluetooth report is read at most.
     static let reportInterval: Duration = .seconds(30)
+    /// The most devices remembered at once. Past it, devices that are neither connected nor
+    /// chosen are forgotten, so the saved list can't grow for good.
+    static let maxRemembered = 32
 
     /// The connected devices that report a level, sorted by name.
     private(set) var connected: [DeviceBattery] = []
@@ -105,9 +108,10 @@ final class DeviceBatteryModel {
     /// Lists the connected devices from the last report and the current accessory levels,
     /// and tells the app when a device came, went or was renamed.
     private func update() {
-        let known = settings.knownDevices.mapValues { (name: $0.name, kind: DeviceKind(rawValue: $0.kind) ?? .other) }
+        let saved = settings.knownDevices
+        let known = saved.mapValues { (name: $0.name, kind: DeviceKind(rawValue: $0.kind) ?? .other) }
         let devices = DeviceBatteryParser.devices(report: report, hid: reader.hidBatteries(), known: known)
-        remember(devices)
+        remember(devices, saved: saved)
         let changed = devices.map(Self.identity) != connected.map(Self.identity)
         connected = devices
         if changed { onChange?() }
@@ -119,12 +123,18 @@ final class DeviceBatteryModel {
     }
 
     /// Saves the name and kind of every connected device, so a chosen one can be named
-    /// while it is away.
-    private func remember(_ devices: [DeviceBattery]) {
-        var known = settings.knownDevices
+    /// while it is away, and forgets the oldest-sorting unused ones past ``maxRemembered``.
+    private func remember(_ devices: [DeviceBattery], saved: [String: KnownDevice]) {
+        var known = saved
         for device in devices {
             known[device.id] = KnownDevice(name: device.name, kind: device.kind.rawValue)
         }
-        if known != settings.knownDevices { settings.knownDevices = known }
+        let excess = known.count - Self.maxRemembered
+        if excess > 0 {
+            let connected = Set(devices.map(\.id))
+            let unused = known.keys.filter { !connected.contains($0) && !isChosen($0) }.sorted()
+            for id in unused.prefix(excess) { known[id] = nil }
+        }
+        if known != saved { settings.knownDevices = known }
     }
 }

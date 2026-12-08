@@ -28,6 +28,9 @@ public final class SettingsStore {
     private static let knownDevicesKey = "devices.known"
 
     private let defaults: UserDefaults
+    /// The last decoded ``knownDevices`` and the data they came from, so reading them on
+    /// every sampler tick doesn't decode JSON each time.
+    private var decodedKnownDevices: (data: Data, devices: [String: KnownDevice])?
 
     /// Creates a store reading and writing `defaults`.
     public init(defaults: UserDefaults = .standard) {
@@ -125,7 +128,11 @@ public final class SettingsStore {
     public var knownDevices: [String: KnownDevice] {
         get {
             guard let data = defaults.data(forKey: Self.knownDevicesKey) else { return [:] }
-            return (try? JSONDecoder().decode([String: KnownDevice].self, from: data)) ?? [:]
+            // Compared by content, so a write through another store or `defaults` still shows.
+            if let decoded = decodedKnownDevices, decoded.data == data { return decoded.devices }
+            let devices = (try? JSONDecoder().decode([String: KnownDevice].self, from: data)) ?? [:]
+            decodedKnownDevices = (data, devices)
+            return devices
         }
         set {
             guard let data = try? JSONEncoder().encode(newValue) else { return }

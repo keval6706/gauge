@@ -68,6 +68,17 @@ final class StatusBarControllerTests {
         #expect(controller.creationLog == ["b1", "a2", "a1"])
     }
 
+    /// Every rebuild logs its items; the log must not grow for as long as Gauge runs.
+    @Test func creationLogKeepsOnlyTheLatestItems() {
+        let controller = controller([ItemsFeature(itemIDs: ["a1", "a2"])])
+        for round in 0..<StatusBarController.creationLogLimit {
+            settings.setEnabled(round.isMultiple(of: 2), itemID: "a1")
+            controller.reload()
+        }
+        #expect(controller.creationLog.count == StatusBarController.creationLogLimit)
+        #expect(controller.creationLog.last == "a2")
+    }
+
     /// Turning an item on later rebuilds every item, so it lands in its place, not at the left.
     @Test func turningAnItemOnLaterRebuildsAllItemsInOrder() {
         let controller = controller([

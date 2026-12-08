@@ -124,6 +124,28 @@ import Testing
         #expect(recorder.pending.isEmpty)
     }
 
+    /// A write that hangs neither fails nor finishes, so only a cap on every tick bounds the buffer.
+    @Test func bufferIsCappedWhileAWriteHangs() async throws {
+        let clock = ManualClock(now: recorderTestStart)
+        let source = FakeSource()
+        let store = GatedStore(firstWriteFails: false)
+        let recorder = HistoryRecorder(sources: [source], store: store, clock: clock.historyClock, isEnabled: true)
+        for index in 0..<400 {
+            if index > 0 { clock.advance(by: 2) }
+            source.enqueue(upload(1))
+            await recorder.tick()
+            if index + 1 == HistoryRecorder.flushEveryTicks {
+                while !store.isWriteInFlight { await Task.yield() }
+            }
+        }
+        let oldest = try #require(recorder.pending.oldestStart)
+        let newest = try #require(recorder.pending.newestStart)
+        #expect(newest - oldest <= HistoryRecorder.maxBufferedSeconds)
+        store.openGate()
+        await recorder.waitForQueuedWork()
+        #expect(!store.gateTimedOut)
+    }
+
     @Test func disablingDeletesHistoryAndStopsRecording() async throws {
         try await withTemporaryDirectory { directory in
             let clock = ManualClock(now: recorderTestStart)

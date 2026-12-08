@@ -26,6 +26,9 @@ public final class HistoryRecorder {
     public static let flushEveryTicks = 15
     /// The most history kept in memory while writes fail.
     public static let maxBufferedSeconds: Int64 = 600
+    /// The most 2-second buckets kept in memory, as many as fill ``maxBufferedSeconds``. Counted,
+    /// not timed, so a clock that jumps forward doesn't drop readings that are still to be written.
+    static let maxBufferedBuckets = Int(maxBufferedSeconds / HistoryRange.hour.resolution)
     /// Clock changes up to this many seconds (such as NTP slews) are ignored.
     public static let clockJumpTolerance: Int64 = 60
 
@@ -203,6 +206,9 @@ public final class HistoryRecorder {
         }
         pending.add(values, at: now)
         if isWriteFailing { pending.dropOlder(than: now - Self.maxBufferedSeconds) }
+        // Always, by count: a write that hangs never reports a failure, and the buffer would
+        // grow for as long as it does.
+        pending.keepNewest(Self.maxBufferedBuckets)
         lastTickTime = now
         ticksSinceFlush += 1
         if ticksSinceFlush >= Self.flushEveryTicks {
