@@ -26,8 +26,9 @@ final class SettingsModel {
     /// Sampling intervals offered in Settings, in seconds.
     static let intervalChoices = [1, 2, 5]
 
-    /// Every menu bar item of the features that can run on this Mac, in menu bar order.
-    let entries: [Entry]
+    /// Every menu bar item of the features that can run on this Mac, shown or not, in menu
+    /// bar order: the order saved in Settings, or feature order until the user moves one.
+    private(set) var entries: [Entry]
 
     @ObservationIgnored private let settings: SettingsStore
     @ObservationIgnored private let sampler: Sampler
@@ -77,9 +78,11 @@ final class SettingsModel {
         features: [any Feature], settings: SettingsStore, sampler: Sampler,
         controller: StatusBarController, historyRecorder: HistoryRecorder
     ) {
-        self.entries = features.filter(\.isAvailable).flatMap { feature in
-            feature.menuBarItems.map { Entry(item: $0, feature: feature) }
-        }
+        self.entries = MenuBarOrder.arrange(
+            features.filter(\.isAvailable).flatMap { feature in
+                feature.menuBarItems.map { Entry(item: $0, feature: feature) }
+            },
+            id: \.id, savedOrder: settings.menuBarOrder)
         self.settings = settings
         self.sampler = sampler
         self.controller = controller
@@ -118,6 +121,18 @@ final class SettingsModel {
             settings.setEnabled(isOn, itemID: entry.id)
             enabled[entry.id] = isOn
         }
+        controller.reload()
+    }
+
+    /// Moves the item with `id` to where the item `target` is, as when its row is dragged
+    /// onto that row, saves the new order and redraws the menu bar. Hidden items keep
+    /// their place in the order. Unknown ids are ignored.
+    func moveItem(_ id: String, onto target: String) {
+        let order = entries.map(\.id)
+        let moved = MenuBarOrder.moving(id, onto: target, in: order)
+        guard moved != order else { return }
+        settings.menuBarOrder = moved
+        entries = MenuBarOrder.arrange(entries, id: \.id, savedOrder: moved)
         controller.reload()
     }
 

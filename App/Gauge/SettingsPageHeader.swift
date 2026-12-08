@@ -12,7 +12,7 @@ struct SettingsPageAppearance {
 
     static let general = SettingsPageAppearance(
         title: Text("General"), symbolName: "gearshape", tint: .gray,
-        description: Text("Startup, refresh rate, units and updates."))
+        description: Text("Startup, menu bar order, refresh rate, units and updates."))
 
     static let about = SettingsPageAppearance(
         title: Text("About"), symbolName: "info.circle", tint: .gray,

@@ -32,12 +32,12 @@ public enum MenuBarOrder {
     /// either id is missing or they are the same.
     public static func moving(_ id: String, onto target: String, in order: [String]) -> [String] {
         guard id != target,
-            let from = order.firstIndex(of: id),
-            let to = order.firstIndex(of: target)
+            let source = order.firstIndex(of: id),
+            let destination = order.firstIndex(of: target)
         else { return order }
         var moved = order
-        moved.remove(at: from)
-        moved.insert(id, at: to)
+        moved.remove(at: source)
+        moved.insert(id, at: destination)
         return moved
     }
 }

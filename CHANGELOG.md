@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Settings → General lists every menu bar item under Menu Bar Order. Drag an item onto another to move it, and the menu bar and the Settings sidebar follow. Items that are off stay in the list, dimmed, and keep their place for when they are turned on. VoiceOver users can use the Move Left and Move Right actions.
+
 ### Fixed
 
 - The Settings window no longer leaves an empty band under the page name: its toolbar is 52 pt high, as in System Settings, instead of 66 pt. A line now always divides the toolbar from the page, and the first card sits 20 pt below it, the same as its side margins.

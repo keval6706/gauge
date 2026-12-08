@@ -61,24 +61,26 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         settingsOpener.request()
     }
 
-    /// Re-reads settings: shows the enabled items in feature order, restyles them, and
-    /// starts or stops each feature depending on whether any of its items is shown.
+    /// Re-reads settings: shows the enabled items in the order saved in Settings (feature
+    /// order until the user moves one), restyles them, and starts or stops each feature
+    /// depending on whether any of its items is shown.
     ///
-    /// macOS puts each new status item to the left of the existing ones, so when the set of
-    /// shown items changes, every item is removed and created again right to left. An item
-    /// turned on later then lands in its place instead of at the far left.
+    /// macOS puts each new status item to the left of the existing ones, so when the shown
+    /// items or their order change, every item is removed and created again right to left.
+    /// An item turned on later then lands in its place instead of at the far left.
     func reload() {
         #if DEBUG
             defer { runHistoryHoverDemoIfAsked() }
         #endif
-        var wanted: [(item: MenuBarItem, feature: any Feature)] = []
+        var shown: [(item: MenuBarItem, feature: any Feature)] = []
         for feature in features where feature.isAvailable {
-            let shown = feature.menuBarItems.filter {
+            let items = feature.menuBarItems.filter {
                 settings.isEnabled(itemID: $0.id, default: $0.defaultEnabled)
             }
-            wanted += shown.map { ($0, feature) }
-            setRunning(!shown.isEmpty, feature)
+            shown += items.map { ($0, feature) }
+            setRunning(!items.isEmpty, feature)
         }
+        let wanted = MenuBarOrder.arrange(shown, id: \.item.id, savedOrder: settings.menuBarOrder)
         let wantedIDs = wanted.map(\.item.id)
         if wantedIDs == displayedItemIDs {
             for (item, _) in wanted { restyle(item) }

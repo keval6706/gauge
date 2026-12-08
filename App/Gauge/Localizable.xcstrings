@@ -34,6 +34,9 @@
     "Clear all recorded history?" : {
 
     },
+    "Drag an item to move it. Items that are off are dimmed and keep their place." : {
+
+    },
     "Dropdown" : {
 
     },
@@ -85,10 +88,19 @@
     "Menu Bar Items" : {
 
     },
+    "Menu Bar Order" : {
+
+    },
     "Menu Bar Style" : {
 
     },
     "Menu bar preview" : {
+
+    },
+    "Move Left" : {
+
+    },
+    "Move Right" : {
 
     },
     "Off" : {
@@ -124,7 +136,7 @@
     "Startup disk space and mounted volumes." : {
 
     },
-    "Startup, refresh rate, units and updates." : {
+    "Startup, menu bar order, refresh rate, units and updates." : {
 
     },
     "Stored only on this Mac, for up to 30 days." : {

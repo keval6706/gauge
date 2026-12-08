@@ -81,6 +81,28 @@ final class StatusBarControllerTests {
         #expect(controller.creationLog == ["b1", "a2", "b1", "a2", "a1"])
     }
 
+    /// Items follow the order saved in Settings, across features, and still skip hidden ones.
+    @Test func showsItemsInTheSavedOrder() {
+        let controller = controller([
+            ItemsFeature(itemIDs: ["a1", "a2"]), ItemsFeature(itemIDs: ["b1"]),
+        ])
+        settings.menuBarOrder = ["b1", "a2", "a1"]
+        settings.setEnabled(false, itemID: "a2")
+        controller.reload()
+        #expect(controller.displayedItemIDs == ["b1", "a1"])
+        #expect(controller.creationLog == ["a1", "b1"])
+    }
+
+    /// A new order rebuilds the items, even though the same ones are shown.
+    @Test func changingTheOrderRebuildsTheItems() {
+        let controller = controller([ItemsFeature(itemIDs: ["a1", "a2"])])
+        controller.reload()
+        settings.menuBarOrder = ["a2", "a1"]
+        controller.reload()
+        #expect(controller.displayedItemIDs == ["a2", "a1"])
+        #expect(controller.creationLog == ["a2", "a1", "a1", "a2"])
+    }
+
     @Test func reloadWithTheSameItemsKeepsTheStatusItems() {
         let controller = controller([ItemsFeature(itemIDs: ["a1", "a2"])])
         controller.reload()
