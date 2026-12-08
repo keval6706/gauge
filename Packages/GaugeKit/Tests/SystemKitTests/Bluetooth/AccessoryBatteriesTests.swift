@@ -56,6 +56,17 @@ import Testing
         #expect(ContinuousClock.now - started < .seconds(5))
     }
 
+    /// A command that ignores being asked to stop, with a child still holding its output,
+    /// is given up on rather than waited for.
+    @Test func givesUpOnACommandThatIgnoresStopping() async {
+        let started = ContinuousClock.now
+        await #expect(throws: SystemKitError.self) {
+            try await BluetoothReport.run(
+                executable: "/bin/sh", arguments: ["-c", "trap '' TERM; sleep 30"], timeout: .milliseconds(200))
+        }
+        #expect(ContinuousClock.now - started < .seconds(5))
+    }
+
     @Test func aFailingCommandThrows() async {
         await #expect(throws: SystemKitError.self) {
             try await BluetoothReport.run(executable: "/usr/bin/false", arguments: [], timeout: .seconds(5))

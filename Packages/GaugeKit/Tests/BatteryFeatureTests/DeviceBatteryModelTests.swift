@@ -1,5 +1,6 @@
 import Foundation
 import GaugeCore
+import SystemKit
 import Testing
 
 @testable import BatteryFeature
@@ -90,6 +91,61 @@ final class DeviceBatteryModelTests {
         #expect(model.connected.first?.level == 0.4)
     }
 
+    /// A sampler tick never waits for the Bluetooth report: accessory levels update at once,
+    /// and the report is applied when it arrives.
+    @Test func aSlowReportDoesNotHoldUpARefresh() async {
+        settings.knownDevices = [Fixture.mouseAddress: KnownDevice(name: Fixture.mouseName, kind: "mouse")]
+        let slow = SlowDeviceBatteryReader(hid: [Fixture.mouseHID()])
+        let model = DeviceBatteryModel(reader: slow, settings: settings)
+        let started = ContinuousClock.now
+        await model.refresh(forceReport: true, waitForReport: false)
+        #expect(ContinuousClock.now - started < .seconds(1))
+        #expect(model.connected.map(\.level) == [0.5])
+    }
+
+    /// When the report can't be read, devices only it reports (AirPods) go away rather than
+    /// keep their last levels; accessories the driver reports stay.
+    @Test func aFailedReportDropsReportOnlyDevices() async {
+        reader.reportData = Fixture.report(connected: [Fixture.mouse, Fixture.buds()])
+        reader.hid = [Fixture.mouseHID()]
+        let model = makeModel()
+        await model.refresh(forceReport: true)
+        #expect(model.connected.map(\.id).sorted() == [Fixture.mouseAddress, Fixture.budsAddress].sorted())
+        reader.reportData = nil
+        await model.refresh(forceReport: true)
+        #expect(model.connected.map(\.id) == [Fixture.mouseAddress])
+    }
+
+    /// An accessory that reconnects before the next report keeps the name and kind it was
+    /// remembered by, instead of "Bluetooth Device".
+    @Test func reconnectingAccessoryKeepsItsRememberedName() async throws {
+        let known = KnownDevice(name: Fixture.mouseName, kind: "mouse")
+        settings.knownDevices = [Fixture.mouseAddress: known]
+        reader.reportData = Fixture.report(connected: [])
+        reader.hid = [Fixture.mouseHID()]
+        let model = makeModel()
+        await model.refresh(forceReport: true)
+        let mouse = try #require(model.connected.first)
+        #expect(mouse.name == Fixture.mouseName)
+        #expect(mouse.kind == .mouse)
+        #expect(settings.knownDevices[Fixture.mouseAddress] == known)
+    }
+
+    /// A device's name changing (the report naming an accessory first seen through the
+    /// driver) redraws its menu bar item.
+    @Test func renamingADeviceFiresOnChange() async {
+        reader.reportData = Fixture.report(connected: [])
+        reader.hid = [Fixture.mouseHID()]
+        let model = makeModel()
+        await model.refresh(forceReport: true)
+        var changes = 0
+        model.onChange = { changes += 1 }
+        reader.reportData = Fixture.report(connected: [Fixture.mouse])
+        await model.refresh(forceReport: true)
+        #expect(changes == 1)
+        #expect(model.connected.first?.name == Fixture.mouseName)
+    }
+
     @Test func choosingADeviceFiresOnChange() {
         let model = makeModel()
         var changes = 0
@@ -146,5 +202,17 @@ final class DeviceSettingsRowsTests {
         model.setChosen(true, Fixture.mouseAddress)
         #expect(DeviceSettingsRows.rows(devices: model, settings: settings).map(\.id) == [Fixture.mouseAddress])
         #expect(model.isChosen(Fixture.mouseAddress))
+    }
+}
+
+/// A reader whose Bluetooth report takes 30 seconds, like a hung `system_profiler`.
+private struct SlowDeviceBatteryReader: DeviceBatteryReading {
+    let hid: [HIDAccessoryBattery]
+
+    func hidBatteries() -> [HIDAccessoryBattery] { hid }
+
+    func report() async -> Data? {
+        try? await Task.sleep(for: .seconds(30))
+        return nil
     }
 }

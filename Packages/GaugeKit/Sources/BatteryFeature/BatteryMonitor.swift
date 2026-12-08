@@ -219,7 +219,8 @@ public final class BatteryMonitor: Feature {
     private func sample(forceReport: Bool) async {
         if hasBattery { await model.sample() }
         if forceReport || isDetailOpen || !devices.chosenIDs.isEmpty {
-            await devices.refresh(forceReport: forceReport)
+            // Never wait for the Bluetooth report here: every feature shares the sampler.
+            await devices.refresh(forceReport: forceReport, waitForReport: false)
         }
     }
 

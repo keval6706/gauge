@@ -127,6 +127,24 @@ final class StatusBarControllerTests {
         controller.toggleDropdown(itemID: "a2")
     }
 
+    /// A device coming or going while a dropdown is open waits for it to close, instead of
+    /// rebuilding the menu bar under it and closing it.
+    @Test func itemsChangingWhileADropdownIsOpenWaitForItToClose() async {
+        let feature = ItemsFeature(itemIDs: ["a1", "a2"], present: ["a1"])
+        let controller = StatusBarController(
+            features: [feature], settings: settings, sampler: Sampler(), activator: QuietActivator())
+        controller.reload()
+        try? await Task.sleep(for: .milliseconds(300))
+        controller.toggleDropdown(itemID: "a1")
+        #expect(await settles { controller.shownDropdownIDs == ["a1"] })
+        feature.present = ["a1", "a2"]
+        feature.itemsChanged()
+        #expect(controller.shownDropdownIDs == ["a1"])
+        #expect(controller.displayedItemIDs == ["a1"])
+        controller.toggleDropdown(itemID: "a1")
+        #expect(await settles { controller.displayedItemIDs == ["a1", "a2"] })
+    }
+
     /// Waits up to two seconds, letting the run loop turn, for `condition` to hold.
     private func settles(_ condition: () -> Bool) async -> Bool {
         let deadline = ContinuousClock.now + .seconds(2)

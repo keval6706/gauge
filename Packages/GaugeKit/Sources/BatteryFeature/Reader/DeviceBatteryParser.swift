@@ -20,8 +20,11 @@ enum DeviceBatteryParser {
     }
 
     /// Connected devices with a usable level, sorted by name. An unreadable or missing
-    /// `report` still lists the HID accessories, under their driver's name.
-    static func devices(report: Data?, hid: [HIDAccessoryBattery]) -> [DeviceBattery] {
+    /// `report` still lists the HID accessories, under the name and kind in `known` (what
+    /// earlier reports said, by address), else their driver's name.
+    static func devices(
+        report: Data?, hid: [HIDAccessoryBattery], known: [String: (name: String, kind: DeviceKind)] = [:]
+    ) -> [DeviceBattery] {
         let connected = report.map(connectedDevices) ?? []
         let hidByAddress = Dictionary(hid.map { ($0.address, $0) }, uniquingKeysWith: { first, _ in first })
         var devices = connected.compactMap { device in
@@ -32,9 +35,11 @@ enum DeviceBatteryParser {
         }
         let reported = Set(connected.map(\.address))
         devices += hid.filter { !reported.contains($0.address) }.compactMap { accessory in
-            DeviceBattery(
-                id: accessory.address, name: accessory.product.isEmpty ? genericName : accessory.product,
-                kind: .other, main: fraction(accessory))
+            let remembered = known[accessory.address]
+            return DeviceBattery(
+                id: accessory.address,
+                name: remembered?.name ?? (accessory.product.isEmpty ? genericName : accessory.product),
+                kind: remembered?.kind ?? .other, main: fraction(accessory))
         }
         return devices.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }

@@ -24,6 +24,8 @@ final class DeviceBatteryModel {
     @ObservationIgnored private let now: () -> ContinuousClock.Instant
     @ObservationIgnored private var report: Data?
     @ObservationIgnored private var reportTime: ContinuousClock.Instant?
+    /// The report being read, if one is.
+    @ObservationIgnored private var reportTask: Task<Void, Never>?
     /// Bumped by `setChosen`, so views reading ``chosenIDs`` update.
     private var choiceStamp = 0
 
@@ -74,17 +76,46 @@ final class DeviceBatteryModel {
     }
 
     /// Reads the levels again, and the Bluetooth report too if it is old or `forceReport`.
-    /// A failed report keeps the last one.
-    func refresh(forceReport: Bool) async {
-        if forceReport || reportTime.map({ now() - $0 >= Self.reportInterval }) ?? true {
+    ///
+    /// The report runs in the background, one at a time; with `waitForReport` false (a
+    /// sampler tick), the levels are updated at once and the report is applied when it
+    /// arrives. A failed report drops the last one, so devices only it reported (AirPods)
+    /// go away instead of showing old levels.
+    func refresh(forceReport: Bool, waitForReport: Bool = true) async {
+        let isDue = reportTime.map { now() - $0 >= Self.reportInterval } ?? true
+        if (forceReport || isDue) && reportTask == nil {
             reportTime = now()
-            if let fresh = await reader.report() { report = fresh }
+            let reader = reader
+            reportTask = Task { [weak self] in
+                let fresh = await reader.report()
+                self?.apply(report: fresh)
+            }
         }
-        let devices = DeviceBatteryParser.devices(report: report, hid: reader.hidBatteries())
+        if waitForReport, let reportTask { await reportTask.value }
+        update()
+    }
+
+    /// Takes a finished report, or its failure, and lists the devices again.
+    private func apply(report fresh: Data?) {
+        report = fresh
+        reportTask = nil
+        update()
+    }
+
+    /// Lists the connected devices from the last report and the current accessory levels,
+    /// and tells the app when a device came, went or was renamed.
+    private func update() {
+        let known = settings.knownDevices.mapValues { (name: $0.name, kind: DeviceKind(rawValue: $0.kind) ?? .other) }
+        let devices = DeviceBatteryParser.devices(report: report, hid: reader.hidBatteries(), known: known)
         remember(devices)
-        let changed = devices.map(\.id) != connected.map(\.id)
+        let changed = devices.map(Self.identity) != connected.map(Self.identity)
         connected = devices
         if changed { onChange?() }
+    }
+
+    /// What a menu bar item shows of a device apart from its level.
+    private static func identity(_ device: DeviceBattery) -> [String] {
+        [device.id, device.name, device.kind.rawValue]
     }
 
     /// Saves the name and kind of every connected device, so a chosen one can be named

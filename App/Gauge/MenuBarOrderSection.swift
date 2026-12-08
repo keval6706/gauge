@@ -153,11 +153,13 @@ private struct MenuBarOrderRow: View {
 
     var body: some View {
         let appearance = SettingsPageAppearance.item(entry.item)
+        // A chosen device that isn't connected is dimmed like an item that is off.
+        let isActive = isEnabled && entry.item.isPresent
         HStack(spacing: 8) {
             SidebarIcon(symbolName: appearance.symbolName, tint: appearance.tint)
-                .saturation(isEnabled ? 1 : 0)
+                .saturation(isActive ? 1 : 0)
             appearance.title
-                .foregroundStyle(isEnabled ? .primary : .secondary)
+                .foregroundStyle(isActive ? .primary : .secondary)
             Spacer()
             if !entry.item.isPresent {
                 Text("Not Connected")
@@ -170,7 +172,7 @@ private struct MenuBarOrderRow: View {
                 .foregroundStyle(.tertiary)
                 .accessibilityHidden(true)
         }
-        .opacity(isEnabled ? 1 : Self.offOpacity)
+        .opacity(isActive ? 1 : Self.offOpacity)
         .accessibilityElement(children: .combine)
     }
 

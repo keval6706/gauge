@@ -31,6 +31,8 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
     /// Ids of every status item created so far, oldest first, so tests can check the order.
     private(set) var creationLog: [String] = []
     private var startedFeatures: Set<FeatureID> = []
+    /// Whether the shown items changed while a dropdown was open, to rebuild once it closes.
+    private var isRebuildPending = false
     /// Shown only while no feature item is, so Settings and Quit stay reachable.
     private var fallback: FallbackStatusItem?
     private let settingsOpener = SettingsOpener()
@@ -93,7 +95,11 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         }
         let wanted = MenuBarOrder.arrange(shown, id: \.item.id, savedOrder: settings.menuBarOrder)
         let wantedIDs = wanted.map(\.item.id)
-        if wantedIDs == displayedItemIDs {
+        // Rebuilding closes every dropdown, so while one is open the new items wait for it
+        // to close (`popoverDidClose`), and the shown ones are only restyled.
+        let isDropdownOpen = entries.values.contains { $0.popover.isShown }
+        isRebuildPending = wantedIDs != displayedItemIDs && isDropdownOpen
+        if wantedIDs == displayedItemIDs || isDropdownOpen {
             for (item, _) in wanted { restyle(item) }
             entries.values.forEach(refreshHistoryHover)
         } else {
@@ -332,6 +338,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
     func popoverDidClose(_ notification: Notification) {
         guard let popover = notification.object as? NSPopover else { return }
         feature(for: popover)?.detailDidClose()
+        if isRebuildPending { reload() }
         // Wait a turn: a click on another Gauge item closes this dropdown first and opens
         // its own right after, and focus should stay with Gauge then.
         Task { @MainActor [weak self] in
