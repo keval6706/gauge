@@ -37,6 +37,9 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
     private let activator: any DropdownActivating
     /// Hosts `SettingsOpenerView`; it lives in whichever status item button exists.
     private let settingsHelper: NSHostingView<SettingsOpenerView>
+    /// Called after the menu bar reloads because a feature's items changed on their own,
+    /// so Settings can list them too.
+    var onItemsChange: (@MainActor () -> Void)?
     /// Records history; nil when the dropdowns never show it.
     private let historyRecorder: HistoryRecorder?
     /// The range picked in any history popover, kept for the session.
@@ -54,6 +57,13 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         self.settingsHelper = NSHostingView(rootView: SettingsOpenerView(opener: settingsOpener))
         super.init()
         settingsHelper.frame = .zero
+        for feature in features {
+            feature.observeMenuBarItems { [weak self] in
+                guard let self else { return }
+                self.reload()
+                self.onItemsChange?()
+            }
+        }
     }
 
     /// Opens Settings in front of other apps, from AppKit code.
@@ -61,9 +71,10 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         settingsOpener.request()
     }
 
-    /// Re-reads settings: shows the enabled items in the order saved in Settings (feature
-    /// order until the user moves one), restyles them, and starts or stops each feature
-    /// depending on whether any of its items is shown.
+    /// Re-reads settings: shows the enabled items that are present in the order saved in
+    /// Settings (feature order until the user moves one), restyles them, and starts or stops
+    /// each feature depending on whether any of its items is enabled. A feature keeps
+    /// running while its enabled items are away, so it notices them come back.
     ///
     /// macOS puts each new status item to the left of the existing ones, so when the shown
     /// items or their order change, every item is removed and created again right to left.
@@ -77,7 +88,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
             let items = feature.menuBarItems.filter {
                 settings.isEnabled(itemID: $0.id, default: $0.defaultEnabled)
             }
-            shown += items.map { ($0, feature) }
+            shown += items.filter(\.isPresent).map { ($0, feature) }
             setRunning(!items.isEmpty, feature)
         }
         let wanted = MenuBarOrder.arrange(shown, id: \.item.id, savedOrder: settings.menuBarOrder)

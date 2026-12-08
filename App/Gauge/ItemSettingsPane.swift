@@ -47,6 +47,9 @@ struct ItemSettingsPane: View {
                     settingsView
                 }
             }
+            if let sections = entry.feature.settingsSections(for: item.id) {
+                sections
+            }
         }
         .formStyle(.grouped)
     }

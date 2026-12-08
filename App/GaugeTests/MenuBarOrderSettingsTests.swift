@@ -31,11 +31,12 @@ final class MenuBarOrderSettingsTests {
 
     private nonisolated static let suiteName = "test.gauge.MenuBarOrderSettingsTests"
 
-    private func makeModel() -> SettingsModel {
+    private func makeModel(_ features: [any Feature]? = nil) -> SettingsModel {
         let sampler = Sampler()
-        let features: [any Feature] = [
-            OrderItemsFeature(itemIDs: ["cpu", "memory"]), OrderItemsFeature(itemIDs: ["network"]),
-        ]
+        let features =
+            features ?? [
+                OrderItemsFeature(itemIDs: ["cpu", "memory"]), OrderItemsFeature(itemIDs: ["network"]),
+            ]
         let controller = StatusBarController(features: features, settings: settings, sampler: sampler)
         self.controller = controller
         return SettingsModel(
@@ -83,6 +84,24 @@ final class MenuBarOrderSettingsTests {
         #expect(model.entries.map(\.id) == ["cpu", "memory", "network"])
         #expect(settings.menuBarOrder.isEmpty)
     }
+
+    /// A device item that appears later joins the list at the end; the others keep their order.
+    @Test func refreshEntriesPicksUpNewItems() {
+        let feature = OrderItemsFeature(itemIDs: ["cpu", "memory"])
+        let model = makeModel([feature, OrderItemsFeature(itemIDs: ["network"])])
+        model.moveItem("network", to: 0)
+        feature.itemIDs.append("headset")
+        model.refreshEntries()
+        #expect(model.entries.map(\.id) == ["network", "cpu", "memory", "headset"])
+        #expect(model.isEnabled(feature.menuBarItems[2]))
+    }
+
+    /// A feature whose items have no page of their own gets one page in the sidebar.
+    @Test func featurePageListedWhenNoItemHasAPage() {
+        let pageless = OrderItemsFeature(itemIDs: ["device"], hasSettingsPage: false)
+        let model = makeModel([OrderItemsFeature(itemIDs: ["cpu"]), pageless])
+        #expect(model.featurePages.map(\.page.symbolName) == ["headphones"])
+    }
 }
 
 /// An available feature showing the given items, all on by default.
@@ -93,19 +112,29 @@ private final class OrderItemsFeature: Feature {
     static let symbolName = "circle"
 
     let isAvailable = true
-    private let itemIDs: [String]
+    var itemIDs: [String]
+    private let hasSettingsPage: Bool
 
-    init(itemIDs: [String]) {
+    init(itemIDs: [String], hasSettingsPage: Bool = true) {
         self.itemIDs = itemIDs
+        self.hasSettingsPage = hasSettingsPage
     }
 
     var menuBarItems: [MenuBarItem] {
         itemIDs.map { id in
             MenuBarItem(
                 id: id, title: "Item", caption: "Item", symbolName: "circle", tint: .gray,
-                defaultEnabled: true,
+                defaultEnabled: true, hasSettingsPage: hasSettingsPage,
                 reading: { MenuBarReading(valueText: nil, fraction: nil, warningValue: nil) })
         }
+    }
+
+    var settingsPage: FeatureSettingsPage? {
+        hasSettingsPage
+            ? nil
+            : FeatureSettingsPage(
+                title: "Devices", symbolName: "headphones", tint: .blue, summary: "",
+                content: AnyView(EmptyView()))
     }
 
     var detailView: AnyView { AnyView(EmptyView()) }

@@ -30,6 +30,10 @@ final class SettingsModel {
     /// bar order: the order saved in Settings, or feature order until the user moves one.
     private(set) var entries: [Entry]
 
+    /// Pages of features whose items have no page of their own, in feature order.
+    private(set) var featurePages: [(feature: any Feature, page: FeatureSettingsPage)]
+
+    @ObservationIgnored private let features: [any Feature]
     @ObservationIgnored private let settings: SettingsStore
     @ObservationIgnored private let sampler: Sampler
     @ObservationIgnored private let controller: StatusBarController
@@ -78,11 +82,9 @@ final class SettingsModel {
         features: [any Feature], settings: SettingsStore, sampler: Sampler,
         controller: StatusBarController, historyRecorder: HistoryRecorder
     ) {
-        self.entries = MenuBarOrder.arrange(
-            features.filter(\.isAvailable).flatMap { feature in
-                feature.menuBarItems.map { Entry(item: $0, feature: feature) }
-            },
-            id: \.id, savedOrder: settings.menuBarOrder)
+        self.entries = Self.arrangedEntries(features, settings: settings)
+        self.featurePages = Self.featurePages(features)
+        self.features = features
         self.settings = settings
         self.sampler = sampler
         self.controller = controller
@@ -90,6 +92,38 @@ final class SettingsModel {
         self.intervalSeconds = Int(settings.interval.components.seconds)
         self.temperatureUnit = settings.temperatureUnit
         self.keepsHistory = settings.keepsHistory
+        readItemSettings()
+    }
+
+    /// Lists the features' items again, after one changed its items on its own (a device
+    /// connected or went away), and re-reads their settings.
+    func refreshEntries() {
+        entries = Self.arrangedEntries(features, settings: settings)
+        featurePages = Self.featurePages(features)
+        readItemSettings()
+    }
+
+    /// Every item of the available features, in the saved menu bar order.
+    private static func arrangedEntries(_ features: [any Feature], settings: SettingsStore) -> [Entry] {
+        MenuBarOrder.arrange(
+            features.filter(\.isAvailable).flatMap { feature in
+                feature.menuBarItems.map { Entry(item: $0, feature: feature) }
+            },
+            id: \.id, savedOrder: settings.menuBarOrder)
+    }
+
+    /// The pages of available features none of whose items has a page of its own.
+    private static func featurePages(_ features: [any Feature]) -> [(feature: any Feature, page: FeatureSettingsPage)] {
+        features.filter(\.isAvailable).compactMap { feature in
+            guard !feature.menuBarItems.contains(where: \.hasSettingsPage), let page = feature.settingsPage else {
+                return nil
+            }
+            return (feature, page)
+        }
+    }
+
+    /// Reads whether each listed item is shown and how it is drawn.
+    private func readItemSettings() {
         for item in entries.map(\.item) {
             enabled[item.id] = settings.isEnabled(itemID: item.id, default: item.defaultEnabled)
             itemOptions[item.id] = item.options(in: settings)

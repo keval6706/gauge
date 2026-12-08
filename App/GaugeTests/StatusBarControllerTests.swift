@@ -110,6 +110,33 @@ final class StatusBarControllerTests {
         controller.reload()
         #expect(controller.creationLog == ["a2", "a1"])
     }
+
+    @Test func itemsThatAreNotPresentAreNotShown() {
+        let controller = controller([ItemsFeature(itemIDs: ["a1", "a2"], present: ["a1"])])
+        controller.reload()
+        #expect(controller.displayedItemIDs == ["a1"])
+    }
+
+    /// A feature keeps running while an enabled item is away, so it notices the item return.
+    @Test func featureRunsWhileAnItemIsEnabledButNotPresent() {
+        let feature = RecordingFeature(isAvailable: true, defaultEnabled: true, isPresent: false)
+        let controller = controller([feature])
+        controller.reload()
+        #expect(feature.startCount == 1)
+        #expect(controller.displayedItemIDs.isEmpty)
+    }
+
+    @Test func itemsChangeReloadsTheMenuBar() {
+        let feature = ItemsFeature(itemIDs: ["a1", "a2"], present: ["a1"])
+        let controller = controller([feature])
+        var changes = 0
+        controller.onItemsChange = { changes += 1 }
+        controller.reload()
+        feature.present = ["a1", "a2"]
+        feature.itemsChanged()
+        #expect(controller.displayedItemIDs == ["a1", "a2"])
+        #expect(changes == 1)
+    }
 }
 
 /// An available feature showing the given items, all on by default.
@@ -121,18 +148,31 @@ private final class ItemsFeature: Feature {
 
     let isAvailable = true
     private let itemIDs: [String]
+    /// Ids of the items that are present; nil means all of them.
+    var present: Set<String>?
+    private var onItemsChange: (@MainActor () -> Void)?
 
-    init(itemIDs: [String]) {
+    init(itemIDs: [String], present: Set<String>? = nil) {
         self.itemIDs = itemIDs
+        self.present = present
     }
 
     var menuBarItems: [MenuBarItem] {
         itemIDs.map { id in
             MenuBarItem(
                 id: id, title: "Item", caption: "Item", symbolName: Self.symbolName, tint: .gray,
-                defaultEnabled: true,
+                defaultEnabled: true, isPresent: present?.contains(id) ?? true,
                 reading: { MenuBarReading(valueText: nil, fraction: nil, warningValue: nil) })
         }
+    }
+
+    func observeMenuBarItems(_ onChange: @escaping @MainActor () -> Void) {
+        onItemsChange = onChange
+    }
+
+    /// Tells the observer the items changed, as a feature does when a device comes or goes.
+    func itemsChanged() {
+        onItemsChange?()
     }
 
     var detailView: AnyView { AnyView(EmptyView()) }
@@ -153,18 +193,21 @@ private final class RecordingFeature: Feature {
 
     let isAvailable: Bool
     private let defaultEnabled: Bool
+    private let isPresent: Bool
     private(set) var startCount = 0
     private(set) var stopCount = 0
 
-    init(isAvailable: Bool, defaultEnabled: Bool) {
+    init(isAvailable: Bool, defaultEnabled: Bool, isPresent: Bool = true) {
         self.isAvailable = isAvailable
         self.defaultEnabled = defaultEnabled
+        self.isPresent = isPresent
     }
 
     var menuBarItems: [MenuBarItem] {
         let item = MenuBarItem(
             id: Self.itemID, title: Self.displayName, caption: Self.displayName,
             symbolName: Self.symbolName, tint: .gray, defaultEnabled: defaultEnabled,
+            isPresent: isPresent,
             reading: { MenuBarReading(valueText: nil, fraction: nil, warningValue: nil) })
         return [item]
     }

@@ -158,7 +158,10 @@ private struct MenuBarOrderRow: View {
             appearance.title
                 .foregroundStyle(isEnabled ? .primary : .secondary)
             Spacer()
-            if !isEnabled {
+            if !entry.item.isPresent {
+                Text("Not Connected")
+                    .foregroundStyle(.secondary)
+            } else if !isEnabled {
                 Text("Off")
                     .foregroundStyle(.secondary)
             }

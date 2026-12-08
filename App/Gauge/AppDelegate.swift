@@ -42,6 +42,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             features: features, settings: settings, sampler: sampler, controller: controller,
             historyRecorder: historyRecorder)
         self.settingsModel = settingsModel
+        controller.onItemsChange = { [weak settingsModel] in settingsModel?.refreshEntries() }
         self.settings = settings
         self.welcome = WelcomeWindowController {
             WelcomeModel(

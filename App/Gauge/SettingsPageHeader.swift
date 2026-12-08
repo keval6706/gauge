@@ -28,6 +28,13 @@ struct SettingsPageAppearance {
             description: description(itemID: item.id) ?? Text(item.summary))
     }
 
+    /// A feature's own page, drawn from what the feature gives.
+    static func page(_ page: FeatureSettingsPage) -> SettingsPageAppearance {
+        SettingsPageAppearance(
+            title: Text(page.title), symbolName: page.symbolName, tint: page.tint,
+            description: Text(page.summary))
+    }
+
     /// The app's colour for a known menu bar item, also used by the Welcome window.
     static func tint(itemID: String) -> Color? {
         switch itemID {

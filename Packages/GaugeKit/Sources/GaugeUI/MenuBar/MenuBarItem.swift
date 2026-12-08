@@ -33,6 +33,13 @@ public struct MenuBarItem: Identifiable {
     /// Formats a `warningRule` threshold for the Settings slider in the item's own unit,
     /// for example `Formatters.percent` for a load fraction. Defaults to a plain number.
     public let formatThreshold: @Sendable (Double) -> String
+    /// Whether the thing the item shows is here now, such as a Bluetooth device being
+    /// connected. An item that is not present stays off the menu bar but keeps its
+    /// settings and its place in the order.
+    public let isPresent: Bool
+    /// Whether the item gets its own page in Settings. Items without one are set up on
+    /// their feature's ``Feature/settingsPage``.
+    public let hasSettingsPage: Bool
     /// Returns the current reading. Called while rendering, so values read from an
     /// `@Observable` model keep the label live.
     public let reading: @MainActor () -> MenuBarReading
@@ -50,6 +57,8 @@ public struct MenuBarItem: Identifiable {
         warningRule: WarningRule? = nil,
         warningSwitchTitle: LocalizedStringResource? = nil,
         formatThreshold: @escaping @Sendable (Double) -> String = { $0.formatted() },
+        isPresent: Bool = true,
+        hasSettingsPage: Bool = true,
         reading: @escaping @MainActor () -> MenuBarReading
     ) {
         self.id = id
@@ -63,6 +72,8 @@ public struct MenuBarItem: Identifiable {
         self.warningRule = warningRule
         self.warningSwitchTitle = warningSwitchTitle
         self.formatThreshold = formatThreshold
+        self.isPresent = isPresent
+        self.hasSettingsPage = hasSettingsPage
         self.reading = reading
     }
 
