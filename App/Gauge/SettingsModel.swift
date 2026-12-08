@@ -128,9 +128,18 @@ final class SettingsModel {
     /// onto that row, saves the new order and redraws the menu bar. Hidden items keep
     /// their place in the order. Unknown ids are ignored.
     func moveItem(_ id: String, onto target: String) {
-        let order = entries.map(\.id)
-        let moved = MenuBarOrder.moving(id, onto: target, in: order)
-        guard moved != order else { return }
+        reorder(MenuBarOrder.moving(id, onto: target, in: entries.map(\.id)))
+    }
+
+    /// Moves the item with `id` to `index` in the list, saves the new order and redraws
+    /// the menu bar. An unknown id is ignored.
+    func moveItem(_ id: String, to index: Int) {
+        reorder(MenuBarOrder.moving(id, to: index, in: entries.map(\.id)))
+    }
+
+    /// Saves `moved` as the menu bar order and applies it, unless nothing changed.
+    private func reorder(_ moved: [String]) {
+        guard moved != entries.map(\.id) else { return }
         settings.menuBarOrder = moved
         entries = MenuBarOrder.arrange(entries, id: \.id, savedOrder: moved)
         controller.reload()

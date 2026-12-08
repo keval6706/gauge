@@ -40,4 +40,22 @@ public enum MenuBarOrder {
         moved.insert(id, at: destination)
         return moved
     }
+
+    /// `order` with `id` moved to `index`, clamped to the list. Unchanged when `id` is missing.
+    public static func moving(_ id: String, to index: Int, in order: [String]) -> [String] {
+        guard let source = order.firstIndex(of: id) else { return order }
+        var moved = order
+        moved.remove(at: source)
+        moved.insert(id, at: min(max(index, 0), moved.count))
+        return moved
+    }
+
+    /// Where a row of a list of `count` equal rows lands when dragged `offset` points
+    /// (down is positive) from index `start`: it takes the next place once it has
+    /// travelled more than half a row, and never leaves the list.
+    public static func dropIndex(from start: Int, offset: Double, rowHeight: Double, count: Int) -> Int {
+        guard count > 0, rowHeight > 0 else { return 0 }
+        let index = start + Int((offset / rowHeight).rounded())
+        return min(max(index, 0), count - 1)
+    }
 }

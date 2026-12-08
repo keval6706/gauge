@@ -69,6 +69,14 @@ final class MenuBarOrderSettingsTests {
         #expect(try #require(controller).displayedItemIDs == ["cpu", "network"])
     }
 
+    @Test func movingAnItemToAnIndexSavesTheOrder() throws {
+        let model = makeModel()
+        model.moveItem("cpu", to: 2)
+        #expect(model.entries.map(\.id) == ["memory", "network", "cpu"])
+        #expect(settings.menuBarOrder == ["memory", "network", "cpu"])
+        #expect(try #require(controller).displayedItemIDs == ["memory", "network", "cpu"])
+    }
+
     @Test func movingAnUnknownItemChangesNothing() {
         let model = makeModel()
         model.moveItem("battery", onto: "cpu")

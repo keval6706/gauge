@@ -56,6 +56,34 @@ import Testing
         #expect(MenuBarOrder.moving("cpu", onto: "network", in: items) == ["memory", "temperature", "network", "cpu"])
     }
 
+    // MARK: Dragging
+
+    /// A row dragged less than half a row stays; past half, it takes the next place.
+    @Test(arguments: [
+        (start: 2, offset: 0.0, expected: 2),
+        (start: 2, offset: 17.0, expected: 2),
+        (start: 2, offset: 19.0, expected: 3),
+        (start: 2, offset: -19.0, expected: 1),
+        (start: 2, offset: 80.0, expected: 4),
+        (start: 1, offset: -500.0, expected: 0),
+        (start: 1, offset: 500.0, expected: 6),
+    ])
+    func dropIndexFollowsTheDraggedDistance(start: Int, offset: Double, expected: Int) {
+        let index = MenuBarOrder.dropIndex(from: start, offset: offset, rowHeight: 36, count: 7)
+        #expect(index == expected)
+    }
+
+    @Test func dropIndexOfAnEmptyListIsZero() {
+        #expect(MenuBarOrder.dropIndex(from: 0, offset: 50, rowHeight: 36, count: 0) == 0)
+    }
+
+    @Test func movingToAnIndexPlacesTheItemThere() {
+        #expect(MenuBarOrder.moving("cpu", to: 2, in: items) == ["memory", "temperature", "cpu", "network"])
+        #expect(MenuBarOrder.moving("network", to: 0, in: items) == ["network", "cpu", "memory", "temperature"])
+        #expect(MenuBarOrder.moving("cpu", to: 9, in: items) == ["memory", "temperature", "network", "cpu"])
+        #expect(MenuBarOrder.moving("battery", to: 0, in: items) == items)
+    }
+
     @Test func movingOntoItselfOrAnUnknownIDChangesNothing() {
         #expect(MenuBarOrder.moving("cpu", onto: "cpu", in: items) == items)
         #expect(MenuBarOrder.moving("battery", onto: "cpu", in: items) == items)

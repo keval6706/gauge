@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
-- Settings → General lists every menu bar item under Menu Bar Order. Drag an item onto another to move it, and the menu bar and the Settings sidebar follow. Items that are off stay in the list, dimmed, and keep their place for when they are turned on. VoiceOver users can use the Move Left and Move Right actions.
+- Settings → General lists every menu bar item under Menu Bar Order. Drag an item up or down: it follows the pointer, the others slide aside, and it settles where you let go. The menu bar and the Settings sidebar follow. Items that are off stay in the list, dimmed, and keep their place for when they are turned on. VoiceOver users can use the Move Left and Move Right actions.
 
 ### Fixed
 
