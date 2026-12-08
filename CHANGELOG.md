@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 
 - Graphs no longer make Gauge's memory jump by about 200 MB on every update. A menu bar item in the Graph style did this all the time, and every dropdown did while open; they now stay near 30 MB and 45 MB. The menu bar graph, the dropdown graphs and the CPU core bars are drawn directly instead of with Swift Charts.
+- The history popover no longer makes memory jump by about 200 MB each time its charts reload (every 10 seconds on 1 Hour, every minute on the longer ranges) or the range changes. Its charts are drawn directly too, so Gauge no longer uses Swift Charts anywhere. Time labels now fall on round times: quarter hours, every six hours, midnights.
 - The Cores tile in the CPU dropdown shows each core as a bar rising from the bottom, as designed, instead of a small block floating at the core's load.
 - Memory no longer creeps up in rare cases over a long run: history waiting for a disk write that never finishes is capped at 10 minutes, at most 32 Bluetooth devices are remembered (ones you chose or that are connected are always kept), and a hover popover removed while shown stops watching the keyboard.
 - Opening a Gauge dropdown closes the one already open, so two are never open at once.
