@@ -50,7 +50,8 @@ final class DeviceBatteryModel {
 
     /// Whether the device with `id` is shown in the menu bar.
     func isChosen(_ id: String) -> Bool {
-        settings.isEnabled(itemID: Self.itemID(id), default: false)
+        _ = choiceStamp
+        return settings.isEnabled(itemID: Self.itemID(id), default: false)
     }
 
     /// Shows or hides the device with `id` in the menu bar.

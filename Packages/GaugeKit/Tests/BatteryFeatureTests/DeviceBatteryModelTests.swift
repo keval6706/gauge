@@ -100,3 +100,51 @@ final class DeviceBatteryModelTests {
         #expect(settings.isEnabled(itemID: "battery.device.\(Fixture.mouseAddress)", default: false))
     }
 }
+
+/// Pins the Devices list on the Battery page: every connected device and every chosen one,
+/// by name, so switching one on or off never moves its row.
+@MainActor
+@Suite(.serialized)
+final class DeviceSettingsRowsTests {
+    private typealias Fixture = BluetoothReportFixture
+    private let defaults: UserDefaults
+    private let settings: SettingsStore
+    private let reader = FakeDeviceBatteryReader()
+
+    init() throws {
+        defaults = try #require(UserDefaults(suiteName: Self.suiteName))
+        defaults.removePersistentDomain(forName: Self.suiteName)
+        settings = SettingsStore(defaults: defaults)
+    }
+
+    isolated deinit {
+        defaults.removePersistentDomain(forName: Self.suiteName)
+    }
+
+    private nonisolated static let suiteName = "test.gauge.DeviceSettingsRowsTests"
+
+    @Test func listsConnectedAndChosenDevicesByName() async {
+        settings.knownDevices = [
+            Fixture.budsAddress: KnownDevice(name: Fixture.budsName, kind: "headphones"),
+            "11:22:33:44:55:66": KnownDevice(name: "Old Keyboard", kind: "keyboard"),
+        ]
+        reader.reportData = Fixture.report(connected: [Fixture.mouse])
+        reader.hid = [Fixture.mouseHID()]
+        let model = DeviceBatteryModel(reader: reader, settings: settings)
+        model.setChosen(true, Fixture.budsAddress)
+        await model.refresh(forceReport: true)
+        let rows = DeviceSettingsRows.rows(devices: model, settings: settings)
+        #expect(rows.map(\.name) == [Fixture.budsName, Fixture.mouseName])
+        #expect(rows.map(\.level) == [nil, 0.5])
+    }
+
+    @Test func switchingADeviceOnKeepsItsRow() async {
+        reader.reportData = Fixture.report(connected: [Fixture.mouse])
+        reader.hid = [Fixture.mouseHID()]
+        let model = DeviceBatteryModel(reader: reader, settings: settings)
+        await model.refresh(forceReport: true)
+        model.setChosen(true, Fixture.mouseAddress)
+        #expect(DeviceSettingsRows.rows(devices: model, settings: settings).map(\.id) == [Fixture.mouseAddress])
+        #expect(model.isChosen(Fixture.mouseAddress))
+    }
+}

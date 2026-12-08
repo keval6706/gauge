@@ -9,7 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - Settings → General lists every menu bar item under Menu Bar Order. Drag an item up or down: it follows the pointer, the others slide aside, and it settles where you let go. The menu bar and the Settings sidebar follow. Items that are off stay in the list, dimmed, and keep their place for when they are turned on. VoiceOver users can use the Move Left and Move Right actions.
-- Bluetooth device batteries: AirPods, Magic Mouse, Magic Keyboard and Magic Trackpad. On the Battery page in Settings, drag a device from Available to Show in Menu Bar to give it its own menu bar item, which shows its level (the lower earbud for AirPods) and disappears while the device is disconnected. Clicking it lists each earbud and the case. The Battery dropdown lists every connected device with its level. Devices turn red below a level you set, 20 % by default. Reading them needs no Bluetooth permission. On a Mac without a battery, the Battery page holds only the devices.
+- Bluetooth device batteries: AirPods, Magic Mouse, Magic Keyboard and Magic Trackpad. On the Battery page in Settings, turn a device's switch on to give it its own menu bar item, which shows its level (the lower earbud for AirPods) and disappears while the device is disconnected. Clicking it lists each earbud and the case. The Battery dropdown lists every connected device with its level. Devices turn red below a level you set, 20 % by default. Reading them needs no Bluetooth permission. On a Mac without a battery, the Battery page holds only the devices.
 
 ### Fixed
 
