@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.0.0-beta.2] - 2026-12-08
+
 ### Changed
 
 - The installer (`.dmg`) window now says "Drag Gauge to Applications", with an arrow from the Gauge icon to the Applications folder and a note on allowing Gauge on first launch.
@@ -50,5 +52,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Temperature unit (Celsius or Fahrenheit) in Settings → General.
 - Added: Sparkle 2.10.1 update checks with consent on second launch; Settings → General → Updates; release workflow producing an unsigned .dmg and an EdDSA-signed appcast.
 
-[Unreleased]: https://github.com/keval6706/gauge/compare/v1.0.0-beta.1...HEAD
+[Unreleased]: https://github.com/keval6706/gauge/compare/v1.0.0-beta.2...HEAD
+[1.0.0-beta.2]: https://github.com/keval6706/gauge/compare/v1.0.0-beta.1...v1.0.0-beta.2
 [1.0.0-beta.1]: https://github.com/keval6706/gauge/releases/tag/v1.0.0-beta.1
