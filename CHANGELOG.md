@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Welcome window on first launch: choose which items go in the menu bar (CPU, Memory and Temperature are on to start with) and whether Gauge launches at login. Items this Mac can't read are greyed out. Settings → General → "Show Welcome window again" reopens it.
 - Long-term history: every shown item records in the background, locally, at 2 s / 1 min / 5 min / 30 min resolution for 1 h / 24 h / 7 d / 30 d, keeping min, average and max. Rest the pointer on a dropdown's graph to show its history in a popover beside the dropdown (1 Hour, 24 Hours, 7 Days, 30 Days, with hover readouts and VoiceOver audio graphs). Settings → General → Keep history and Clear History. History is stored only on this Mac and adds no network access.
 - Network: optional public IPv4 and IPv6 addresses with location and provider in the dropdown (Settings → Network → "Show public IP address", off by default). When on, opening the dropdown asks freeipapi.com, and api64.ipify.org for the IPv6 address only when freeipapi.com can't answer, and nothing else; clicking an address copies it, and its menu offers Copy Address and Refresh.
 - Brand identity: app icon (layered Liquid Glass `.icon` for macOS 26 and later, asset-catalog icon as the macOS 14 and 15 fallback), README banner and a single-colour menu bar mark for the fallback status item.

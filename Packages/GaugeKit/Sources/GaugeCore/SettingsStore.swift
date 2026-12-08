@@ -9,6 +9,7 @@ public final class SettingsStore {
     private nonisolated static let temperatureUnitKey = "display.temperatureUnit"
 
     private static let keepsHistoryKey = "history.enabled"
+    private static let hasSeenWelcomeKey = "hasSeenWelcome"
 
     private let defaults: UserDefaults
 
@@ -102,6 +103,12 @@ public final class SettingsStore {
             return defaults.bool(forKey: Self.keepsHistoryKey)
         }
         set { defaults.set(newValue, forKey: Self.keepsHistoryKey) }
+    }
+
+    /// Whether the user has finished the Welcome window. Defaults to false.
+    public var hasSeenWelcome: Bool {
+        get { defaults.bool(forKey: Self.hasSeenWelcomeKey) }
+        set { defaults.set(newValue, forKey: Self.hasSeenWelcomeKey) }
     }
 
     /// Display unit for temperatures. Defaults to Celsius, including when the

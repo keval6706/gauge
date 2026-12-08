@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The Gauge menu bar app. It has no main window: status items are managed by
-/// `StatusBarController` and the only scene is the standard Settings window.
+/// `StatusBarController` and the only scene is the standard Settings window. The Welcome
+/// window is an AppKit window (`WelcomeWindowController`).
 @main
 struct GaugeApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
@@ -10,6 +11,7 @@ struct GaugeApp: App {
         Settings {
             SettingsView(model: appDelegate.settingsModel)
                 .environment(appDelegate.updatesModel)
+                .environment(appDelegate.welcome)
         }
         // The window is the size SettingsView gives it, like System Settings.
         .windowResizability(.contentSize)

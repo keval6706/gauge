@@ -12,6 +12,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// State behind the Updates settings and About's "Check for Updates…".
     let updatesModel: UpdatesModel
     private let updater: SparkleUpdater
+    /// Shows the Welcome window on first launch and from Settings.
+    let welcome: WelcomeWindowController
+    private let settings: SettingsStore
     private let sampler: Sampler
     private let statusBarController: StatusBarController
     /// Records history in the background. It opens its store off the main actor, and only
@@ -35,9 +38,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.sampler = sampler
         self.statusBarController = controller
         self.historyRecorder = historyRecorder
-        self.settingsModel = SettingsModel(
+        let settingsModel = SettingsModel(
             features: features, settings: settings, sampler: sampler, controller: controller,
             historyRecorder: historyRecorder)
+        self.settingsModel = settingsModel
+        self.settings = settings
+        self.welcome = WelcomeWindowController {
+            WelcomeModel(
+                settingsModel: settingsModel, settings: settings, loginItem: SystemLoginItem(),
+                unavailableItemIDs: Self.welcomeDemoUnavailableItemIDs)
+        }
         let updater = SparkleUpdater()
         self.updater = updater
         self.updatesModel = UpdatesModel(
@@ -46,12 +56,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        statusBarController.reload()
+        #if DEBUG
+            applyDemoAppearance()
+        #endif
+        if settings.hasSeenWelcome || Self.isRunningTests {
+            statusBarController.reload()
+        } else {
+            // First launch: the menu bar items appear when the user finishes Welcome, which
+            // saves the choices and reloads the menu bar.
+            welcome.show()
+        }
         sampler.start()
         historyRecorder.start(sampler: sampler)
         updater.start()
         observeSleepAndWake()
     }
+
+    /// `-welcome.unavailableItems fans,battery` (DEBUG builds only) makes the Welcome window
+    /// treat those items as missing on this Mac, to see the greyed-out rows.
+    private static var welcomeDemoUnavailableItemIDs: Set<String> {
+        #if DEBUG
+            let ids = UserDefaults.standard.string(forKey: "welcome.unavailableItems") ?? ""
+            return Set(ids.split(separator: ",").map(String.init))
+        #else
+            return []
+        #endif
+    }
+
+    #if DEBUG
+        /// `-gauge.appearance dark` or `light` (DEBUG builds only) shows Gauge's windows in
+        /// that appearance whatever the system setting, for screenshots.
+        private func applyDemoAppearance() {
+            switch UserDefaults.standard.string(forKey: "gauge.appearance") {
+            case "dark": NSApp.appearance = NSAppearance(named: .darkAqua)
+            case "light": NSApp.appearance = NSAppearance(named: .aqua)
+            default: break
+            }
+        }
+    #endif
 
     /// True when Gauge runs as the host of its unit tests, which must not touch the user's
     /// Application Support.
@@ -113,10 +155,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             reply: { NSApp.reply(toApplicationShouldTerminate: true) })
     }
 
-    /// Opening Gauge again (Finder, Spotlight, the Dock) shows Settings, the app's only
-    /// window, so the user can always get back in even with every menu bar item hidden.
+    /// Opening Gauge again (Finder, Spotlight, the Dock) shows Settings, so the user can
+    /// always get back in even with every menu bar item hidden. While Welcome is open it comes
+    /// forward instead: on first launch nothing is in the menu bar yet.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        statusBarController.openSettings()
+        if welcome.isShowing {
+            welcome.show()
+        } else {
+            statusBarController.openSettings()
+        }
         return false
     }
 
