@@ -25,10 +25,13 @@ import Testing
         #expect(Set(ids).count == ids.count)
     }
 
-    /// Every feature, available on this Mac or not, lists its items so Settings can show them.
-    @Test func everyFeatureHasItemsWithStyles() {
+    /// Every feature can be set up in Settings: it lists its items, or, like Battery on a Mac
+    /// without a battery before any Bluetooth device is chosen, has a page of its own.
+    @Test func everyFeatureHasItemsWithStylesOrAPage() {
         for feature in FeatureRegistry.makeAll() {
-            #expect(!feature.menuBarItems.isEmpty, "\(feature.featureID) has no menu bar items")
+            #expect(
+                !feature.menuBarItems.isEmpty || feature.settingsPage != nil,
+                "\(feature.featureID) has no menu bar items and no Settings page")
             for item in feature.menuBarItems {
                 #expect(!item.supportedStyles.isEmpty, "\(item.id) has no styles")
             }
