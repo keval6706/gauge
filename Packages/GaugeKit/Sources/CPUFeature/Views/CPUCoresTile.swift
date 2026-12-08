@@ -1,4 +1,3 @@
-import Charts
 import GaugeCore
 import GaugeUI
 import SwiftUI
@@ -84,24 +83,34 @@ struct CPUCoresTile: View {
 
     private var chart: some View {
         let bars = CPUCoreBar.bars(perCore: perCore, topology: topology)
-        return Chart(bars) { bar in
-            BarMark(
-                xStart: .value("Core", bar.slot + Self.barInset),
-                xEnd: .value("Core", bar.slot + 1 - Self.barInset),
-                y: .value("Load", max(bar.fraction, Self.minimumHeight))
-            )
-            .cornerRadius(2)
-            .foregroundStyle(color(for: bar.kind))
-            .accessibilityLabel(name(of: bar))
-            .accessibilityValue(isAvailable ? Formatters.percent(bar.fraction) : noData)
+        let slotCount = CPUCoreBar.slotCount(for: bars)
+        // Plain rounded rectangles, not Swift Charts: see `ChartGeometry` in GaugeUI.
+        return GeometryReader { geometry in
+            ForEach(bars) { bar in
+                let frame = Self.frame(of: bar, slotCount: slotCount, in: geometry.size)
+                RoundedRectangle(cornerRadius: Self.cornerRadius)
+                    .fill(color(for: bar.kind))
+                    .frame(width: frame.width, height: frame.height)
+                    .position(x: frame.midX, y: frame.midY)
+                    .accessibilityElement()
+                    .accessibilityLabel(name(of: bar))
+                    .accessibilityValue(isAvailable ? Formatters.percent(bar.fraction) : noData)
+            }
         }
-        .chartXScale(domain: 0...CPUCoreBar.slotCount(for: bars))
-        .chartYScale(domain: 0...1)
-        .chartXAxis(.hidden)
-        .chartYAxis(.hidden)
-        .chartLegend(.hidden)
         .frame(height: Self.chartHeight)
         .dimmedWhenUnavailable(!isAvailable)
+    }
+
+    private static let cornerRadius: CGFloat = 2
+
+    /// Where `bar` is drawn in a chart of `size` that is `slotCount` slots wide: inset in
+    /// its slot and standing on the bottom edge.
+    static func frame(of bar: CPUCoreBar, slotCount: Double, in size: CGSize) -> CGRect {
+        let slotWidth = slotCount > 0 ? size.width / slotCount : 0
+        let height = max(bar.fraction, minimumHeight) * size.height
+        return CGRect(
+            x: (bar.slot + barInset) * slotWidth, y: size.height - height,
+            width: (1 - 2 * barInset) * slotWidth, height: height)
     }
 
     /// "10 Performance · 4 Efficiency"; `nil` when the cores aren't grouped, since the

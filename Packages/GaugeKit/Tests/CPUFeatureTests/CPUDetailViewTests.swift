@@ -1,3 +1,4 @@
+import CoreGraphics
 import GaugeUI
 import SystemKit
 import Testing
@@ -24,6 +25,18 @@ import Testing
         #expect(CPUCoresTile.qualifier(for: grouped) == "10 Performance · 4 Efficiency")
         let ungrouped = CPUTopology(chipName: "VM", performanceCores: 8, efficiencyCores: 0)
         #expect(CPUCoresTile.qualifier(for: ungrouped) == nil)
+    }
+
+    @Test func coreBarFramesFillTheirSlotsFromTheBottom() {
+        let bar = CPUCoreBar(id: 0, kind: .performance, number: 2, fraction: 0.5, slot: 1)
+        let frame = CPUCoresTile.frame(of: bar, slotCount: 4, in: CGSize(width: 100, height: 40))
+        #expect(abs(frame.minX - 28) < 0.001)
+        #expect(abs(frame.width - 19) < 0.001)
+        #expect(frame.maxY == 40)
+        #expect(frame.height == 20)
+        let idle = CPUCoreBar(id: 1, kind: .performance, number: 1, fraction: 0, slot: 0)
+        let idleFrame = CPUCoresTile.frame(of: idle, slotCount: 4, in: CGSize(width: 100, height: 40))
+        #expect(abs(idleFrame.height - 1.2) < 0.001)
     }
 
     @Test func loadingSpinnerReservesAboutThreeRows() {

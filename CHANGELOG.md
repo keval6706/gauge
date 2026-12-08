@@ -13,6 +13,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Graphs no longer make Gauge's memory jump by about 200 MB on every update. A menu bar item in the Graph style did this all the time, and every dropdown did while open; they now stay near 30 MB and 45 MB. The menu bar graph, the dropdown graphs and the CPU core bars are drawn directly instead of with Swift Charts.
+- The Cores tile in the CPU dropdown shows each core as a bar rising from the bottom, as designed, instead of a small block floating at the core's load.
 - Opening a Gauge dropdown closes the one already open, so two are never open at once.
 - The Settings window no longer leaves an empty band under the page name: its toolbar is 52 pt high, as in System Settings, instead of 66 pt. A line now always divides the toolbar from the page, and the first card sits 20 pt below it, the same as its side margins.
 
