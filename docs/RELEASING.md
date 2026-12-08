@@ -102,6 +102,30 @@ The workflow sets `CFBundleShortVersionString` from the tag and `CFBundleVersion
 workflow file, and Sparkle would then treat every later release as older than the
 installed one.
 
+### The installer window
+
+The `.dmg` opens in a Finder window that says "Drag Gauge to Applications", with the Gauge
+icon, an arrow and the Applications folder. Its files are in `scripts/dmg/`:
+
+- `background.png` and `background@2x.png`: the picture behind the icons. They are drawn
+  by `make-background.swift`; after changing the design run
+  `swift scripts/dmg/make-background.swift` from the repository root and commit both.
+- `settings.py`: window size, icon size and positions, for
+  [dmgbuild](https://github.com/dmgbuild/dmgbuild), which writes the window's `.DS_Store`
+  without scripting Finder. The icon positions must match the arrow in the picture.
+- `requirements.txt`: dmgbuild and its dependencies, pinned by hash.
+
+To try it locally (Python 3.11 or later):
+
+```sh
+python3 -m venv /tmp/dmgbuild
+/tmp/dmgbuild/bin/pip install --only-binary=:all: --require-hashes -r scripts/dmg/requirements.txt
+/tmp/dmgbuild/bin/dmgbuild -s scripts/dmg/settings.py -D app=path/to/Gauge.app Gauge /tmp/Gauge.dmg
+```
+
+Finder colours the two icon names from the Mac's Light or Dark setting, not from the picture,
+so in Dark mode they are white on the light background. Everything else is in the picture.
+
 ## 3. The signing key
 
 - The private key never enters the repository. It lives in your Keychain and in the
