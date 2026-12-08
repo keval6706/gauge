@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- The Settings window no longer leaves an empty band under the page name: its toolbar is 52 pt high, as in System Settings, instead of 66 pt. A line now always divides the toolbar from the page, and the first card sits 20 pt below it, the same as its side margins.
+
 ## [1.0.0-beta.3] - 2026-12-08
 
 ### Changed

@@ -21,8 +21,8 @@ struct SettingsView: View {
 
     /// The sidebar's fixed width, as in System Settings.
     private static let sidebarWidth: CGFloat = 214
-    /// The content's size, below the toolbar: with the unified toolbar the window is
-    /// about 780 × 580. It is fixed, so zoom stays dimmed as in System Settings.
+    /// The content's size, below the toolbar: with the 52 pt unified toolbar the window is
+    /// 780 × 566. It is fixed, so zoom stays dimmed as in System Settings.
     private static let windowSize = CGSize(width: 780, height: 514)
 
     let model: SettingsModel
@@ -42,6 +42,11 @@ struct SettingsView: View {
                 .toolbar(removing: .sidebarToggle)
         } detail: {
             detail
+                // A line always divides the toolbar from the page. macOS draws one only
+                // once the page scrolls under the toolbar; this one sits in the same place.
+                // Below it the grouped form keeps 20 pt above the first card, the same as
+                // its side margins.
+                .overlay(alignment: .top) { Divider() }
         }
         .overlay(alignment: .topLeading) {
             SettingsWindowTracker()
