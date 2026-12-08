@@ -193,15 +193,15 @@ The `build` job, after building:
 ### Secrets
 
 Set these repository secrets (Settings → Secrets and variables → Actions, or `gh secret
-set`). The workflow refuses to run until all of them are set.
+set`). The workflow refuses to run until the first four are set.
 
 | Secret | What |
 |---|---|
 | `DEVELOPER_ID_P12` | The Developer ID Application certificate and its private key, exported from Keychain Access as a `.p12`, base64-encoded |
-| `DEVELOPER_ID_P12_PASSWORD` | The password chosen when exporting the `.p12` |
+| `DEVELOPER_ID_P12_PASSWORD` | The `.p12`'s password. It must not be empty: if the export has none, re-wrap it with one (see below) |
 | `NOTARY_API_KEY` | The App Store Connect API key: the contents of its `AuthKey_<KEY_ID>.p8` file |
-| `NOTARY_API_KEY_ID` | That key's ID |
-| `NOTARY_API_ISSUER_ID` | The issuer ID shown above the key list in App Store Connect (Users and Access → Integrations) |
+| `NOTARY_API_KEY_ID` | That key's ID (`YZ0P06HLWKCE`, an individual key) |
+| `NOTARY_API_ISSUER_ID` | Only for a team key: the issuer ID shown above Team Keys in App Store Connect (Users and Access → Integrations). Leave it unset for an individual key; with one, Apple answers "401 Unauthenticated" |
 
 To export the certificate: in Keychain Access, under **login → My Certificates**, select
 "Developer ID Application: WEED POS LLC (U74WVVWG6K)", choose **File → Export Items…**,
@@ -211,6 +211,20 @@ save as `.p12` with a strong password, then:
 base64 -i DeveloperID.p12 | gh secret set DEVELOPER_ID_P12
 gh secret set DEVELOPER_ID_P12_PASSWORD
 rm -P DeveloperID.p12
+```
+
+If the `.p12` was exported without a password, re-wrap it with a random one instead (the
+password goes only to GitHub):
+
+```sh
+export P12_PASSWORD="$(openssl rand -base64 32)"
+PEM="$(mktemp)"   # openssl reads its input twice, so not a pipe
+(umask 077 && openssl pkcs12 -in DeveloperID.p12 -passin pass: -nodes -out "$PEM")
+openssl pkcs12 -export -in "$PEM" -passout env:P12_PASSWORD -out wrapped.p12
+rm -P "$PEM"
+base64 -i wrapped.p12 | gh secret set DEVELOPER_ID_P12
+printf %s "$P12_PASSWORD" | gh secret set DEVELOPER_ID_P12_PASSWORD
+rm -P wrapped.p12
 ```
 
 ### Trying it locally

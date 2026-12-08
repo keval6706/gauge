@@ -79,12 +79,11 @@ jobs:
           HAS_DEVELOPER_ID_P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD != '' }}
           HAS_NOTARY_API_KEY: ${{ secrets.NOTARY_API_KEY != '' }}
           HAS_NOTARY_API_KEY_ID: ${{ secrets.NOTARY_API_KEY_ID != '' }}
-          HAS_NOTARY_API_ISSUER_ID: ${{ secrets.NOTARY_API_ISSUER_ID != '' }}
         run: |
           set -euo pipefail
           missing=0
           for name in SPARKLE_ED_PRIVATE_KEY DEVELOPER_ID_P12 DEVELOPER_ID_P12_PASSWORD \
-            NOTARY_API_KEY NOTARY_API_KEY_ID NOTARY_API_ISSUER_ID; do
+            NOTARY_API_KEY NOTARY_API_KEY_ID; do
             flag="HAS_$name"
             if [[ "${!flag}" != "true" ]]; then
               echo "::error::The $name repository secret is not set (docs/RELEASING.md)"
@@ -177,6 +176,7 @@ jobs:
         env:
           NOTARY_API_KEY: ${{ secrets.NOTARY_API_KEY }}
           NOTARY_API_KEY_ID: ${{ secrets.NOTARY_API_KEY_ID }}
+          # Only for a team API key; individual keys have no issuer ID.
           NOTARY_API_ISSUER_ID: ${{ secrets.NOTARY_API_ISSUER_ID }}
         run: |
           set -euo pipefail

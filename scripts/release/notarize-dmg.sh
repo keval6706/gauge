@@ -8,8 +8,9 @@
 #
 # Notarization credentials, one of:
 #   NOTARY_KEYCHAIN_PROFILE  a profile saved with `xcrun notarytool store-credentials`
-#   NOTARY_API_KEY_PATH, NOTARY_API_KEY_ID, NOTARY_API_ISSUER_ID
-#                            an App Store Connect API key (.p8 file), its key ID and issuer ID
+#   NOTARY_API_KEY_PATH, NOTARY_API_KEY_ID
+#                            an App Store Connect API key (.p8 file) and its key ID; for a
+#                            team key also NOTARY_API_ISSUER_ID (individual keys have none)
 # Set SIGNING_KEYCHAIN to sign from a keychain other than the default search list.
 set -euo pipefail
 
@@ -22,10 +23,13 @@ IDENTITY="$2"
 
 if [[ -n "${NOTARY_KEYCHAIN_PROFILE:-}" ]]; then
   AUTH=(--keychain-profile "$NOTARY_KEYCHAIN_PROFILE")
-elif [[ -n "${NOTARY_API_KEY_PATH:-}" && -n "${NOTARY_API_KEY_ID:-}" && -n "${NOTARY_API_ISSUER_ID:-}" ]]; then
-  AUTH=(--key "$NOTARY_API_KEY_PATH" --key-id "$NOTARY_API_KEY_ID" --issuer "$NOTARY_API_ISSUER_ID")
+elif [[ -n "${NOTARY_API_KEY_PATH:-}" && -n "${NOTARY_API_KEY_ID:-}" ]]; then
+  AUTH=(--key "$NOTARY_API_KEY_PATH" --key-id "$NOTARY_API_KEY_ID")
+  if [[ -n "${NOTARY_API_ISSUER_ID:-}" ]]; then
+    AUTH+=(--issuer "$NOTARY_API_ISSUER_ID")
+  fi
 else
-  echo "error: set NOTARY_KEYCHAIN_PROFILE, or NOTARY_API_KEY_PATH, NOTARY_API_KEY_ID and NOTARY_API_ISSUER_ID" >&2
+  echo "error: set NOTARY_KEYCHAIN_PROFILE, or NOTARY_API_KEY_PATH and NOTARY_API_KEY_ID" >&2
   exit 64
 fi
 
