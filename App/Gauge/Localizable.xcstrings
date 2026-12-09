@@ -97,6 +97,15 @@
     "Clear all recorded history?" : {
 
     },
+    "Click a style below to show it in the menu bar." : {
+
+    },
+    "Click a style to add it. To remove an item, hover it and click ×, or drag it back to Available. Click an item for its options." : {
+
+    },
+    "Click to add it to the menu bar, or drag it to a place in Shown." : {
+
+    },
     "Colour" : {
 
     },
@@ -115,16 +124,13 @@
     "Custom colour" : {
 
     },
-    "Drag a style here to show it in the menu bar." : {
-
-    },
-    "Drag a style to Shown to add it. Drag an item out of Shown to remove it; click it for options." : {
-
-    },
     "Drag an item to move it. Items of a module that is off are dimmed and keep their place." : {
 
     },
     "Drag sections to reorder them." : {
+
+    },
+    "Drop here to remove" : {
 
     },
     "Each module shows its first dropdown section. Click a module's name there for its full dropdown." : {
@@ -200,6 +206,12 @@
 
     },
     "In the Menu Bar" : {
+
+    },
+    "In the menu bar" : {
+
+    },
+    "Its options are kept for when you add it again." : {
 
     },
     "Keep history" : {
