@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.0.0-beta.6] - 2026-12-10
+
 ### Changed
 
 - Menu Bar Items is easier to use. Click a style under Available to add it to the end of Shown; a + shows on hover, and styles already in the menu bar have a check. Hover an item in Shown and click its × to remove it, or select it and press Delete. Dragging still works both ways, and while you drag an item out of Shown, Available turns into a "Drop here to remove" zone.
@@ -129,7 +131,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Temperature unit (Celsius or Fahrenheit) in Settings → General.
 - Added: Sparkle 2.10.1 update checks with consent on second launch; Settings → General → Updates; release workflow producing an unsigned .dmg and an EdDSA-signed appcast.
 
-[Unreleased]: https://github.com/keval6706/gauge/compare/v1.0.0-beta.5...HEAD
+[Unreleased]: https://github.com/keval6706/gauge/compare/v1.0.0-beta.6...HEAD
+[1.0.0-beta.6]: https://github.com/keval6706/gauge/compare/v1.0.0-beta.5...v1.0.0-beta.6
 [1.0.0-beta.5]: https://github.com/keval6706/gauge/compare/v1.0.0-beta.4...v1.0.0-beta.5
 [1.0.0-beta.4]: https://github.com/keval6706/gauge/compare/v1.0.0-beta.3...v1.0.0-beta.4
 [1.0.0-beta.3]: https://github.com/keval6706/gauge/compare/v1.0.0-beta.2...v1.0.0-beta.3
