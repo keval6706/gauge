@@ -74,10 +74,10 @@ public final class DiskMonitor: Feature {
     /// Every Mac has a startup disk.
     public var isAvailable: Bool { true }
 
-    /// The "Disk" item showing how full the startup volume is, off by default, then one
-    /// item per volume chosen in Options.
+    /// The "Disk" item showing how full the startup volume is, Read and Write, and Disk
+    /// Activity, all off by default, then one item per volume chosen in Options.
     public var menuBarItems: [MenuBarItem] {
-        [startupItem] + volumeItems
+        [startupItem, activityItem, activityDotsItem] + volumeItems
     }
 
     /// Reports chosen volumes mounting, unmounting or being renamed, and choices changing.

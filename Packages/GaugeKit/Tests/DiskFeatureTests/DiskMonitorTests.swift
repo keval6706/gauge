@@ -37,7 +37,8 @@ private func succeedingVolumes(_ count: Int = 20) -> FakeDiskReader {
         #expect(String(localized: DiskMonitor.displayName) == "Disk")
         #expect(m.isAvailable)
         let item = try #require(m.menuBarItems.first)
-        #expect(m.menuBarItems.map(\.id) == ["disk"] && item.defaultEnabled == false)
+        #expect(m.menuBarItems.map(\.id) == ["disk", "disk.activity", "disk.activityDots"])
+        #expect(item.defaultEnabled == false)
         #expect(item.supportedStyles == MenuBarStyle.allCases)
         #expect(
             item.warningRule
