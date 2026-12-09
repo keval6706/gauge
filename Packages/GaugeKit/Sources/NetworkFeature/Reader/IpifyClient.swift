@@ -2,20 +2,34 @@ import Foundation
 
 /// Looks up the public address alone with one HTTPS request to api64.ipify.org.
 ///
-/// Used only for IPv6, and only when freeipapi.com can't answer over IPv6 (see
-/// ``FallbackPublicAddress``). It reports no location or provider.
+/// The IPv6 fallback when freeipapi.com can't answer over IPv6 (see
+/// ``FallbackPublicAddress``), and the whole lookup when the user picks ipify.org.
+///
+/// - Terms: https://www.ipify.org (free, open source, no key, no stated limit; it asks only
+///   that clients not flood it).
+/// - Sent: a GET for `/?format=json` with only `Host`, `Connection` and `Accept` headers.
+/// - Answers: the address alone, with no location or provider.
 public struct IpifyClient: PublicAddressProviding {
     /// The service's host, which answers over both families.
     static let host = "api64.ipify.org"
     /// The JSON form of the answer, `{"ip":"…"}`.
     static let path = "/?format=json"
 
+    private let transport: any HTTPSFetching
+
     /// Creates the client.
-    public init() {}
+    public init() {
+        self.init(transport: ForcedFamilyHTTPS())
+    }
+
+    /// Creates the client over `transport`; tests answer with recorded responses.
+    init(transport: any HTTPSFetching) {
+        self.transport = transport
+    }
 
     /// The public address seen over `family`, without location or provider.
     public func lookUp(_ family: IPFamily) async throws -> PublicAddressInfo {
-        let body = try await ForcedFamilyHTTPS.get(host: Self.host, path: Self.path, over: family)
+        let body = try await transport.get(host: Self.host, path: Self.path, over: family)
         return try IpifyResponse.decode(body, family: family)
     }
 }

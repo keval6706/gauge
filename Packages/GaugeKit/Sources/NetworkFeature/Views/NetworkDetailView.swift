@@ -41,7 +41,10 @@ struct NetworkDetailView: View {
                 entries: AddressesPresentation.entries(
                     configuration: localNetwork.configuration, ports: model.latest?.ports ?? []))
             if preferences.showPublicAddress {
-                NetworkPublicAddressTile(section: publicAddresses.section) { publicAddresses.refresh() }
+                NetworkPublicAddressTile(
+                    section: publicAddresses.section, service: preferences.publicAddressService,
+                    updatedAt: publicAddresses.updatedAt
+                ) { publicAddresses.refresh() }
             }
             NetworkSessionTile(received: model.sessionReceived, sent: model.sessionSent)
         }

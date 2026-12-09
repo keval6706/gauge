@@ -53,12 +53,21 @@ import Testing
 }
 
 @Suite @MainActor struct NetworkPublicAddressSettingTests {
-    @Test func footnoteNamesTheService() {
+    @Test func footnoteNamesTheServiceAndWhenItIsAsked() {
         #expect(
-            String(localized: NetworkSettingsView.publicAddressFootnote)
+            String(localized: NetworkSettingsView.publicAddressFootnote(.freeIPAPI))
                 == """
-                Gauge asks freeipapi.com for your public addresses when you open the Network dropdown, \
-                and api64.ipify.org for the IPv6 address only when freeipapi.com can't answer.
+                Gauge asks freeipapi.com for your public addresses every 10 minutes and when your network \
+                changes, and api64.ipify.org for the IPv6 address only when freeipapi.com can't answer.
+                """)
+        #expect(
+            String(localized: NetworkSettingsView.publicAddressFootnote(.ipinfo))
+                == "Gauge asks ipinfo.io for your public addresses every 10 minutes and when your network changes.")
+        #expect(
+            String(localized: NetworkSettingsView.publicAddressFootnote(.ipify))
+                == """
+                Gauge asks ipify.org for your public addresses every 10 minutes and when your network changes. \
+                It doesn't say where they are.
                 """)
     }
 }

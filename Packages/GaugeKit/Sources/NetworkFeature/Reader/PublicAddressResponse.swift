@@ -36,13 +36,13 @@ enum PublicAddressResponse {
     }
 
     /// Two ASCII letters in upper case, or `nil`.
-    private static func countryCode(_ text: String?) -> String? {
+    static func countryCode(_ text: String?) -> String? {
         guard let text, text.count == 2, text.allSatisfy({ $0.isASCII && $0.isLetter }) else { return nil }
         return text.uppercased()
     }
 
     /// Up to ten ASCII digits, or `nil`.
-    private static func asn(_ text: String?) -> String? {
+    static func asn(_ text: String?) -> String? {
         guard let text, (1...maxASNDigits).contains(text.count), text.allSatisfy({ $0.isASCII && $0.isNumber })
         else { return nil }
         return text

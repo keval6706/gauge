@@ -58,10 +58,9 @@ private func twoSamples() -> [Result<NetworkSnapshot, any Error>] {
         #expect(String(localized: NetworkMonitor.displayName) == "Network")
     }
 
-    @Test func contributesOneNetworkItemInEveryStyleWithNoWarning() throws {
+    @Test func contributesTheNetworkItemInEveryStyleWithNoWarning() throws {
         let (monitor, _) = try makeMonitor()
         #expect(monitor.isAvailable)
-        #expect(monitor.menuBarItems.count == 1)
         let item = try #require(monitor.menuBarItems.first)
         #expect(item.id == "network")
         #expect(item.supportedStyles == MenuBarStyle.allCases)
@@ -180,18 +179,78 @@ private func twoSamples() -> [Result<NetworkSnapshot, any Error>] {
         #expect(client.requests.isEmpty)
     }
 
-    @Test func aClosedDropdownMakesNoRequests() async throws {
+    @Test func aStoppedMonitorWithTheDropdownClosedMakesNoRequests() async throws {
         let client = FakePublicAddress.both()
-        let reader = FakeNetworkReader(twoSamples())
-        let (monitor, preferences) = try makeMonitor(reader: reader, publicAddress: client)
+        let (monitor, preferences) = try makeMonitor(reader: FakeNetworkReader(twoSamples()), publicAddress: client)
         preferences.showPublicAddress = true
-        let sampler = Sampler(interval: .milliseconds(10))
-        monitor.start(sampler: sampler)
-        sampler.start()
-        #expect(await waitUntil { reader.readCount >= 4 })
-        sampler.stop()
-        monitor.stop()
+        try await Task.sleep(for: .milliseconds(50))
         #expect(client.requests.isEmpty)
+        withExtendedLifetime(monitor) {}
+    }
+
+    @Test func aRunningMonitorLooksUpInTheBackgroundAndStopsWhenTurnedOff() async throws {
+        let client = FakePublicAddress.both()
+        let (monitor, preferences) = try makeMonitor(reader: FakeNetworkReader(twoSamples()), publicAddress: client)
+        preferences.showPublicAddress = true
+        monitor.start(sampler: Sampler(interval: .seconds(60)))
+        #expect(await waitUntil { monitor.refresher.countryCode == "IN" })
+        #expect(client.requests.count == 2)
+        #expect(monitor.menuBarItems.last?.isPresent == true)
+        preferences.showPublicAddress = false
+        #expect(monitor.refresher.countryCode == nil)
+        #expect(monitor.menuBarItems.last?.isPresent == false)
+        monitor.stop()
+    }
+
+    @Test func stoppingTheMonitorStopsTheBackgroundLookups() async throws {
+        let client = FakePublicAddress.both()
+        let (monitor, preferences) = try makeMonitor(reader: FakeNetworkReader(twoSamples()), publicAddress: client)
+        preferences.showPublicAddress = true
+        monitor.start(sampler: Sampler(interval: .seconds(60)))
+        #expect(await waitUntil { monitor.refresher.countryCode != nil })
+        monitor.stop()
+        #expect(!monitor.refresher.isActive)
+        #expect(monitor.refresher.countryCode == nil)
+    }
+
+    @Test func choosingAnotherServiceAsksItAtOnce() async throws {
+        let client = FakePublicAddress.both()
+        let (monitor, preferences) = try makeMonitor(reader: FakeNetworkReader(twoSamples()), publicAddress: client)
+        preferences.showPublicAddress = true
+        monitor.start(sampler: Sampler(interval: .seconds(60)))
+        #expect(await waitUntil { client.requests.count == 2 && !monitor.publicAddresses.isLookingUp })
+        preferences.publicAddressService = .ipinfo
+        #expect(await waitUntil { client.requests.count == 4 })
+        monitor.stop()
+    }
+
+    @Test func theCountryItemIsOffByDefaultAndAwayUntilACountryIsKnown() throws {
+        let (monitor, _) = try makeMonitor()
+        let item = try #require(monitor.menuBarItems.first { $0.id == "network.country" })
+        #expect(!item.defaultEnabled)
+        #expect(!item.isPresent)
+        #expect(item.supportedStyles == [.value])
+    }
+
+    @Test func theCountryReadingIsTheFlagReadAsTheCountry() {
+        let reading = NetworkMonitor.countryReading("NZ", locale: Locale(identifier: "en_US"))
+        #expect(reading.valueText == "🇳🇿")
+        #expect(reading.valueLayout == .textOnly)
+        #expect(MenuBarLabel.accessibilityValueText(for: reading) == "New Zealand")
+        #expect(NetworkMonitor.countryReading(nil).valueText == nil)
+        #expect(NetworkMonitor.countryReading("12").valueText == nil)
+    }
+
+    @Test func theCountryItemsPresenceChangeIsReported() async throws {
+        let (monitor, preferences) = try makeMonitor(
+            reader: FakeNetworkReader(twoSamples()), publicAddress: FakePublicAddress.both())
+        var changes = 0
+        monitor.observeMenuBarItems { changes += 1 }
+        preferences.showPublicAddress = true
+        monitor.start(sampler: Sampler(interval: .seconds(60)))
+        #expect(await waitUntil { changes == 1 })
+        monitor.stop()
+        #expect(changes == 2)
     }
 
     @Test func openingWithPublicAddressOnAsksOncePerFamilyThenCaches() async throws {

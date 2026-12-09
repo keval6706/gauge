@@ -108,3 +108,20 @@ import Testing
         #expect(PublicAddressSection.wrappable("203.0.113.7") == "203.0.113.7")
     }
 }
+
+@Suite struct PublicAddressFootnoteTests {
+    private let locale = Locale(identifier: "en_US")
+
+    @Test func namesTheServiceBeforeTheFirstAnswer() {
+        #expect(
+            NetworkPublicAddressTile.sourceLine(service: .ipinfo, updatedAt: nil, locale: locale) == "From ipinfo.io")
+    }
+
+    @Test func saysHowLongAgoItAnswered() {
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        let line = NetworkPublicAddressTile.sourceLine(
+            service: .freeIPAPI, updatedAt: now.addingTimeInterval(-120), now: now, locale: locale)
+        #expect(line.hasPrefix("From freeipapi.com · "))
+        #expect(line.contains("2"))
+    }
+}

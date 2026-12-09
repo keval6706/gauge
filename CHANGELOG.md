@@ -22,11 +22,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The Memory dropdown has a Pages tile with page-ins and page-outs per second.
 - Memory options: "Count inactive memory as free" leaves app memory macOS hasn't used recently out of used memory (off by default, as before). "App memory" picks what Top Processes shows: Memory footprint, as before, or Real memory, as in Activity Monitor.
 - The Network dropdown has an Addresses tile: the active interface (for example "Wi-Fi (en0)"), its local IPv4 and IPv6 addresses, the routers, the DNS servers, and whether a VPN is connected. Click an address to copy it, or Control-click for Copy Address. All of it is read on your Mac; nothing is sent.
+- Network: with "Show public IP address" on, Gauge now keeps the public address current every 10 minutes and soon after your network changes, even with the dropdown closed. Pick the Service it asks in Network Options: freeipapi.com (as before), ipinfo.io, or ipify.org (address only). If no address can be found it waits 30 seconds before trying again, then longer each time, up to 30 minutes.
+- Network: a Country menu bar item, off until you add it, showing the flag of the country your public IP address is in (VoiceOver reads the country's name). It needs "Show public IP address" and steps out of the menu bar, keeping its place, while the country isn't known.
+- The Public Address tile ends with which service answered and how long ago, and a Refresh link.
 - Pause monitoring: in Settings → General, or Pause Monitoring at the bottom of any dropdown. Values stop updating and no history is recorded; menu bar items keep their last values, dimmed, and dropdowns say "Paused". Resume the same way. Gauge always starts monitoring when it opens.
 
 ### Changed
 
 - The update interval is now an Update Frequency with four speeds: Very Slow (every 5 s), Slow (3 s), Medium (2 s) and Fast (1 s). Your earlier choice carries over: 1 s becomes Fast, 2 s Medium and 5 s Very Slow.
+- The public address lookup no longer sends a User-Agent naming Gauge: the request carries nothing beyond what it needs.
 - A module's warning, dropdown and device settings now sit under Options on its page. Menu Bar Order lists every item with its style, and items of a module that is off stay in it, dimmed.
 
 ## [1.0.0-beta.4] - 2026-12-08
