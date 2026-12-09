@@ -222,6 +222,43 @@ final class DeviceSettingsRowsTests {
         #expect(DeviceSettingsRows.rows(devices: model, settings: settings).map(\.id) == [Fixture.mouseAddress])
         #expect(model.isChosen(Fixture.mouseAddress))
     }
+
+    /// The Mac's own battery heads the list, on a Mac with one, before every device.
+    @Test func macBatteryComesFirst() async {
+        settings.knownDevices = [Fixture.budsAddress: KnownDevice(name: Fixture.budsName, kind: "headphones")]
+        reader.reportData = Fixture.report(connected: [Fixture.mouse])
+        reader.hid = [Fixture.mouseHID()]
+        let model = DeviceBatteryModel(reader: reader, settings: settings)
+        model.setChosen(true, Fixture.budsAddress)
+        await model.refresh(forceReport: true)
+        let rows = DeviceSettingsRows.rows(devices: model, settings: settings, macBattery: .some(0.8))
+        #expect(rows.map(\.id) == [DeviceSettingsRows.macBatteryRowID, Fixture.budsAddress, Fixture.mouseAddress])
+        #expect(rows.first?.isMacBattery == true)
+        #expect(rows.first?.level == 0.8)
+        #expect(rows.dropFirst().allSatisfy { !$0.isMacBattery })
+    }
+
+    @Test func noMacBatteryRowWithoutABattery() {
+        let model = DeviceBatteryModel(reader: reader, settings: settings)
+        #expect(DeviceSettingsRows.rows(devices: model, settings: settings, macBattery: nil).isEmpty)
+        let unknownLevel = DeviceSettingsRows.rows(devices: model, settings: settings, macBattery: .some(nil))
+        #expect(unknownLevel.map(\.id) == [DeviceSettingsRows.macBatteryRowID])
+    }
+
+    /// The Mac battery's switch turns the `battery` item on and off, keeping its instances.
+    @Test func macBatterySwitchTurnsTheBatteryItemOnAndOff() {
+        let model = DeviceBatteryModel(reader: reader, settings: settings)
+        var changes = 0
+        model.onChange = { changes += 1 }
+        #expect(model.showsMacBattery)
+        settings.setInstanceIDs(["battery", "battery#2"], templateID: "battery")
+        model.showsMacBattery = false
+        #expect(!model.showsMacBattery)
+        #expect(settings.instanceIDs(templateID: "battery", default: true).isEmpty)
+        model.showsMacBattery = true
+        #expect(settings.instanceIDs(templateID: "battery", default: true) == ["battery", "battery#2"])
+        #expect(changes == 2)
+    }
 }
 
 /// A reader whose Bluetooth report takes 30 seconds, like a hung `system_profiler`.

@@ -2,6 +2,7 @@
   "sourceLanguage" : "en",
   "strings" : {
     "Adapter" : {},
+    "Batteries in the Menu Bar" : {},
     "Battery" : {},
     "Battery Power" : {},
     "Battery charge history" : {},
@@ -20,6 +21,7 @@
     "Health" : {},
     "Highlight in red below" : {},
     "Left" : {},
+    "Mac Battery" : {},
     "Maximum Capacity" : {},
     "Normal" : {},
     "Not Connected" : {},
@@ -35,7 +37,7 @@
     "Right" : {},
     "Service Recommended" : {},
     "Temperature" : {},
-    "Turn a device on to show it in the menu bar." : {},
+    "Turn a battery on to show it in the menu bar." : {},
     "charging" : {},
     "plugged in" : {}
   },

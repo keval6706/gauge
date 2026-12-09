@@ -32,6 +32,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Disk options: "Count purgeable space as free" (on, as before) can be turned off to count space macOS could clear as used; and Activity can show the read and write rates of each physical disk, named after its volumes, under the graph.
 - Disk: Disks in the Menu Bar, on the Disk page, lists the startup disk and your other volumes with a switch each. Turn one on to give it its own menu bar item showing how full it is, in any style. A chosen disk that isn't connected keeps its name and its place, and comes back when it mounts.
 - Disk: two menu bar items, off until you add them. Read and Write shows the read rate over the write rate on two lines, like Network's download and upload. Disk Activity shows two small dots: the top one fills while the disk is being read, the bottom one while it is written (VoiceOver says, for example, "Reading, not writing").
+- Battery: Devices on the Battery page is now Batteries in the Menu Bar, one list with the Mac's own battery first (on a Mac with one), then your Bluetooth devices, each with a switch. Turning the Mac battery off takes all its menu bar items out; turning it on brings them back as they were.
 - Pause monitoring: in Settings → General, or Pause Monitoring at the bottom of any dropdown. Values stop updating and no history is recorded; menu bar items keep their last values, dimmed, and dropdowns say "Paused". Resume the same way. Gauge always starts monitoring when it opens.
 
 ### Changed

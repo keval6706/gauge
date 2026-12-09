@@ -87,9 +87,10 @@ public final class BatteryMonitor: Feature {
             content: AnyView(DevicesSettingsSection(devices: devices, settings: settings)))
     }
 
-    /// The Devices part, below the Battery item's own settings.
+    /// "Batteries in the Menu Bar", below the Battery item's own settings.
     public func settingsSections(for itemID: String) -> AnyView? {
-        itemID == "battery" ? AnyView(DevicesSettingsSection(devices: devices, settings: settings)) : nil
+        guard itemID == "battery" else { return nil }
+        return AnyView(DevicesSettingsSection(devices: devices, settings: settings, macBattery: model))
     }
 
     /// The menu bar reading for `model`: the charge, its history and the battery glyph. The
