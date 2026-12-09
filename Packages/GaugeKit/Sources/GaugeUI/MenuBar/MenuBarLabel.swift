@@ -18,6 +18,9 @@ import SwiftUI
 /// monitoring is paused (`\.isMonitoringPaused`) the whole label keeps its last value,
 /// dimmed.
 ///
+/// A reading with an ``MenuBarReading/activity`` draws two stacked ``MeterDots`` alone, in
+/// any style, and VoiceOver reads its value text.
+///
 /// A reading with a ``MenuBarReading/pair`` (network ↓/↑, disk read/write) draws two
 /// 9 pt lines, "↓ 23 kB/s", in Symbol & Value and Label & Value, with no item symbol
 /// or caption, and two bars in the Bar style. Ring and Graph use the reading's own
@@ -90,7 +93,8 @@ public struct MenuBarLabel: View {
     /// Whether the label is one line of 13 pt text (with a symbol or meter), which sits where
     /// the system's menu bar text does; two-line and meter-only labels centre as a block.
     private var isOneLineOfText: Bool {
-        switch style {
+        guard reading.activity == nil else { return false }
+        return switch style {
         case .value: reading.pair == nil
         case .labelValue: false
         case .graph, .ring, .bar, .histogram: options.showValue
@@ -98,7 +102,10 @@ public struct MenuBarLabel: View {
     }
 
     @ViewBuilder private var content: some View {
-        if let pair = reading.pair, ![.ring, .graph, .histogram].contains(style) {
+        if let activity = reading.activity {
+            MeterDots(activity: activity, isWarning: isWarning, tint: customColor)
+                .dimmedWhenUnavailable(!reading.isAvailable)
+        } else if let pair = reading.pair, ![.ring, .graph, .histogram].contains(style) {
             pairContent(pair)
         } else {
             singleContent

@@ -1,9 +1,28 @@
 import Foundation
+import GaugeCore
 import Observation
+import SystemKit
+
+/// Which measure of a process's memory the Top Processes tile shows and ranks by.
+enum ProcessMemory: String, CaseIterable, Sendable {
+    /// The physical footprint, as Activity Monitor's Memory column shows.
+    case footprint
+    /// The resident size, as Activity Monitor's Real Memory column shows.
+    case resident
+
+    /// The bytes of `process` by this measure.
+    func bytes(of process: ProcessMemoryFootprint) -> UInt64 {
+        switch self {
+        case .footprint: process.bytes
+        case .resident: process.residentBytes
+        }
+    }
+}
 
 /// The Memory dropdown's options, stored in `UserDefaults`.
 ///
-/// The key never changes once shipped: `memory.topProcessCount`. Copies `CPUPreferences`.
+/// Keys never change once shipped: `memory.topProcessCount`, `memory.inactiveIsFree` and
+/// `memory.processMemory`. Copies `CPUPreferences`.
 @MainActor
 @Observable
 final class MemoryPreferences {
@@ -12,6 +31,8 @@ final class MemoryPreferences {
 
     private enum Key {
         static let topProcessCount = "memory.topProcessCount"
+        static let inactiveIsFree = "memory.inactiveIsFree"
+        static let processMemory = "memory.processMemory"
     }
 
     private static let defaultTopProcessCount = 5
@@ -24,6 +45,23 @@ final class MemoryPreferences {
             guard Self.topProcessCountChoices.contains(newValue) else { return }
             storedTopProcessCount = newValue
             defaults.set(newValue, forKey: Key.topProcessCount)
+            onChange?()
+        }
+    }
+
+    /// Whether app memory the system hasn't used recently counts as free in used and free
+    /// memory. Off by default, matching Activity Monitor's Memory Used.
+    var countsInactiveAsFree: Bool {
+        didSet {
+            defaults.set(countsInactiveAsFree, forKey: Key.inactiveIsFree)
+            onChange?()
+        }
+    }
+
+    /// Which memory the Top Processes tile shows: the footprint by default.
+    var processMemory: ProcessMemory {
+        didSet {
+            defaults.set(processMemory.rawValue, forKey: Key.processMemory)
             onChange?()
         }
     }
@@ -43,5 +81,8 @@ final class MemoryPreferences {
         self.storedTopProcessCount =
             storedCount.flatMap { Self.topProcessCountChoices.contains($0) ? $0 : nil }
             ?? Self.defaultTopProcessCount
+        self.countsInactiveAsFree = defaults.flag(forKey: Key.inactiveIsFree, default: false)
+        self.processMemory =
+            defaults.string(forKey: Key.processMemory).flatMap(ProcessMemory.init(rawValue:)) ?? .footprint
     }
 }

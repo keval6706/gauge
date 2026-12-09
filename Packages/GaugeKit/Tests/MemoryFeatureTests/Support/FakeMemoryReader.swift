@@ -39,25 +39,29 @@ let fixturePhysicalBytes: UInt64 = 1_048_576 * fixturePageSize
 private let origin = ContinuousClock.Instant.now
 
 /// The fixture's page counts: by default App 4 GiB, Wired 2 GiB, Compressed 1 GiB, Cached 4 GiB.
+/// Active and inactive pages default to 0, as do the page-in and page-out counters.
 func fixtureStatistics(
     internalPages: UInt64 = 327_680, purgeablePages: UInt64 = 65_536, wiredPages: UInt64 = 131_072,
-    compressorPages: UInt64 = 65_536
+    compressorPages: UInt64 = 65_536, activePages: UInt64 = 0, inactivePages: UInt64 = 0, pageins: UInt64 = 0,
+    pageouts: UInt64 = 0
 ) -> VMStatistics {
     VMStatistics(
         pageSize: fixturePageSize, freePages: 262_144, wiredPages: wiredPages, internalPages: internalPages,
-        externalPages: 196_608, purgeablePages: purgeablePages, compressorPages: compressorPages)
+        externalPages: 196_608, purgeablePages: purgeablePages, compressorPages: compressorPages,
+        activePages: activePages, inactivePages: inactivePages, pageins: pageins, pageouts: pageouts)
 }
 
 /// A fixture snapshot taken `at` seconds after a fixed origin.
 func memorySnapshot(
     internalPages: UInt64 = 327_680, purgeablePages: UInt64 = 65_536, wiredPages: UInt64 = 131_072,
     compressorPages: UInt64 = 65_536, swap: SwapUsage? = SwapUsage(totalBytes: 2 << 30, usedBytes: 1 << 30),
-    pressure: MemoryPressure? = .normal, processes: [ProcessMemoryFootprint] = [], at seconds: Int
+    pressure: MemoryPressure? = .normal, processes: [ProcessMemoryFootprint] = [], activePages: UInt64 = 0,
+    pageins: UInt64 = 0, pageouts: UInt64 = 0, at seconds: Int
 ) -> MemorySnapshot {
     MemorySnapshot(
         statistics: fixtureStatistics(
             internalPages: internalPages, purgeablePages: purgeablePages, wiredPages: wiredPages,
-            compressorPages: compressorPages),
+            compressorPages: compressorPages, activePages: activePages, pageins: pageins, pageouts: pageouts),
         physicalBytes: fixturePhysicalBytes, swap: swap, pressure: pressure, processes: processes,
         timestamp: origin + .seconds(seconds))
 }

@@ -12,12 +12,16 @@ public struct MemoryUsage: Sendable, Equatable {
     public let compressedBytes: UInt64
     /// Cached files: file-backed plus purgeable pages.
     public let cachedBytes: UInt64
-    /// Memory used: App + Wired + Compressed.
+    /// Memory used: App + Wired + Compressed (with inactive memory counted as free, only
+    /// the active part of App).
     public let usedBytes: UInt64
     /// `usedBytes` as a fraction of physical memory, in 0...1.
     public let usedFraction: Double
     /// Wired + Compressed as a fraction of physical memory, in 0...1: the pressure graph's value.
     public let pressureFraction: Double
+
+    /// Physical memory not counted as used.
+    public var freeBytes: UInt64 { physicalBytes > usedBytes ? physicalBytes - usedBytes : 0 }
 
     /// Creates a usage value.
     public init(
@@ -43,7 +47,13 @@ private func clampedRatio(_ part: UInt64, _ whole: UInt64) -> Double {
 }
 
 /// Computes memory use from page counts; every count is pages × page size.
-func memoryUsage(from statistics: VMStatistics, physicalBytes: UInt64) -> MemoryUsage {
+///
+/// With `countsInactiveAsFree`, app memory the system hasn't used recently counts as free:
+/// only as much app memory as there are active pages counts as used. The App row of the
+/// breakdown is the same either way.
+func memoryUsage(
+    from statistics: VMStatistics, physicalBytes: UInt64, countsInactiveAsFree: Bool = false
+) -> MemoryUsage {
     let page = statistics.pageSize
     let internalPages = statistics.internalPages
     let appPages = internalPages > statistics.purgeablePages ? internalPages - statistics.purgeablePages : 0
@@ -51,18 +61,47 @@ func memoryUsage(from statistics: VMStatistics, physicalBytes: UInt64) -> Memory
     let wired = statistics.wiredPages * page
     let compressed = statistics.compressorPages * page
     let cached = (statistics.externalPages + statistics.purgeablePages) * page
-    let used = app + wired + compressed
+    let usedApp = countsInactiveAsFree ? min(app, statistics.activePages * page) : app
+    let used = usedApp + wired + compressed
     return MemoryUsage(
         physicalBytes: physicalBytes, appBytes: app, wiredBytes: wired, compressedBytes: compressed,
         cachedBytes: cached, usedBytes: used, usedFraction: clampedRatio(used, physicalBytes),
         pressureFraction: clampedRatio(wired + compressed, physicalBytes))
 }
 
-/// The `limit` largest footprints, largest first; ties broken by pid so the order is stable.
-func topProcesses(_ footprints: [ProcessMemoryFootprint], limit: Int) -> [ProcessMemoryFootprint] {
+/// Pages read in and written out per second over the last sampling interval.
+public struct PageRates: Sendable, Equatable {
+    /// Pages read in from disk per second.
+    public let pageInsPerSecond: Double
+    /// Pages written out to disk per second.
+    public let pageOutsPerSecond: Double
+
+    /// Creates a rate pair.
+    public init(pageInsPerSecond: Double, pageOutsPerSecond: Double) {
+        self.pageInsPerSecond = pageInsPerSecond
+        self.pageOutsPerSecond = pageOutsPerSecond
+    }
+}
+
+/// The paging rates between two statistics `seconds` apart; `nil` for no time between them.
+/// A counter that went backwards (a reset) reads as no paging.
+func pageRates(from old: VMStatistics, to new: VMStatistics, seconds: Double) -> PageRates? {
+    guard seconds > 0 else { return nil }
+    func rate(_ old: UInt64, _ new: UInt64) -> Double { new > old ? Double(new - old) / seconds : 0 }
+    return PageRates(
+        pageInsPerSecond: rate(old.pageins, new.pageins), pageOutsPerSecond: rate(old.pageouts, new.pageouts))
+}
+
+/// The `limit` largest processes by `measure`, largest first; ties broken by pid so the
+/// order is stable.
+func topProcesses(
+    _ footprints: [ProcessMemoryFootprint], limit: Int, by measure: ProcessMemory = .footprint
+) -> [ProcessMemoryFootprint] {
     guard limit > 0 else { return [] }
     let ranked = footprints.sorted { lhs, rhs in
-        lhs.bytes != rhs.bytes ? lhs.bytes > rhs.bytes : lhs.pid < rhs.pid
+        let left = measure.bytes(of: lhs)
+        let right = measure.bytes(of: rhs)
+        return left != right ? left > right : lhs.pid < rhs.pid
     }
     return Array(ranked.prefix(limit))
 }

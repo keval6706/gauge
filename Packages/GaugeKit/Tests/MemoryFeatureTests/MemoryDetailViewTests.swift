@@ -16,8 +16,8 @@ import Testing
     }
 
     @Test func visibleTilesFollowThePreferences() {
-        #expect(MemoryDetailView.visibleTiles(topProcessCount: 5) == [.pressure, .breakdown, .processes])
-        #expect(MemoryDetailView.visibleTiles(topProcessCount: 0) == [.pressure, .breakdown])
+        #expect(MemoryDetailView.visibleTiles(topProcessCount: 5) == [.pressure, .breakdown, .pages, .processes])
+        #expect(MemoryDetailView.visibleTiles(topProcessCount: 0) == [.pressure, .breakdown, .pages])
     }
 
     @Test func breakdownSegmentsArePhysicalFractionsInOrder() {
@@ -59,6 +59,12 @@ import Testing
     }
 
     @Test func processesQualifierNamesTheUnit() {
-        #expect(MemoryProcessesTile.qualifier == "Memory")
+        #expect(MemoryProcessesTile.qualifier(for: .footprint) == "Memory")
+        #expect(MemoryProcessesTile.qualifier(for: .resident) == "Real Memory")
+    }
+
+    @Test func pageRatesReadPerSecond() {
+        #expect(MemoryPagesTile.rateText(30.4) == "\(30.formatted())/s")
+        #expect(MemoryPagesTile.rateText(nil) == "—")
     }
 }

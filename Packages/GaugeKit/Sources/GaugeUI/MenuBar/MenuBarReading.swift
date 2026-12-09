@@ -24,6 +24,10 @@ public struct MenuBarReading: Sendable, Equatable {
     /// A short state VoiceOver reads after the value, for example "charging"; `nil` reads
     /// the value alone. Already localized.
     public var spokenStatus: String?
+    /// Two on/off indicators drawn as stacked dots in place of the value text (memory
+    /// paging in and out); `nil` for items with a value. ``valueText`` is then only what
+    /// VoiceOver reads, for example "Paging in, not paging out".
+    public var activity: MenuBarActivity?
 
     /// Creates a reading.
     public init(
@@ -35,7 +39,8 @@ public struct MenuBarReading: Sendable, Equatable {
         pair: MenuBarPair? = nil,
         symbolName: String? = nil,
         symbolOverlay: MenuBarSymbolOverlay? = nil,
-        spokenStatus: String? = nil
+        spokenStatus: String? = nil,
+        activity: MenuBarActivity? = nil
     ) {
         self.valueText = valueText
         self.fraction = fraction
@@ -46,6 +51,7 @@ public struct MenuBarReading: Sendable, Equatable {
         self.symbolName = symbolName
         self.symbolOverlay = symbolOverlay
         self.spokenStatus = spokenStatus
+        self.activity = activity
     }
 
     /// Whether there is a live value.
@@ -89,5 +95,19 @@ public struct MenuBarPair: Sendable, Equatable {
         self.top = top
         self.bottom = bottom
         self.reservedValueTexts = reservedValueTexts
+    }
+}
+
+/// Two on/off indicators, such as memory paging in (top) and out (bottom).
+public struct MenuBarActivity: Sendable, Equatable {
+    /// Whether the upper indicator is on (filled).
+    public var top: Bool
+    /// Whether the lower indicator is on (filled).
+    public var bottom: Bool
+
+    /// Creates an activity pair.
+    public init(top: Bool, bottom: Bool) {
+        self.top = top
+        self.bottom = bottom
     }
 }

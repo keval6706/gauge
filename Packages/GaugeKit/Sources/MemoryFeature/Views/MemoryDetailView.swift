@@ -4,20 +4,23 @@ import SwiftUI
 import SystemKit
 
 /// The Memory dropdown: used memory in the header, then a pressure graph, the breakdown
-/// with swap, and the largest processes (spec §5.1, §5.2). Copies `CPUDetailView`'s structure.
+/// with swap, paging rates and the largest processes (spec §5.1, §5.2). Copies `CPUDetailView`'s structure.
 struct MemoryDetailView: View {
     /// The tiles the dropdown can show, top to bottom.
     enum TileKind: Equatable {
-        case pressure, breakdown, processes
+        case pressure, breakdown, pages, processes
     }
 
     let model: MemoryModel
     /// How many processes the Top Processes tile lists; 0 hides it.
     let topProcessCount: Int
+    /// Which memory the Top Processes tile shows.
+    let processMemory: ProcessMemory
 
-    init(model: MemoryModel, topProcessCount: Int) {
+    init(model: MemoryModel, topProcessCount: Int, processMemory: ProcessMemory = .footprint) {
         self.model = model
         self.topProcessCount = topProcessCount
+        self.processMemory = processMemory
     }
 
     private var usage: MemoryUsage? { model.displayedUsage }
@@ -40,18 +43,23 @@ struct MemoryDetailView: View {
                         loadState: loadState)
                 case .breakdown:
                     MemoryBreakdownTile(usage: usage, swap: model.displayedSwap, loadState: loadState)
+                case .pages:
+                    MemoryPagesTile(
+                        rates: model.displayedPageRates,
+                        loadState: LoadState(status: model.status, hasData: model.pageRates != nil))
                 case .processes:
                     MemoryProcessesTile(
-                        processes: Array(model.topProcesses.prefix(topProcessCount)),
+                        processes: Array(model.topProcesses.prefix(topProcessCount)), processMemory: processMemory,
                         loadState: model.processesLoadState)
                 }
             }
         }
     }
 
-    /// The tiles to show: pressure and breakdown always, Top Processes when `topProcessCount` is above 0.
+    /// The tiles to show: pressure, breakdown and pages always, Top Processes when
+    /// `topProcessCount` is above 0.
     static func visibleTiles(topProcessCount: Int) -> [TileKind] {
-        [.pressure, .breakdown] + (topProcessCount > 0 ? [.processes] : [])
+        [.pressure, .breakdown, .pages] + (topProcessCount > 0 ? [.processes] : [])
     }
 
     /// The header's context line, for example "7 GB of 16 GB used".

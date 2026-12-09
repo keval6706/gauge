@@ -49,7 +49,7 @@ Target dependencies in `Packages/GaugeKit/Package.swift`:
 | Feature | Menu bar item ids | Shown by default |
 |---|---|---|
 | CPU | `cpu`, `cpu.load` | CPU yes, Load Average no |
-| Memory | `memory` | yes |
+| Memory | `memory`, `memory.pages`, `memory.usedFree` | Memory yes, Page Activity and Used and Free no |
 | Sensors | `temperature`, `fans` | Temperature yes, Fans no |
 | Network | `network` | yes |
 | Disk | `disk` | no |
@@ -73,7 +73,7 @@ Features describe; `GaugeUI` renders, so every feature looks the same. Features 
 **`MenuBar/`** (who renders what: the app's `StatusBarController` hosts `LiveMenuBarLabel` in each status item).
 
 - `MenuBarItem`: the feature's description of one item, plus a `reading` closure. `caption` is the short word above the value in Label & Value; `summary` is a sentence describing the item in Settings; `tint` colours the item's tile in Settings only, never the menu bar; `supportedStyles` lists the styles offered, the first being the default (a stored style not supported falls back to it); `widestValueText` is the widest value text, locale-formatted, from which the label's slot width is fixed; `warningRule` (an optional `WarningRule`) and `formatThreshold` drive the red warning and its Settings slider.
-- `MenuBarReading`: the current value text, fraction, history and warning value.
+- `MenuBarReading`: the current value text, fraction, history and warning value; optionally a `MenuBarPair` (two stacked values) or a `MenuBarActivity` (two on/off indicators, drawn as `MeterDots` in place of the value; the value text is then only spoken).
 - `MenuBarOptions`: the user's choices for the item (`style`, `showValue`, warning on/off and threshold), read from `SettingsStore`.
 - `MenuBarLabel` / `LiveMenuBarLabel`: render an item's reading in one of five `MenuBarStyle` cases (`value`, `labelValue`, `graph`, `ring`, `bar`) using `Sparkline` and the meter views, in the menu bar's foreground colour (system red past a `WarningRule`), in a fixed-width slot sized from `widestValueText`.
 
@@ -147,7 +147,7 @@ Instances: the first instance of an item keeps the item's id, so its `item.<id>.
 Feature keys (they never change once shipped):
 
 - CPU: `cpu.showCores`, `cpu.topProcessCount`.
-- Memory: `memory.topProcessCount`.
+- Memory: `memory.topProcessCount`, `memory.inactiveIsFree`, `memory.processMemory` (`footprint` or `resident`).
 - Sensors: `sensors.hiddenGroups` (an array of hidden category raw values). `sensors.showFans` is retired (the fans have their own dropdown) and must not be reused.
 - Network: `network.showWiFiName` (default off; switching it on is the only thing that asks for Location permission) `network.showInactiveAdapters` (default on) and `network.showPublicAddress` (default off; when on, opening the dropdown sends the public-address lookup to freeipapi.com, and to api64.ipify.org for the IPv6 address only when freeipapi.com can't answer; these are the only requests the feature makes).
 - Disk and Battery: no keys of their own beyond the per-item `item.disk.*` and `item.battery.*` keys.

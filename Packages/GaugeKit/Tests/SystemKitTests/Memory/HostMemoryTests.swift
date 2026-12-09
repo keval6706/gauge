@@ -13,6 +13,19 @@ import Testing
             (stats.wiredPages + stats.compressorPages) * stats.pageSize <= ProcessInfo.processInfo.physicalMemory)
     }
 
+    @Test func activeAndInactivePagesFitInMemory() throws {
+        let stats = try HostMemory.statistics()
+        #expect(stats.activePages > 0)
+        #expect((stats.activePages + stats.inactivePages) * stats.pageSize <= ProcessInfo.processInfo.physicalMemory)
+    }
+
+    @Test func pageCountersOnlyGrow() throws {
+        let first = try HostMemory.statistics()
+        let second = try HostMemory.statistics()
+        #expect(second.pageins >= first.pageins)
+        #expect(second.pageouts >= first.pageouts)
+    }
+
     @Test func swapUsedNeverExceedsTotal() throws {
         let swap = try HostMemory.swapUsage()
         #expect(swap.usedBytes <= swap.totalBytes)
@@ -25,6 +38,7 @@ import Testing
     @Test func footprintsIncludeThisProcess() {
         let mine = Processes.memoryFootprints().first { $0.pid == getpid() }
         #expect((mine?.bytes ?? 0) > 0)
+        #expect((mine?.residentBytes ?? 0) > 0)
         #expect(mine?.name.isEmpty == false)
     }
 }

@@ -39,7 +39,7 @@ import Testing
         #expect(MemoryMonitor.symbolName == "memorychip")
         // Resolved from the module's string catalog, not the app's.
         #expect(String(localized: MemoryMonitor.displayName) == "Memory")
-        #expect(monitor.menuBarItems.map(\.id) == ["memory"])
+        #expect(monitor.menuBarItems.map(\.id) == ["memory", "memory.pages", "memory.usedFree"])
         let item = try #require(monitor.menuBarItems.first)
         #expect(item.supportedStyles == MenuBarStyle.allCases)
         #expect(item.warningRule == .onOff(defaultEnabled: true))
