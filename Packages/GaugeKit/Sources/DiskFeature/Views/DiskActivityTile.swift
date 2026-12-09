@@ -9,6 +9,7 @@ struct DiskActivityTile: View {
 
     let model: DiskModel
     var mode: DiskActivityMode = .total
+    @Environment(\.dropdownPalette) private var palette
 
     var body: some View {
         let history = model.rateHistory.elements
@@ -16,10 +17,10 @@ struct DiskActivityTile: View {
         Tile(title: nil) {
             MirroredChart(
                 up: ChartSeries(
-                    id: "read", color: GaugeColor.diskRead, label: Self.resource("Read"),
+                    id: "read", color: palette.color(DiskDropdown.read), label: Self.resource("Read"),
                     values: history.map(\.readBytesPerSecond)),
                 down: ChartSeries(
-                    id: "write", color: GaugeColor.diskWrite, label: Self.resource("Write"),
+                    id: "write", color: palette.color(DiskDropdown.write), label: Self.resource("Write"),
                     values: history.map(\.writeBytesPerSecond)),
                 peak: Self.peak(history), label: Self.resource("Disk activity"),
                 format: { Formatters.bytesPerSecond($0) }, isAvailable: rates != nil
@@ -35,9 +36,10 @@ struct DiskActivityTile: View {
     private func legend(_ rates: DiskRates?) -> some View {
         LegendRow(items: [
             LegendItem(
-                color: GaugeColor.diskRead, label: Self.resource("Read"), value: rate(rates?.readBytesPerSecond)),
+                color: palette.color(DiskDropdown.read), label: Self.resource("Read"),
+                value: rate(rates?.readBytesPerSecond)),
             LegendItem(
-                color: GaugeColor.diskWrite, label: Self.resource("Write"),
+                color: palette.color(DiskDropdown.write), label: Self.resource("Write"),
                 value: rate(rates?.writeBytesPerSecond)),
         ])
     }
@@ -52,8 +54,8 @@ struct DiskActivityTile: View {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(verbatim: label).lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: 8)
-                Self.rateText(read, color: GaugeColor.diskRead)
-                Self.rateText(write, color: GaugeColor.diskWrite)
+                Self.rateText(read, color: palette.color(DiskDropdown.read))
+                Self.rateText(write, color: palette.color(DiskDropdown.write))
             }
             .font(.callout)
             .accessibilityElement(children: .ignore)

@@ -10,14 +10,19 @@ import SystemKit
 /// This is the reference dropdown: other features copy its structure.
 struct CPUDetailView: View {
     /// The tiles the dropdown can show, top to bottom.
-    enum TileKind: Equatable {
-        case history, gpu, loadAverage, cores, processes
+    enum TileKind: String, Equatable {
+        case history = "graph"
+        case gpu, loadAverage, cores, processes, apps
     }
 
     let model: CPUModel
     let preferences: CPUPreferences
     /// Whether to show the GPU tile: only when the GPU reports statistics.
     let showsGPU: Bool
+    /// The user's section order, colours and apps row; nil for the defaults and no apps.
+    var customization: DropdownCustomization?
+
+    private var palette: DropdownPalette { customization?.palette ?? DropdownPalette() }
 
     private var load: CPULoad? { model.displayedLoad }
     /// Loading until the first load arrives (the first sample is only a baseline); unavailable only on a failed read.
@@ -33,7 +38,8 @@ struct CPUDetailView: View {
             ForEach(
                 Self.visibleTiles(
                     showCores: preferences.showCores, topProcessCount: preferences.topProcessCount,
-                    showsGPU: showsGPU),
+                    showsGPU: showsGPU, hasApps: !(customization?.apps.isEmpty ?? true),
+                    order: customization?.visibleSectionIDs ?? Self.defaultOrder),
                 id: \.self
             ) { tile in
                 switch tile {
@@ -56,17 +62,28 @@ struct CPUDetailView: View {
                     CPUProcessesTile(
                         processes: Array(model.topProcesses.prefix(preferences.topProcessCount)),
                         loadState: model.processesLoadState)
+                case .apps:
+                    DropdownAppsTile(bundleIDs: customization?.apps ?? [])
                 }
             }
         }
+        .environment(\.dropdownPalette, palette)
     }
 
-    /// The tiles to show for the given options: the graph and Load Average always, GPU
-    /// after the graph when `showsGPU`, Cores when `showCores`, Top Processes when
-    /// `topProcessCount` is above 0.
-    static func visibleTiles(showCores: Bool, topProcessCount: Int, showsGPU: Bool = false) -> [TileKind] {
-        [.history] + (showsGPU ? [.gpu] : []) + [.loadAverage] + (showCores ? [.cores] : [])
-            + (topProcessCount > 0 ? [.processes] : [])
+    /// Every section's id in the default order.
+    static let defaultOrder = CPUDropdown.sections.map(\.id)
+
+    /// The tiles to show, in the shown sections' `order`: the graph and Load Average
+    /// always, GPU when `showsGPU`, Cores when `showCores`, Top Processes when
+    /// `topProcessCount` is above 0 and the apps row when `hasApps`.
+    static func visibleTiles(
+        showCores: Bool, topProcessCount: Int, showsGPU: Bool = false, hasApps: Bool = false,
+        order: [String] = defaultOrder
+    ) -> [TileKind] {
+        let present: Set<TileKind> = Set(
+            [.history, .loadAverage] + (showsGPU ? [.gpu] : []) + (showCores ? [.cores] : [])
+                + (topProcessCount > 0 ? [.processes] : []) + (hasApps ? [.apps] : []))
+        return order.compactMap(TileKind.init(rawValue:)).filter(present.contains)
     }
 
     /// The header's context line, for example "Apple M4 Max · 14 cores".
@@ -80,18 +97,21 @@ struct CPUDetailView: View {
             HistoryChart(
                 series: [
                     ChartSeries(
-                        id: "user", color: GaugeColor.userLoad, label: Self.resource("User"),
+                        id: "user", color: palette.color(CPUDropdown.user), label: Self.resource("User"),
                         values: history.map(\.user)),
                     ChartSeries(
-                        id: "system", color: GaugeColor.systemLoad, label: Self.resource("System"),
+                        id: "system", color: palette.color(CPUDropdown.system), label: Self.resource("System"),
                         values: history.map(\.system)),
                 ],
                 range: 0...1, stacked: true, label: Self.resource("CPU history"), isAvailable: load != nil
             )
             .showsHistoryOnHover(of: CPUMonitor.id)
             LegendRow(items: [
-                LegendItem(color: GaugeColor.systemLoad, label: Self.resource("System"), value: percent(load?.system)),
-                LegendItem(color: GaugeColor.userLoad, label: Self.resource("User"), value: percent(load?.user)),
+                LegendItem(
+                    color: palette.color(CPUDropdown.system), label: Self.resource("System"),
+                    value: percent(load?.system)),
+                LegendItem(
+                    color: palette.color(CPUDropdown.user), label: Self.resource("User"), value: percent(load?.user)),
                 LegendItem(color: nil, label: Self.resource("Idle"), value: percent(load.map { 1 - $0.total })),
             ])
         }

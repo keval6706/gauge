@@ -26,7 +26,7 @@ public final class SettingsStore {
     private static let knownDevicesKey = "devices.known"
     private static let spacersKey = "menuBar.spacers"
 
-    private let defaults: UserDefaults
+    let defaults: UserDefaults
     /// The last decoded ``knownDevices`` and the data they came from, so reading them on
     /// every sampler tick doesn't decode JSON each time.
     private var decodedKnownDevices: (data: Data, devices: [String: KnownDevice])?

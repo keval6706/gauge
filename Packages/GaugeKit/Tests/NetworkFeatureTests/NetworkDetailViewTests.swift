@@ -6,6 +6,30 @@ import Testing
 @Suite @MainActor struct NetworkDetailViewTests {
     private let en = Locale(identifier: "en_US")
 
+    @Test func defaultSectionsAreTodaysTilesInTodaysOrder() {
+        #expect(
+            NetworkDropdown.sections.map(\.id) == [
+                "traffic", "interfaces", "addresses", "publicAddress", "processes", "session", "apps",
+            ])
+        #expect(
+            NetworkDetailView.visibleTiles(showsPublicAddress: true, hasApps: true)
+                == [.traffic, .interfaces, .addresses, .publicAddress, .processes, .session, .apps])
+        #expect(
+            NetworkDetailView.visibleTiles(showsPublicAddress: false, hasApps: false)
+                == [.traffic, .interfaces, .addresses, .processes, .session])
+    }
+
+    @Test func hiddenSectionsAreLeftOutAndThePublicAddressNeedsItsOption() {
+        let order = ["session", "publicAddress", "traffic"]
+        #expect(
+            NetworkDetailView.visibleTiles(showsPublicAddress: false, hasApps: true, order: order) == [
+                .session, .traffic,
+            ])
+        #expect(
+            NetworkDetailView.visibleTiles(showsPublicAddress: true, hasApps: true, order: order)
+                == [.session, .publicAddress, .traffic])
+    }
+
     @Test func peakQualifierUsesTheChartPeak() {
         #expect(NetworkHistoryTile.qualifier(peak: 1_000_000, locale: en) == "Peak 1 MB/s")
         #expect(NetworkHistoryTile.qualifier(peak: 6_500_000, locale: en) == "Peak 6.5 MB/s")

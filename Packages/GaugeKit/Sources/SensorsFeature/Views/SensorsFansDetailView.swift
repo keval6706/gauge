@@ -8,17 +8,25 @@ import SystemKit
 /// and each fan's speed within its range.
 struct SensorsFansDetailView: View {
     /// The tiles the dropdown shows, top to bottom.
-    enum TileKind: Equatable {
-        case history, fans
+    enum TileKind: String, Equatable {
+        case history = "fansGraph"
+        case fans, apps
     }
 
-    /// The tiles, top to bottom.
+    /// The tiles, top to bottom, by default and with no apps.
     static let tiles: [TileKind] = [.history, .fans]
+
+    /// The tiles to show, in the shown sections' `order`; the apps row only when `hasApps`.
+    static func visibleTiles(hasApps: Bool, order: [String]) -> [TileKind] {
+        order.compactMap(TileKind.init(rawValue:)).filter { $0 != .apps || hasApps }
+    }
 
     /// Room above the highest recent speed, as a share of it.
     static let graphHeadroom = 0.15
 
     let model: SensorsModel
+    /// The user's section order, colours and apps row; nil for the defaults and no apps.
+    var customization: DropdownCustomization?
 
     private var fastest: FanReading? { model.displayedFastestFan }
 
@@ -32,15 +40,23 @@ struct SensorsFansDetailView: View {
                 title: Self.resource("Fans"), context: Self.context(fastest: fastest), value: parts?.value,
                 unit: parts?.unit, isLoading: isLoading)
         } content: {
-            ForEach(Self.tiles, id: \.self) { tile in
+            ForEach(
+                Self.visibleTiles(
+                    hasApps: !(customization?.apps.isEmpty ?? true),
+                    order: customization?.visibleSectionIDs ?? SensorsDropdown.sections.map(\.id)),
+                id: \.self
+            ) { tile in
                 switch tile {
                 case .history:
                     historyTile
                 case .fans:
                     SensorsFansTile(fans: model.fans, loadState: model.loadState)
+                case .apps:
+                    DropdownAppsTile(bundleIDs: customization?.apps ?? [])
                 }
             }
         }
+        .environment(\.dropdownPalette, customization?.palette ?? DropdownPalette())
     }
 
     /// The header's context line, for example "Fastest: Fan 2"; `nil` without a fan.

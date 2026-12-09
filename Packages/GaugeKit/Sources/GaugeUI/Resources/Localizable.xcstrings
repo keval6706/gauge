@@ -31,6 +31,9 @@
     "%@: average %@, peak %@" : {
 
     },
+    "Apps" : {
+
+    },
     "Bar" : {
 
     },
@@ -61,6 +64,9 @@
     "No data" : {
 
     },
+    "Open" : {
+
+    },
     "Open Settings…" : {
 
     },
@@ -68,6 +74,9 @@
 
     },
     "Ring" : {
+
+    },
+    "Section titles" : {
 
     },
     "Space" : {

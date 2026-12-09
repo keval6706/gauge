@@ -16,6 +16,7 @@ struct CPULoadTile: View {
     /// When the Mac last started; `nil` shows "—".
     let bootTime: Date?
     let loadState: LoadState
+    @Environment(\.dropdownPalette) private var palette
 
     /// The tile's qualifier, naming the three averages in order.
     static var qualifier: String { String(localized: "1 · 5 · 15 min", bundle: .module) }
@@ -54,13 +55,13 @@ struct CPULoadTile: View {
     private var series: [ChartSeries] {
         [
             ChartSeries(
-                id: "1", color: GaugeColor.loadAverages[0], label: resource("1 min"),
+                id: "1", color: palette.color(CPUDropdown.loadAverages[0]), label: resource("1 min"),
                 values: history.map(\.oneMinute)),
             ChartSeries(
-                id: "5", color: GaugeColor.loadAverages[1], label: resource("5 min"),
+                id: "5", color: palette.color(CPUDropdown.loadAverages[1]), label: resource("5 min"),
                 values: history.map(\.fiveMinutes)),
             ChartSeries(
-                id: "15", color: GaugeColor.loadAverages[2], label: resource("15 min"),
+                id: "15", color: palette.color(CPUDropdown.loadAverages[2]), label: resource("15 min"),
                 values: history.map(\.fifteenMinutes)),
         ]
     }
@@ -72,7 +73,7 @@ struct CPULoadTile: View {
 
     private func legend(_ index: Int, _ label: String.LocalizationValue, _ value: Double?) -> LegendItem {
         let text = value.map { CPUMonitor.formatLoad($0) } ?? (loadState == .loading ? "" : "—")
-        return LegendItem(color: GaugeColor.loadAverages[index], label: resource(label), value: text)
+        return LegendItem(color: palette.color(CPUDropdown.loadAverages[index]), label: resource(label), value: text)
     }
 
     private func resource(_ key: String.LocalizationValue) -> LocalizedStringResource {

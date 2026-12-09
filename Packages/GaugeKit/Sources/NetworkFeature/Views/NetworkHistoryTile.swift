@@ -8,6 +8,7 @@ struct NetworkHistoryTile: View {
     let model: NetworkModel
     var options: RateFormatOptions = .standard
     var layout: TrafficGraphLayout = .centred
+    @Environment(\.dropdownPalette) private var palette
 
     /// The tile's qualifier: the chart's scale, for example "Peak 1 MB/s".
     static func qualifier(
@@ -24,18 +25,22 @@ struct NetworkHistoryTile: View {
         Tile(title: nil, qualifier: Self.qualifier(peak: model.chartPeak, options: options)) {
             chart.showsHistoryOnHover(of: NetworkMonitor.id)
             LegendRow(items: [
-                LegendItem(color: GaugeColor.download, label: Self.resource("Download"), value: rate(usage?.download)),
-                LegendItem(color: GaugeColor.upload, label: Self.resource("Upload"), value: rate(usage?.upload)),
+                LegendItem(
+                    color: palette.color(NetworkDropdown.download), label: Self.resource("Download"),
+                    value: rate(usage?.download)),
+                LegendItem(
+                    color: palette.color(NetworkDropdown.upload), label: Self.resource("Upload"),
+                    value: rate(usage?.upload)),
             ])
         }
     }
 
     @ViewBuilder private var chart: some View {
         let download = ChartSeries(
-            id: "download", color: GaugeColor.download, label: Self.resource("Download"),
+            id: "download", color: palette.color(NetworkDropdown.download), label: Self.resource("Download"),
             values: model.downloadHistory.elements)
         let upload = ChartSeries(
-            id: "upload", color: GaugeColor.upload, label: Self.resource("Upload"),
+            id: "upload", color: palette.color(NetworkDropdown.upload), label: Self.resource("Upload"),
             values: model.uploadHistory.elements)
         let options = options
         switch layout {

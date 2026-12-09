@@ -5,6 +5,8 @@ import SwiftUI
 /// shown and which sections the dropdown lists.
 struct DiskSettingsView: View {
     @Bindable var preferences: DiskPreferences
+    /// Where the sections' shown flags live, shared with Edit Dropdown.
+    let customization: DropdownCustomization
 
     var body: some View {
         Toggle(isOn: $preferences.countsPurgeableAsFree) {
@@ -19,13 +21,13 @@ struct DiskSettingsView: View {
         } label: {
             Text("Activity", bundle: .module)
         }
-        Toggle(isOn: $preferences.showsRemovable) {
+        Toggle(isOn: customization.shownBinding(DiskDropdown.removableID)) {
             Text("Show removable disks", bundle: .module)
         }
-        Toggle(isOn: $preferences.showsNetwork) {
+        Toggle(isOn: customization.shownBinding(DiskDropdown.networkID)) {
             Text("Show network disks", bundle: .module)
         }
-        Toggle(isOn: $preferences.showsNotMounted) {
+        Toggle(isOn: customization.shownBinding(DiskDropdown.notMountedID)) {
             Text("Show disks not mounted", bundle: .module)
         }
     }

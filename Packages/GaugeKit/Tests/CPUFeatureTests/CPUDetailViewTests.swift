@@ -1,4 +1,5 @@
 import CoreGraphics
+import GaugeCore
 import GaugeUI
 import SystemKit
 import Testing
@@ -22,6 +23,29 @@ import Testing
             CPUDetailView.visibleTiles(showCores: false, topProcessCount: 3) == [.history, .loadAverage, .processes])
         #expect(CPUDetailView.visibleTiles(showCores: true, topProcessCount: 0) == [.history, .loadAverage, .cores])
         #expect(CPUDetailView.visibleTiles(showCores: false, topProcessCount: 0) == [.history, .loadAverage])
+    }
+
+    @Test func defaultSectionsAreTodaysTilesInTodaysOrder() {
+        #expect(CPUDropdown.sections.map(\.id) == ["graph", "gpu", "loadAverage", "cores", "processes", "apps"])
+        let order = DropdownLayout.visibleIDs(
+            DropdownLayout.merge(order: nil, hidden: [], sections: CPUDropdown.sections.map(\.layoutDefault)))
+        #expect(
+            CPUDetailView.visibleTiles(showCores: true, topProcessCount: 5, showsGPU: true, hasApps: true, order: order)
+                == [.history, .gpu, .loadAverage, .cores, .processes, .apps])
+    }
+
+    @Test func hiddenSectionsAreLeftOutAndOrderIsKept() {
+        let tiles = CPUDetailView.visibleTiles(
+            showCores: true, topProcessCount: 5, showsGPU: true, hasApps: true,
+            order: ["processes", "graph", "apps", "loadAverage"])
+        #expect(tiles == [.processes, .history, .apps, .loadAverage])
+    }
+
+    @Test func conditionallyAbsentTilesStayAbsentWhateverTheLayout() {
+        let tiles = CPUDetailView.visibleTiles(
+            showCores: false, topProcessCount: 0, showsGPU: false, hasApps: false,
+            order: CPUDropdown.sections.map(\.id))
+        #expect(tiles == [.history, .loadAverage])
     }
 
     @Test func coresQualifierCountsEachGroup() {

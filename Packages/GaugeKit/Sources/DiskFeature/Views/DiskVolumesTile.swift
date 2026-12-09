@@ -7,6 +7,7 @@ struct DiskVolumesTile: View {
     let title: LocalizedStringResource
     let volumes: [Volume]
     let loadState: LoadState
+    @Environment(\.dropdownPalette) private var palette
 
     var body: some View {
         Tile(title: title) {
@@ -34,7 +35,7 @@ struct DiskVolumesTile: View {
                 Spacer(minLength: 8)
                 Text(verbatim: Self.usageText(volume)).monospacedDigit().foregroundStyle(.secondary).lineLimit(1)
             }
-            CapacityBar(fraction: volume.usedFraction, color: GaugeColor.capacity)
+            CapacityBar(fraction: volume.usedFraction, color: palette.color(DiskDropdown.used))
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: Self.accessibilityLabel(volume)))

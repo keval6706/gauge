@@ -29,6 +29,11 @@ public final class DiskMonitor: Feature {
     let preferences: DiskPreferences
     /// Where the chosen volumes' menu bar items are saved.
     let settings: SettingsStore
+    /// The dropdown's sections, colours and apps row, edited in Edit Dropdown and, for the
+    /// optional volume sections, in Options.
+    public let dropdownCustomization: DropdownCustomization?
+    /// The same customization, never nil.
+    let dropdown: DropdownCustomization
     /// Which volumes have a menu bar item of their own.
     let choices: VolumeChoices
     private let notificationCenter: NotificationCenter
@@ -56,6 +61,9 @@ public final class DiskMonitor: Feature {
         self.model = DiskModel(reader: reader)
         self.notificationCenter = notificationCenter
         self.settings = settings
+        let dropdown = DiskDropdown.customization(settings: settings)
+        self.dropdown = dropdown
+        self.dropdownCustomization = dropdown
         self.preferences = preferences
         self.choices = VolumeChoices(settings: settings, preferences: preferences)
         applyPreferences()
@@ -104,10 +112,12 @@ public final class DiskMonitor: Feature {
     }
 
     /// The popover detail view.
-    public var detailView: AnyView { AnyView(DiskDetailContainer(model: model, preferences: preferences)) }
+    public var detailView: AnyView {
+        AnyView(DiskDetailContainer(model: model, preferences: preferences, customization: dropdown))
+    }
 
     /// The options: purgeable space, activity and the dropdown's sections.
-    public var settingsView: AnyView? { AnyView(DiskSettingsView(preferences: preferences)) }
+    public var settingsView: AnyView? { AnyView(DiskSettingsView(preferences: preferences, customization: dropdown)) }
 
     /// The options appear once, under the Disk item.
     public func settingsView(for itemID: String) -> AnyView? {
@@ -200,12 +210,11 @@ public final class DiskMonitor: Feature {
 private struct DiskDetailContainer: View {
     let model: DiskModel
     let preferences: DiskPreferences
+    let customization: DropdownCustomization
 
     var body: some View {
         DiskDetailView(
             model: model, activityMode: preferences.activityMode,
-            sectionOptions: DiskSections.Options(
-                showsRemovable: preferences.showsRemovable, showsNetwork: preferences.showsNetwork,
-                showsNotMounted: preferences.showsNotMounted))
+            sectionOptions: DiskDropdown.sectionOptions(customization), customization: customization)
     }
 }

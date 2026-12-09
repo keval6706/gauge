@@ -9,6 +9,7 @@ public struct Tile<Content: View>: View {
     private let title: LocalizedStringResource?
     private let qualifier: String?
     private let content: Content
+    @Environment(\.dropdownPalette) private var palette
 
     /// Creates a tile.
     ///
@@ -49,6 +50,11 @@ public struct Tile<Content: View>: View {
                 Text(verbatim: qualifier).font(.caption).lineLimit(1)
             }
         }
-        .foregroundStyle(.secondary)
+        .foregroundStyle(titleStyle)
+    }
+
+    /// The secondary label colour, or the user's Section Titles colour.
+    private var titleStyle: AnyShapeStyle {
+        palette.override(DropdownColorWell.sectionTitlesID).map { AnyShapeStyle($0) } ?? AnyShapeStyle(.secondary)
     }
 }

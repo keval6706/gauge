@@ -50,6 +50,9 @@ public protocol Feature: AnyObject, HistorySource {
     /// A Settings page of the feature's own, listed under Menu Bar Items when none of its
     /// items has a page (``MenuBarItem/hasSettingsPage``).
     var settingsPage: FeatureSettingsPage? { get }
+    /// The feature's dropdown layout, colours and apps row, shared by its dropdowns and
+    /// Edit Dropdown; nil when the dropdown can't be edited.
+    var dropdownCustomization: DropdownCustomization? { get }
     /// Begins sampling by subscribing to the shared sampler.
     func start(sampler: Sampler)
     /// Stops sampling and releases subscriptions.
@@ -90,6 +93,15 @@ extension Feature {
 
     /// No page of the feature's own.
     public var settingsPage: FeatureSettingsPage? { nil }
+
+    /// The dropdown can't be edited.
+    public var dropdownCustomization: DropdownCustomization? { nil }
+
+    /// The sections Edit Dropdown lists, in their default order; empty for no Edit Dropdown.
+    public var dropdownSections: [DropdownSection] { dropdownCustomization?.sections ?? [] }
+
+    /// The colours Edit Dropdown offers.
+    public var dropdownColors: [DropdownColorWell] { dropdownCustomization?.colorWells ?? [] }
 
     /// History is keyed by the feature's own id.
     public var historySourceID: FeatureID { Self.id }

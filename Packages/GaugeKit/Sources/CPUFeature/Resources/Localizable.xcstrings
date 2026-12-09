@@ -110,6 +110,7 @@
     "Efficiency core %lld" : {},
     "GPU" : {},
     "GPU history" : {},
+    "Graph" : {},
     "Group cores as Performance and Efficiency" : {},
     "How busy the graphics processor is." : {},
     "Idle" : {},

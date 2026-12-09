@@ -20,6 +20,27 @@ import Testing
         #expect(MemoryDetailView.visibleTiles(topProcessCount: 0) == [.pressure, .breakdown, .pages])
     }
 
+    @Test func defaultSectionsAreTodaysTilesInTodaysOrder() {
+        #expect(MemoryDropdown.sections.map(\.id) == ["pressure", "breakdown", "pages", "processes", "apps"])
+        #expect(
+            MemoryDetailView.visibleTiles(
+                topProcessCount: 5, hasApps: true, order: MemoryDropdown.sections.map(\.id))
+                == [.pressure, .breakdown, .pages, .processes, .apps])
+    }
+
+    @Test func hiddenSectionsAreLeftOutAndOrderIsKept() {
+        #expect(
+            MemoryDetailView.visibleTiles(topProcessCount: 5, hasApps: false, order: ["apps", "pages", "pressure"])
+                == [.pages, .pressure])
+    }
+
+    @Test func breakdownTakesTheUsersColours() {
+        let red = RGBAColor(red: 1, green: 0, blue: 0)
+        let segments = MemoryBreakdownTile.segments(
+            for: fixtureUsage, palette: DropdownPalette(overrides: ["wired": red]))
+        #expect(segments.map { $0.color.rgbaColor == red } == [false, true, false])
+    }
+
     @Test func breakdownSegmentsArePhysicalFractionsInOrder() {
         let segments = MemoryBreakdownTile.segments(for: fixtureUsage)
         #expect(segments.map(\.id) == ["app", "wired", "compressed"])

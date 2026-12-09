@@ -7,8 +7,8 @@ import SystemKit
 /// with swap, paging rates and the largest processes (spec §5.1, §5.2). Copies `CPUDetailView`'s structure.
 struct MemoryDetailView: View {
     /// The tiles the dropdown can show, top to bottom.
-    enum TileKind: Equatable {
-        case pressure, breakdown, pages, processes
+    enum TileKind: String, Equatable {
+        case pressure, breakdown, pages, processes, apps
     }
 
     let model: MemoryModel
@@ -16,11 +16,17 @@ struct MemoryDetailView: View {
     let topProcessCount: Int
     /// Which memory the Top Processes tile shows.
     let processMemory: ProcessMemory
+    /// The user's section order, colours and apps row; nil for the defaults and no apps.
+    let customization: DropdownCustomization?
 
-    init(model: MemoryModel, topProcessCount: Int, processMemory: ProcessMemory = .footprint) {
+    init(
+        model: MemoryModel, topProcessCount: Int, processMemory: ProcessMemory = .footprint,
+        customization: DropdownCustomization? = nil
+    ) {
         self.model = model
         self.topProcessCount = topProcessCount
         self.processMemory = processMemory
+        self.customization = customization
     }
 
     private var usage: MemoryUsage? { model.displayedUsage }
@@ -35,7 +41,12 @@ struct MemoryDetailView: View {
                 value: usage.map { Formatters.percent($0.usedFraction) }, unit: nil,
                 isLoading: loadState == .loading)
         } content: {
-            ForEach(Self.visibleTiles(topProcessCount: topProcessCount), id: \.self) { tile in
+            ForEach(
+                Self.visibleTiles(
+                    topProcessCount: topProcessCount, hasApps: !(customization?.apps.isEmpty ?? true),
+                    order: customization?.visibleSectionIDs ?? Self.defaultOrder),
+                id: \.self
+            ) { tile in
                 switch tile {
                 case .pressure:
                     MemoryPressureTile(
@@ -51,15 +62,25 @@ struct MemoryDetailView: View {
                     MemoryProcessesTile(
                         processes: Array(model.topProcesses.prefix(topProcessCount)), processMemory: processMemory,
                         loadState: model.processesLoadState)
+                case .apps:
+                    DropdownAppsTile(bundleIDs: customization?.apps ?? [])
                 }
             }
         }
+        .environment(\.dropdownPalette, customization?.palette ?? DropdownPalette())
     }
 
-    /// The tiles to show: pressure, breakdown and pages always, Top Processes when
-    /// `topProcessCount` is above 0.
-    static func visibleTiles(topProcessCount: Int) -> [TileKind] {
-        [.pressure, .breakdown, .pages] + (topProcessCount > 0 ? [.processes] : [])
+    /// Every section's id in the default order.
+    static let defaultOrder = MemoryDropdown.sections.map(\.id)
+
+    /// The tiles to show, in the shown sections' `order`: pressure, breakdown and pages
+    /// always, Top Processes when `topProcessCount` is above 0, the apps row when `hasApps`.
+    static func visibleTiles(
+        topProcessCount: Int, hasApps: Bool = false, order: [String] = defaultOrder
+    ) -> [TileKind] {
+        let present: Set<TileKind> = Set(
+            [.pressure, .breakdown, .pages] + (topProcessCount > 0 ? [.processes] : []) + (hasApps ? [.apps] : []))
+        return order.compactMap(TileKind.init(rawValue:)).filter(present.contains)
     }
 
     /// The header's context line, for example "7 GB of 16 GB used".

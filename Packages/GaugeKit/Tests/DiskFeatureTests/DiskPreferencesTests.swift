@@ -8,7 +8,7 @@ import Testing
         let (defaults, name) = try testDefaults()
         defer { defaults.removePersistentDomain(forName: name) }
         let p = DiskPreferences(defaults: defaults)
-        #expect(p.countsPurgeableAsFree && p.showsRemovable && p.showsNetwork && !p.showsNotMounted)
+        #expect(p.countsPurgeableAsFree)
         #expect(p.activityMode == .total && p.knownVolumes.isEmpty)
     }
 
@@ -19,15 +19,11 @@ import Testing
         var changes = 0
         p.onChange = { changes += 1 }
         p.countsPurgeableAsFree = false
-        p.showsRemovable = false
-        p.showsNetwork = false
-        p.showsNotMounted = true
         p.activityMode = .perDisk
         p.knownVolumes = ["U-1": "Backup"]
-        #expect(changes == 6)
+        #expect(changes == 3)
         let reloaded = DiskPreferences(defaults: defaults)
-        #expect(!reloaded.countsPurgeableAsFree && !reloaded.showsRemovable && !reloaded.showsNetwork)
-        #expect(reloaded.showsNotMounted && reloaded.activityMode == .perDisk)
+        #expect(!reloaded.countsPurgeableAsFree && reloaded.activityMode == .perDisk)
         #expect(reloaded.knownVolumes == ["U-1": "Backup"])
         #expect(defaults.string(forKey: "disk.activityMode") == "perDisk")
     }

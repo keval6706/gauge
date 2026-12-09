@@ -21,6 +21,8 @@ public final class MemoryMonitor: Feature {
     let model: MemoryModel
     /// The dropdown's options, shared by the detail and settings views.
     let preferences: MemoryPreferences
+    /// The dropdown's sections, colours and apps row, edited in Edit Dropdown.
+    public let dropdownCustomization: DropdownCustomization?
     private var subscription: SamplerSubscription?
     private var isDetailOpen = false
     private var freshness = HistoryFreshness()
@@ -31,9 +33,10 @@ public final class MemoryMonitor: Feature {
     }
 
     /// Creates the feature with its options read from `preferences`.
-    init(reader: any MemoryReading, preferences: MemoryPreferences) {
+    init(reader: any MemoryReading, preferences: MemoryPreferences, settings: SettingsStore = SettingsStore()) {
         self.model = MemoryModel(reader: reader)
         self.preferences = preferences
+        self.dropdownCustomization = MemoryDropdown.customization(settings: settings)
         applyPreferences()
         preferences.onChange = { [weak self] in
             self?.preferencesDidChange()
@@ -146,7 +149,8 @@ public final class MemoryMonitor: Feature {
 
     /// The popover detail view.
     public var detailView: AnyView {
-        AnyView(MemoryDetailContainer(model: model, preferences: preferences))
+        AnyView(
+            MemoryDetailContainer(model: model, preferences: preferences, customization: dropdownCustomization))
     }
 
     /// The options: counting inactive memory as free, and the Top Processes tile's rows.
@@ -256,9 +260,11 @@ public final class MemoryMonitor: Feature {
 private struct MemoryDetailContainer: View {
     let model: MemoryModel
     let preferences: MemoryPreferences
+    let customization: DropdownCustomization?
 
     var body: some View {
         MemoryDetailView(
-            model: model, topProcessCount: preferences.topProcessCount, processMemory: preferences.processMemory)
+            model: model, topProcessCount: preferences.topProcessCount, processMemory: preferences.processMemory,
+            customization: customization)
     }
 }

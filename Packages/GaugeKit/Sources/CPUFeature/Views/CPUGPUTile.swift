@@ -11,6 +11,7 @@ struct CPUGPUTile: View {
     /// Recent utilisation fractions, oldest first.
     let history: [Double]
     let loadState: LoadState
+    @Environment(\.dropdownPalette) private var palette
 
     /// The tile's context line, for example "Apple M4 Max · 32 cores"; either part alone
     /// when only one is known, `nil` when neither is.
@@ -42,7 +43,7 @@ struct CPUGPUTile: View {
             }
             .lineLimit(1)
             .accessibilityElement(children: .combine)
-            CapacityBar(fraction: statistics?.deviceUtilization, color: GaugeColor.gpu)
+            CapacityBar(fraction: statistics?.deviceUtilization, color: palette.color(CPUDropdown.gpu))
                 .accessibilityHidden(true)
             HistoryChart(
                 series: [series],
@@ -55,7 +56,8 @@ struct CPUGPUTile: View {
     /// The history line.
     private var series: ChartSeries {
         ChartSeries(
-            id: "gpu", color: GaugeColor.gpu, label: LocalizedStringResource("Utilization", bundle: .cpuFeature),
+            id: "gpu", color: palette.color(CPUDropdown.gpu),
+            label: LocalizedStringResource("Utilization", bundle: .cpuFeature),
             values: history)
     }
 

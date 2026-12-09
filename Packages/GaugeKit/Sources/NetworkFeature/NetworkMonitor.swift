@@ -30,6 +30,8 @@ public final class NetworkMonitor: Feature {
     let model: NetworkModel
     /// The dropdown's options, shared by the detail and settings views.
     let preferences: NetworkPreferences
+    /// The dropdown's sections, colours and apps row, edited in Edit Dropdown.
+    public let dropdownCustomization: DropdownCustomization?
     private let locationAccess: any LocationAccess
     /// The public-address lookups, made only while the option is on.
     let publicAddresses: PublicAddressModel
@@ -71,9 +73,11 @@ public final class NetworkMonitor: Feature {
         changeWatcher: any NetworkChangeWatching = NetworkChangeWatcher(),
         configurationReader: any NetworkConfigurationReading = SystemNetworkConfigurationReader(),
         scheduler: any RefreshScheduling = TaskRefreshScheduler(),
-        processReader: any NetworkProcessReading = SystemNetworkProcessReader()
+        processReader: any NetworkProcessReading = SystemNetworkProcessReader(),
+        settings: SettingsStore = SettingsStore()
     ) {
         self.model = NetworkModel(reader: reader)
+        self.dropdownCustomization = NetworkDropdown.customization(settings: settings)
         self.processes = NetworkProcessModel(reader: processReader)
         let events = NetworkEvents()
         self.localNetwork = LocalNetworkModel(watcher: changeWatcher, reader: configurationReader, events: events)
@@ -114,7 +118,7 @@ public final class NetworkMonitor: Feature {
         AnyView(
             NetworkDetailView(
                 model: model, preferences: preferences, publicAddresses: publicAddresses, localNetwork: localNetwork,
-                processes: processes))
+                processes: processes, customization: dropdownCustomization))
     }
 
     /// The options: how rates are counted and written, the adapters listed, the Wi-Fi name

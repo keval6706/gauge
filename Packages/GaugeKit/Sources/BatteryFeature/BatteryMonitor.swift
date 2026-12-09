@@ -32,6 +32,8 @@ public final class BatteryMonitor: Feature {
     let devices: DeviceBatteryModel
     /// The Battery options.
     let preferences: BatteryPreferences
+    /// The dropdown's sections, colours and apps row, edited in Edit Dropdown.
+    public let dropdownCustomization: DropdownCustomization?
     /// Always true: a Mac without a battery still shows Bluetooth devices.
     public let isAvailable = true
     /// Whether this Mac has a battery, checked once: it is read on every render path.
@@ -62,6 +64,7 @@ public final class BatteryMonitor: Feature {
         self.devices = DeviceBatteryModel(reader: deviceReader, settings: settings)
         self.settings = settings
         self.preferences = preferences
+        self.dropdownCustomization = BatteryDropdown.customization(settings: settings)
         self.hasBattery = reader.hasBattery()
     }
 
@@ -155,7 +158,8 @@ public final class BatteryMonitor: Feature {
     public var detailView: AnyView {
         AnyView(
             BatteryDetailView(
-                model: model, devices: devices, temperatureUnit: { [settings] in settings.temperatureUnit }))
+                model: model, devices: devices, temperatureUnit: { [settings] in settings.temperatureUnit },
+                customization: dropdownCustomization))
     }
 
     /// A device item opens its own dropdown; the Battery item opens ``detailView``.

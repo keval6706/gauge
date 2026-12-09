@@ -26,6 +26,8 @@ public final class CPUMonitor: Feature {
     let model: CPUModel
     /// The dropdown's options, shared by the detail and settings views.
     let preferences: CPUPreferences
+    /// The dropdown's sections, colours and apps row, edited in Edit Dropdown.
+    public let dropdownCustomization: DropdownCustomization?
     private var subscription: SamplerSubscription?
     private var isDetailOpen = false
     private var freshness = HistoryFreshness()
@@ -46,10 +48,14 @@ public final class CPUMonitor: Feature {
     }
 
     /// Creates the feature with its options read from `preferences`.
-    init(reader: any CPUReading, gpuReader: (any GPUReading)? = nil, preferences: CPUPreferences) {
+    init(
+        reader: any CPUReading, gpuReader: (any GPUReading)? = nil, preferences: CPUPreferences,
+        settings: SettingsStore = SettingsStore()
+    ) {
         self.model = CPUModel(reader: reader, gpuReader: gpuReader)
         self.gpuReader = gpuReader
         self.preferences = preferences
+        self.dropdownCustomization = CPUDropdown.customization(settings: settings)
         applyPreferences()
         // The pattern for Plan 2 features: the monitor owns the preferences and reacts to
         // changes that affect sampling through `onChange`; views observe them directly.
@@ -149,7 +155,9 @@ public final class CPUMonitor: Feature {
 
     /// The popover detail view.
     public var detailView: AnyView {
-        AnyView(CPUDetailView(model: model, preferences: preferences, showsGPU: hasGPU))
+        AnyView(
+            CPUDetailView(
+                model: model, preferences: preferences, showsGPU: hasGPU, customization: dropdownCustomization))
     }
 
     /// The dropdown options: whether to show cores and how many top processes.
