@@ -13,7 +13,9 @@ import Testing
         #expect(usage.upload == 250_000)
         #expect(usage.receivedBytes == 2_000_000)
         #expect(usage.sentBytes == 500_000)
-        #expect(usage.interfaces == [InterfaceRate(name: "en0", download: 1_000_000, upload: 250_000)])
+        let en0 = InterfaceRate(
+            name: "en0", download: 1_000_000, upload: 250_000, receivedBytes: 2_000_000, sentBytes: 500_000)
+        #expect(usage.interfaces == [en0])
     }
 
     @Test func wrappedCounterCountsAcrossTheWrap() {

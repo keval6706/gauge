@@ -38,4 +38,42 @@ import Testing
     @Test func negativeRatesShowAsZero() {
         #expect(RateFormat.rate(-5, locale: en) == "0 kB/s")
     }
+
+    @Test func theStandardOptionsKeepTodaysFormat() {
+        for rate in [0.0, 1_234, 12_345, 999_500, 12_345_678, 1_234_567_890] {
+            #expect(RateFormat.rate(rate, options: .standard, locale: en) == RateFormat.rate(rate, locale: en))
+        }
+    }
+
+    @Test func kilobytesAlwaysInKilobytes() {
+        let options = RateFormatOptions(unit: .kilobytes, decimals: nil)
+        #expect(RateFormat.rate(1_234, options: options, locale: en) == "1.2 kB/s")
+        #expect(RateFormat.rate(12_345_678, options: options, locale: en) == "12,346 kB/s")
+        let two = RateFormatOptions(unit: .kilobytes, decimals: 2)
+        #expect(RateFormat.rate(1_234, options: two, locale: en) == "1.23 kB/s")
+    }
+
+    @Test func megabytesAlwaysInMegabytes() {
+        let options = RateFormatOptions(unit: .megabytes, decimals: nil)
+        #expect(RateFormat.rate(12_345, options: options, locale: en) == "0.0 MB/s")
+        #expect(RateFormat.rate(12_345_678, options: options, locale: en) == "12 MB/s")
+        let two = RateFormatOptions(unit: .megabytes, decimals: 2)
+        #expect(RateFormat.rate(12_345_678, options: two, locale: en) == "12.35 MB/s")
+    }
+
+    @Test func automaticUnitsWithChosenDecimals() {
+        let none = RateFormatOptions(unit: .automatic, decimals: 0)
+        #expect(RateFormat.rate(1_234, options: none, locale: en) == "1 kB/s")
+        #expect(RateFormat.rate(12_345_678, options: none, locale: en) == "12 MB/s")
+        let two = RateFormatOptions(unit: .automatic, decimals: 2)
+        #expect(RateFormat.rate(12_346, options: two, locale: en) == "12.35 kB/s")
+        #expect(RateFormat.rate(999_999, options: two, locale: en) == "1.00 MB/s")
+        #expect(RateFormat.rate(1_234_567_890, options: two, locale: en) == "1.23 GB/s")
+        #expect(RateFormat.rate(.infinity, options: two, locale: en) == "—")
+    }
+
+    @Test func steadyWidthsFollowTheOptions() {
+        let options = RateFormatOptions(unit: .megabytes, decimals: 2)
+        #expect(RateFormat.steadyWidthTexts(options: options, locale: en) == ["1.00 MB/s", "99.90 MB/s"])
+    }
 }

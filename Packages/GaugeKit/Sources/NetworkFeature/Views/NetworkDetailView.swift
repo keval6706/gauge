@@ -34,9 +34,10 @@ struct NetworkDetailView: View {
                     .init(symbol: "arrow.up", label: Self.resource("Upload"), value: rate(usage?.upload)),
                 ])
         } content: {
-            NetworkHistoryTile(model: model)
+            NetworkHistoryTile(model: model, options: preferences.rateFormat, layout: preferences.graphLayout)
             NetworkInterfacesTile(
-                rows: rows, loadState: LoadState(status: model.status, hasData: model.latest != nil))
+                rows: rows, loadState: LoadState(status: model.status, hasData: model.latest != nil),
+                options: preferences.rateFormat, showsBSDNames: preferences.showBSDNames)
             NetworkAddressesTile(
                 entries: AddressesPresentation.entries(
                     configuration: localNetwork.configuration, ports: model.latest?.ports ?? []))
@@ -55,6 +56,6 @@ struct NetworkDetailView: View {
     }
 
     private func rate(_ value: Double?) -> String {
-        value.map { RateFormat.rate($0) } ?? "—"
+        value.map { RateFormat.rate($0, options: preferences.rateFormat) } ?? "—"
     }
 }

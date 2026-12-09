@@ -25,6 +25,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Network: with "Show public IP address" on, Gauge now keeps the public address current every 10 minutes and soon after your network changes, even with the dropdown closed. Pick the Service it asks in Network Options: freeipapi.com (as before), ipinfo.io, or ipify.org (address only). If no address can be found it waits 30 seconds before trying again, then longer each time, up to 30 minutes.
 - Network: a Country menu bar item, off until you add it, showing the flag of the country your public IP address is in (VoiceOver reads the country's name). It needs "Show public IP address" and steps out of the menu bar, keeping its place, while the country isn't known.
 - The Public Address tile ends with which service answered and how long ago, and a Refresh link.
+- Network: a VPN menu bar item, off until you add it: a closed lock while a VPN is connected, an open one, dimmed, while not. VoiceOver says "VPN connected" or "VPN not connected".
+- Network options for the rates: turn off "Add up all interfaces" to count only the primary interface (Automatic, or an adapter you pick); choose the Units (Automatic, kB/s or MB/s) and Decimal places (Automatic, 0, 1 or 2) for the menu bar and the dropdown; show BSD names such as "Wi-Fi (en0)" in the Interfaces tile; and draw the traffic graph Centred (upload below download, as before) or Overlaid.
 - Pause monitoring: in Settings → General, or Pause Monitoring at the bottom of any dropdown. Values stop updating and no history is recorded; menu bar items keep their last values, dimmed, and dropdowns say "Paused". Resume the same way. Gauge always starts monitoring when it opens.
 
 ### Changed

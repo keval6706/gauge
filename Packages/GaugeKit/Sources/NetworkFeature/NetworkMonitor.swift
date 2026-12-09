@@ -92,6 +92,10 @@ public final class NetworkMonitor: Feature {
         model.onSnapshot = { [weak self] snapshot in
             self?.snapshotDidArrive(snapshot)
         }
+        model.countedInterface = { [preferences, localNetwork] in
+            guard !preferences.addsAllInterfaces else { return nil }
+            return preferences.rateInterface ?? localNetwork.configuration?.primaryInterface
+        }
         // Location is asked about only while the Wi-Fi name is on.
         localNetwork.isWiFiNameReadable = { [preferences, locationAccess] in
             preferences.showWiFiName && locationAccess.isAuthorized
@@ -108,9 +112,19 @@ public final class NetworkMonitor: Feature {
                 model: model, preferences: preferences, publicAddresses: publicAddresses, localNetwork: localNetwork))
     }
 
-    /// The dropdown options: inactive adapters and the Wi-Fi name, with a note when Location is off.
+    /// The options: how rates are counted and written, the adapters listed, the Wi-Fi name
+    /// (with a note when Location is off), and the public address and its service.
     public var settingsView: AnyView? {
-        AnyView(NetworkSettingsView(preferences: preferences, locationAccess: locationAccess))
+        AnyView(
+            Group {
+                NetworkRateSettingsView(preferences: preferences, ports: model.latest?.ports ?? [])
+                NetworkSettingsView(preferences: preferences, locationAccess: locationAccess)
+            })
+    }
+
+    /// The options appear once, under the Network item.
+    public func settingsView(for itemID: String) -> AnyView? {
+        itemID == "network" ? settingsView : nil
     }
 
     /// "Open Network Settings…".

@@ -51,7 +51,7 @@ Target dependencies in `Packages/GaugeKit/Package.swift`:
 | CPU | `cpu`, `cpu.load`, `cpu.gpu` | CPU yes, Load Average and GPU no; GPU only when the GPU reports utilisation |
 | Memory | `memory`, `memory.pages`, `memory.usedFree` | Memory yes, Page Activity and Used and Free no |
 | Sensors | `temperature`, `fans` | Temperature yes, Fans no |
-| Network | `network`, `network.country` | Network yes, Country no; Country only while the public address lookup knows the country |
+| Network | `network`, `network.vpn`, `network.country` | Network yes, VPN and Country no; Country only while the public address lookup knows the country |
 | Disk | `disk` | no |
 | Battery | `battery` | only on a Mac with a battery; unavailable elsewhere |
 
@@ -149,7 +149,7 @@ Feature keys (they never change once shipped):
 - CPU: `cpu.showCores`, `cpu.topProcessCount`.
 - Memory: `memory.topProcessCount`, `memory.inactiveIsFree`, `memory.processMemory` (`footprint` or `resident`).
 - Sensors: `sensors.hiddenGroups` (an array of hidden category raw values). `sensors.showFans` is retired (the fans have their own dropdown) and must not be reused.
-- Network: `network.showWiFiName` (default off; switching it on is the only thing that asks for Location permission) `network.showInactiveAdapters` (default on) and `network.showPublicAddress` (default off; when on, the public-address lookup goes to the chosen service every 10 minutes, after network changes and when the dropdown opens; these are the only requests the feature makes), `network.publicAddressService` (`freeipapi` by default, `ipinfo` or `ipify`; an unknown value reads as `freeipapi`).
+- Network: `network.showWiFiName` (default off; switching it on is the only thing that asks for Location permission) `network.showInactiveAdapters` (default on) and `network.showPublicAddress` (default off; when on, the public-address lookup goes to the chosen service every 10 minutes, after network changes and when the dropdown opens; these are the only requests the feature makes), `network.publicAddressService` (`freeipapi` by default, `ipinfo` or `ipify`; an unknown value reads as `freeipapi`), `network.rateAllInterfaces` (default on: the rates add up every Wi-Fi and Ethernet adapter, as before), `network.rateInterface` (the adapter counted when that is off; empty for Automatic, the primary interface), `network.rateUnit` (`automatic`, `kilobytes` or `megabytes`), `network.rateDecimals` (0, 1 or 2; absent or -1 for Automatic), `network.showBSDNames` (default off) and `network.graphLayout` (`centred`, the default, or `overlaid`).
 - Disk and Battery: no keys of their own beyond the per-item `item.disk.*` and `item.battery.*` keys.
 - History: `history.enabled` (default on). Turning it off deletes the history files.
 - Updates: Gauge stores no `updates.*` keys. The automatic-check choice and the last check date are Sparkle's own defaults (`SUEnableAutomaticChecks`, `SULastCheckTime`) in Gauge's domain, written only through Sparkle; Info.plist sets neither, so Sparkle asks on the second launch.

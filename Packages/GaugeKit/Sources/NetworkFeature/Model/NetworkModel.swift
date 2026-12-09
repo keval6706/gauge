@@ -48,6 +48,10 @@ public final class NetworkModel {
         max(Self.chartFloor, downloadHistory.elements.max() ?? 0, uploadHistory.elements.max() ?? 0)
     }
 
+    /// The adapter the totals count, by BSD name, or `nil` to add up every Wi-Fi and Ethernet
+    /// adapter (the default). Asked at each sample; see ``scopedUsage(_:to:)``.
+    @ObservationIgnored var countedInterface: @MainActor () -> String? = { nil }
+
     /// Called with each snapshot stored in ``latest``, so the monitor can notice a network change.
     @ObservationIgnored var onSnapshot: (@MainActor (NetworkSnapshot) -> Void)?
 
@@ -99,7 +103,9 @@ public final class NetworkModel {
             // Out of order, simultaneous or too soon: no interval worth measuring. A
             // too-soon snapshot still carries fresh Wi-Fi state for the dropdown.
             let interval = snapshot.timestamp - previous.timestamp
-            guard interval >= Self.minimumInterval, let usage = networkUsage(from: previous, to: snapshot) else {
+            guard interval >= Self.minimumInterval,
+                let usage = networkUsage(from: previous, to: snapshot).map({ scopedUsage($0, to: countedInterface()) })
+            else {
                 if interval >= .zero {
                     latest = snapshot
                     onSnapshot?(snapshot)
