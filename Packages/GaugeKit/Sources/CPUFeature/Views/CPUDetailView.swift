@@ -28,6 +28,8 @@ struct CPUDetailView: View {
     /// Loading until the first load arrives (the first sample is only a baseline); unavailable only on a failed read.
     private var loadState: LoadState { LoadState(status: model.status, hasData: load != nil) }
 
+    @Environment(\.isDropdownSummary) private var isSummary
+
     var body: some View {
         DropdownContainer {
             DropdownHeader(
@@ -36,10 +38,11 @@ struct CPUDetailView: View {
                 isLoading: loadState == .loading)
         } content: {
             ForEach(
-                Self.visibleTiles(
-                    showCores: preferences.showCores, topProcessCount: preferences.topProcessCount,
-                    showsGPU: showsGPU, hasApps: !(customization?.apps.isEmpty ?? true),
-                    order: customization?.visibleSectionIDs ?? Self.defaultOrder),
+                DropdownSummary.tiles(
+                    Self.visibleTiles(
+                        showCores: preferences.showCores, topProcessCount: preferences.topProcessCount,
+                        showsGPU: showsGPU, hasApps: !(customization?.apps.isEmpty ?? true),
+                        order: customization?.visibleSectionIDs ?? Self.defaultOrder), isSummary: isSummary),
                 id: \.self
             ) { tile in
                 switch tile {

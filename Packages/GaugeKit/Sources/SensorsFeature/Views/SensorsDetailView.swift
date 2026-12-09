@@ -57,6 +57,8 @@ struct SensorsDetailView: View {
     /// Whether the header shows a spinner: only until the first data arrives.
     var isLoading: Bool { model.loadState == .loading }
 
+    @Environment(\.isDropdownSummary) private var isSummary
+
     var body: some View {
         let unit = temperatureUnit()
         let parts = headerParts
@@ -66,9 +68,11 @@ struct SensorsDetailView: View {
                 unit: parts?.unit, isLoading: isLoading)
         } content: {
             ForEach(
-                Self.visibleTiles(
-                    hasApps: !(customization?.apps.isEmpty ?? true),
-                    order: customization?.visibleSectionIDs ?? SensorsDropdown.sections.map(\.id)),
+                DropdownSummary.tiles(
+                    Self.visibleTiles(
+                        hasApps: !(customization?.apps.isEmpty ?? true),
+                        order: customization?.visibleSectionIDs ?? SensorsDropdown.sections.map(\.id)),
+                    isSummary: isSummary),
                 id: \.self
             ) { tile in
                 switch tile {

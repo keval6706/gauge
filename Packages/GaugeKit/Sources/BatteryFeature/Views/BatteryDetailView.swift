@@ -36,6 +36,8 @@ struct BatteryDetailView: View {
     /// Loading until the first read; unavailable only on a failed read.
     private var loadState: LoadState { LoadState(status: model.status, hasData: snapshot != nil) }
 
+    @Environment(\.isDropdownSummary) private var isSummary
+
     var body: some View {
         DropdownContainer {
             DropdownHeader(
@@ -45,9 +47,11 @@ struct BatteryDetailView: View {
                 isLoading: loadState == .loading)
         } content: {
             ForEach(
-                Self.visibleTiles(
-                    hasDevices: !devices.isEmpty, hasApps: !(customization?.apps.isEmpty ?? true),
-                    order: customization?.visibleSectionIDs ?? BatteryDropdown.sections.map(\.id)),
+                DropdownSummary.tiles(
+                    Self.visibleTiles(
+                        hasDevices: !devices.isEmpty, hasApps: !(customization?.apps.isEmpty ?? true),
+                        order: customization?.visibleSectionIDs ?? BatteryDropdown.sections.map(\.id)),
+                    isSummary: isSummary),
                 id: \.self
             ) { tile in
                 switch tile {

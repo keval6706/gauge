@@ -33,6 +33,8 @@ struct NetworkDetailView: View {
         return NetworkPresentation.headerContext(rows: rows, primary: model.latest?.primaryInterface, ssid: ssid)
     }
 
+    @Environment(\.isDropdownSummary) private var isSummary
+
     var body: some View {
         DropdownContainer {
             DropdownHeader(
@@ -43,9 +45,11 @@ struct NetworkDetailView: View {
                 ])
         } content: {
             ForEach(
-                Self.visibleTiles(
-                    showsPublicAddress: preferences.showPublicAddress, hasApps: !(customization?.apps.isEmpty ?? true),
-                    order: customization?.visibleSectionIDs ?? Self.defaultOrder),
+                DropdownSummary.tiles(
+                    Self.visibleTiles(
+                        showsPublicAddress: preferences.showPublicAddress,
+                        hasApps: !(customization?.apps.isEmpty ?? true),
+                        order: customization?.visibleSectionIDs ?? Self.defaultOrder), isSummary: isSummary),
                 id: \.self, content: tile)
         }
         .environment(\.dropdownPalette, customization?.palette ?? DropdownPalette())

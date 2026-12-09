@@ -11,6 +11,8 @@ public struct MenuBarInstance: Identifiable {
         case item(MenuBarItem, feature: any Feature)
         /// A blank gap.
         case spacer
+        /// The Combined item, drawing several readings side by side (see ``CombinedLayout``).
+        case combined
     }
 
     /// The instance's id, also the key of its own settings.
@@ -33,7 +35,14 @@ public struct MenuBarInstance: Identifiable {
     }
 
     /// Whether this is a spacer.
-    public var isSpacer: Bool { item == nil }
+    public var isSpacer: Bool {
+        if case .spacer = content { true } else { false }
+    }
+
+    /// Whether this is the Combined item.
+    public var isCombined: Bool {
+        if case .combined = content { true } else { false }
+    }
 }
 
 /// Builds the menu bar's instances from the features and the saved settings, so the menu
@@ -41,7 +50,8 @@ public struct MenuBarInstance: Identifiable {
 @MainActor
 public enum MenuBarLayout {
     /// Every instance of every item of the available features (including those of modules
-    /// that are off and of devices that are away, which are not shown), then the spacers, in
+    /// that are off and of devices that are away, which are not shown), then the spacers and,
+    /// while it is on, the Combined item (shown when it has a reading to draw), in
     /// the saved menu bar order. Without a saved order they follow feature order, each
     /// item's instances in the order they were added.
     public static func instances(features: [any Feature], settings: SettingsStore) -> [MenuBarInstance] {
@@ -57,6 +67,11 @@ public enum MenuBarLayout {
             }
         }
         instances += settings.spacerIDs.map { MenuBarInstance(id: $0, content: .spacer, isShown: true) }
+        if settings.isCombinedEnabled {
+            let hasReadings = !CombinedLayout.labelEntries(features: features, settings: settings).isEmpty
+            instances.append(
+                MenuBarInstance(id: MenuBarInstanceID.combinedID, content: .combined, isShown: hasReadings))
+        }
         return MenuBarOrder.arrange(instances, id: \.id, savedOrder: settings.menuBarOrder)
     }
 }

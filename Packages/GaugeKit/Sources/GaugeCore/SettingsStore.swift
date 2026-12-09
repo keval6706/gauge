@@ -184,24 +184,32 @@ public final class SettingsStore {
     /// The colour, graph width and text of the instance `itemID`; ``MenuBarAppearance/standard``
     /// for anything never set or unrecognised.
     public func appearance(itemID: String) -> MenuBarAppearance {
-        func value<Value: RawRepresentable<String>>(_ key: String) -> Value? {
-            defaults.string(forKey: key).flatMap(Value.init(rawValue:))
-        }
-        return MenuBarAppearance(
-            color: defaults.string(forKey: Self.colorKey(itemID)).flatMap(RGBAColor.init(hex:)),
-            graphWidth: value(Self.graphWidthKey(itemID)) ?? .regular,
-            textSize: value(Self.textSizeKey(itemID)) ?? .regular,
-            textWeight: value(Self.textWeightKey(itemID)))
+        appearance(keyPrefix: "item.\(itemID)")
     }
 
     /// Persists the instance's appearance. Standard values are removed rather than stored.
     public func setAppearance(_ appearance: MenuBarAppearance, itemID: String) {
-        store(appearance.color?.hex, forKey: Self.colorKey(itemID))
-        store(
-            appearance.graphWidth == .regular ? nil : appearance.graphWidth.rawValue, forKey: Self.graphWidthKey(itemID)
-        )
-        store(appearance.textSize == .regular ? nil : appearance.textSize.rawValue, forKey: Self.textSizeKey(itemID))
-        store(appearance.textWeight?.rawValue, forKey: Self.textWeightKey(itemID))
+        setAppearance(appearance, keyPrefix: "item.\(itemID)")
+    }
+
+    /// The appearance stored under `<prefix>.color`, `.graphWidth`, `.textSize` and `.textWeight`.
+    func appearance(keyPrefix prefix: String) -> MenuBarAppearance {
+        func value<Value: RawRepresentable<String>>(_ key: String) -> Value? {
+            defaults.string(forKey: "\(prefix).\(key)").flatMap(Value.init(rawValue:))
+        }
+        return MenuBarAppearance(
+            color: defaults.string(forKey: "\(prefix).color").flatMap(RGBAColor.init(hex:)),
+            graphWidth: value("graphWidth") ?? .regular,
+            textSize: value("textSize") ?? .regular,
+            textWeight: value("textWeight"))
+    }
+
+    /// Persists an appearance under `prefix`, as ``appearance(keyPrefix:)`` reads it.
+    func setAppearance(_ appearance: MenuBarAppearance, keyPrefix prefix: String) {
+        store(appearance.color?.hex, forKey: "\(prefix).color")
+        store(appearance.graphWidth == .regular ? nil : appearance.graphWidth.rawValue, forKey: "\(prefix).graphWidth")
+        store(appearance.textSize == .regular ? nil : appearance.textSize.rawValue, forKey: "\(prefix).textSize")
+        store(appearance.textWeight?.rawValue, forKey: "\(prefix).textWeight")
     }
 
     /// Removes the settings of the instance `itemID` alone (its style, value, appearance or

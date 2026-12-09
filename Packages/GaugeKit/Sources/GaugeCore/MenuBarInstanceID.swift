@@ -8,6 +8,9 @@ public enum MenuBarInstanceID {
     /// The template id of spacers, which belong to no feature.
     public static let spacerTemplateID = "spacer"
 
+    /// The id of the Combined item, which shows readings of several items side by side.
+    public static let combinedID = "combined"
+
     private static let separator: Character = "#"
 
     /// The id of the template `instanceID` is a copy of: the part before `#`.

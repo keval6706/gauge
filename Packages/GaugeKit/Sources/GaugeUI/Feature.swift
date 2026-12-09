@@ -53,6 +53,10 @@ public protocol Feature: AnyObject, HistorySource {
     /// The feature's dropdown layout, colours and apps row, shared by its dropdowns and
     /// Edit Dropdown; nil when the dropdown can't be edited.
     var dropdownCustomization: DropdownCustomization? { get }
+    /// The feature's block in the Combined dropdown, under the module's name. Defaults to
+    /// ``detailView`` drawn as a summary (`\.isDropdownSummary`): its first shown section, by
+    /// the user's Edit Dropdown layout, without its header.
+    var combinedSummary: AnyView { get }
     /// Begins sampling by subscribing to the shared sampler.
     func start(sampler: Sampler)
     /// Stops sampling and releases subscriptions.
@@ -93,6 +97,11 @@ extension Feature {
 
     /// No page of the feature's own.
     public var settingsPage: FeatureSettingsPage? { nil }
+
+    /// The detail view's first shown section; see ``DropdownSummary``.
+    public var combinedSummary: AnyView {
+        AnyView(detailView.environment(\.isDropdownSummary, true))
+    }
 
     /// The dropdown can't be edited.
     public var dropdownCustomization: DropdownCustomization? { nil }

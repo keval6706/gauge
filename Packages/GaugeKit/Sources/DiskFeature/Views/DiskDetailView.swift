@@ -16,6 +16,8 @@ struct DiskDetailView: View {
     /// The user's section order, colours and apps row; nil for the defaults and no apps.
     var customization: DropdownCustomization?
 
+    @Environment(\.isDropdownSummary) private var isSummary
+
     var body: some View {
         let startup = model.displayedStartupVolume
         let sections = DiskSections(volumes: model.volumes, unmounted: model.unmountedVolumes, options: sectionOptions)
@@ -27,10 +29,11 @@ struct DiskDetailView: View {
                 isLoading: model.startupLoadState == .loading)
         } content: {
             ForEach(
-                Self.visibleTiles(
-                    sections: sections, isLoading: loadState == .loading,
-                    hasApps: !(customization?.apps.isEmpty ?? true),
-                    order: customization?.visibleSectionIDs ?? Self.defaultOrder),
+                DropdownSummary.tiles(
+                    Self.visibleTiles(
+                        sections: sections, isLoading: loadState == .loading,
+                        hasApps: !(customization?.apps.isEmpty ?? true),
+                        order: customization?.visibleSectionIDs ?? Self.defaultOrder), isSummary: isSummary),
                 id: \.self
             ) { tile in
                 switch tile {

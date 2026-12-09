@@ -34,6 +34,15 @@ import Testing
                 == [.history, .gpu, .loadAverage, .cores, .processes, .apps])
     }
 
+    /// The Combined dropdown's block is the first section shown by the user's layout, skipping
+    /// one hidden or not on this Mac.
+    @Test func theCombinedSummaryIsTheFirstShownSection() {
+        let tiles = CPUDetailView.visibleTiles(
+            showCores: true, topProcessCount: 5, showsGPU: false, order: ["gpu", "cores", "graph"])
+        #expect(DropdownSummary.tiles(tiles, isSummary: true) == [.cores])
+        #expect(DropdownSummary.tiles(tiles, isSummary: false) == [.cores, .history])
+    }
+
     @Test func hiddenSectionsAreLeftOutAndOrderIsKept() {
         let tiles = CPUDetailView.visibleTiles(
             showCores: true, topProcessCount: 5, showsGPU: true, hasApps: true,

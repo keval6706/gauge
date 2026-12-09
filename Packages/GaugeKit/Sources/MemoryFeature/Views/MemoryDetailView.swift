@@ -33,6 +33,8 @@ struct MemoryDetailView: View {
     /// Loading until the first sample arrives; unavailable only on a failed read.
     private var loadState: LoadState { LoadState(status: model.status, hasData: usage != nil) }
 
+    @Environment(\.isDropdownSummary) private var isSummary
+
     var body: some View {
         DropdownContainer {
             DropdownHeader(
@@ -42,9 +44,10 @@ struct MemoryDetailView: View {
                 isLoading: loadState == .loading)
         } content: {
             ForEach(
-                Self.visibleTiles(
-                    topProcessCount: topProcessCount, hasApps: !(customization?.apps.isEmpty ?? true),
-                    order: customization?.visibleSectionIDs ?? Self.defaultOrder),
+                DropdownSummary.tiles(
+                    Self.visibleTiles(
+                        topProcessCount: topProcessCount, hasApps: !(customization?.apps.isEmpty ?? true),
+                        order: customization?.visibleSectionIDs ?? Self.defaultOrder), isSummary: isSummary),
                 id: \.self
             ) { tile in
                 switch tile {
