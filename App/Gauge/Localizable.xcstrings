@@ -4,6 +4,9 @@
     "%@ Dropdown" : {
 
     },
+    "%@ Hotkey" : {
+
+    },
     "%@, %@" : {
 
     },
@@ -23,6 +26,9 @@
 
     },
     "Adds it to the menu bar." : {
+
+    },
+    "Already used by the %@ dropdown. Choose another shortcut." : {
 
     },
     "Approve Gauge in System Settings → General → Login Items." : {
@@ -58,16 +64,25 @@
     "Check for Updates…" : {
 
     },
+    "Choose a shortcut that opens this module's dropdown from any app." : {
+
+    },
     "Choose the dropdown's sections, colours and apps." : {
 
     },
     "Choose what the dropdown shows, in what order and in which colours." : {
 
     },
+    "Clear" : {
+
+    },
     "Clear History" : {
 
     },
     "Clear History…" : {
+
+    },
+    "Clear Shortcut" : {
 
     },
     "Clear all recorded history?" : {
@@ -97,7 +112,16 @@
     "Drag sections to reorder them." : {
 
     },
+    "Edit %@ Hotkey" : {
+
+    },
     "Edit Dropdown…" : {
+
+    },
+    "Edit Hotkey…" : {
+
+    },
+    "Edit…" : {
 
     },
     "Every 5 s · 3 s · 2 s · 1 s" : {
@@ -145,6 +169,9 @@
     "History is off. Recorded history was deleted." : {
 
     },
+    "Hotkeys" : {
+
+    },
     "Keep history" : {
 
     },
@@ -190,6 +217,9 @@
     "No apps" : {
 
     },
+    "None" : {
+
+    },
     "Not Connected" : {
 
     },
@@ -215,6 +245,12 @@
 
     },
     "Paused. Menu bar items show their last values, dimmed, and history isn't recorded." : {
+
+    },
+    "Press a module's shortcut anywhere to open or close its dropdown." : {
+
+    },
+    "Press this shortcut anywhere to open or close the %@ dropdown." : {
 
     },
     "Processor load, cores and the busiest processes." : {
@@ -254,6 +290,9 @@
 
     },
     "Semibold" : {
+
+    },
+    "Shortcut" : {
 
     },
     "Show value" : {
@@ -317,6 +356,9 @@
 
     },
     "Upload and download speeds." : {
+
+    },
+    "Use at least one of ⌘, ⌃ or ⌥ (Shift alone isn't enough), or a function key such as F5." : {
 
     },
     "Version %@ (%@)" : {

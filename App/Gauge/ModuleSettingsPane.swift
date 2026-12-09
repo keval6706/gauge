@@ -1,5 +1,6 @@
 import GaugeCore
 import GaugeUI
+import HotkeyKit
 import SwiftUI
 
 /// One module's page: its header, the Menu Bar Items it shows and can show, then the
@@ -10,6 +11,9 @@ struct ModuleSettingsPane: View {
 
     /// The Edit Dropdown sheet's draft while the sheet is open.
     @State private var dropdownEdit: EditDropdownModel?
+    /// The Edit Hotkey sheet's draft while the sheet is open.
+    @State private var hotkeyEdit: HotkeyEditModel?
+    @Environment(DropdownHotkeys.self) private var hotkeys
 
     private var templates: [SettingsModel.Entry] { module.templates }
     private var isModuleOn: Bool { model.isModuleEnabled(module.id) }
@@ -35,19 +39,28 @@ struct ModuleSettingsPane: View {
     }
 
     /// Buttons acting on the whole module, below its items: Edit Dropdown, when the
-    /// module's dropdown has sections. Edit Hotkey joins it later.
-    @ViewBuilder private var moduleActions: some View {
-        if let customization = module.feature.dropdownCustomization, !customization.sections.isEmpty {
-            HStack {
-                Spacer()
+    /// module's dropdown has sections, and Edit Hotkey.
+    private var moduleActions: some View {
+        HStack {
+            Spacer()
+            if let customization = module.feature.dropdownCustomization, !customization.sections.isEmpty {
                 Button("Edit Dropdown…") {
                     dropdownEdit = EditDropdownModel(customization: customization)
                 }
                 .help(Text("Choose the dropdown's sections, colours and apps."))
             }
-            .sheet(item: $dropdownEdit) { edit in
-                EditDropdownSheet(moduleName: type(of: module.feature).displayName, model: edit)
+            Button("Edit Hotkey…") {
+                hotkeyEdit = hotkeys.editModel(for: module.id)
             }
+            .help(Text("Choose a shortcut that opens this module's dropdown from any app."))
+        }
+        .sheet(item: $dropdownEdit) { edit in
+            EditDropdownSheet(moduleName: type(of: module.feature).displayName, model: edit)
+        }
+        .sheet(item: $hotkeyEdit) { edit in
+            EditHotkeySheet(
+                moduleName: type(of: module.feature).displayName, model: edit,
+                moduleNameForHotkey: model.moduleName(forHotkey:))
         }
     }
 

@@ -4,7 +4,8 @@ import OSLog
 import ServiceManagement
 import SwiftUI
 
-/// App-wide settings: launch at login, update frequency and pausing, temperature unit, history and updates.
+/// App-wide settings: launch at login, update frequency and pausing, temperature unit, history,
+/// the modules' dropdown hotkeys and updates.
 struct GeneralSettingsPane: View {
     @Bindable var model: SettingsModel
     @Environment(WelcomeWindowController.self) private var welcome
@@ -33,6 +34,7 @@ struct GeneralSettingsPane: View {
                 }
             }
             historySection
+            HotkeysSettingsSection(model: model)
             UpdatesSettingsSection()
             Section {
                 LabeledContent("Show Welcome window again") {

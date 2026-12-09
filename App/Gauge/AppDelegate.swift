@@ -14,6 +14,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let updater: SparkleUpdater
     /// Shows the Welcome window on first launch and from Settings.
     let welcome: WelcomeWindowController
+    /// The modules' dropdown hotkeys, registered once launch finishes.
+    let dropdownHotkeys: DropdownHotkeys
     private let settings: SettingsStore
     private let sampler: Sampler
     private let statusBarController: StatusBarController
@@ -37,6 +39,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             features: features, settings: settings, sampler: sampler, historyRecorder: historyRecorder)
         self.sampler = sampler
         self.statusBarController = controller
+        self.dropdownHotkeys = DropdownHotkeys(featureIDs: features.map(\.featureID))
         self.historyRecorder = historyRecorder
         let settingsModel = SettingsModel(
             features: features, settings: settings, sampler: sampler, controller: controller,
@@ -68,6 +71,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             welcome.show()
         }
         sampler.start()
+        dropdownHotkeys.register { [weak statusBarController] featureID in
+            statusBarController?.toggleDropdown(featureID: featureID)
+        }
         historyRecorder.start(sampler: sampler)
         updater.start()
         observeSleepAndWake()

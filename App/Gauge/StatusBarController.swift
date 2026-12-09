@@ -261,6 +261,11 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         displayedItemIDs.filter { entries[$0]?.popover.isShown == true }
     }
 
+    /// The module of the shown instance `id`; nil for spacers and instances not shown.
+    func featureID(ofShownInstance id: String) -> FeatureID? {
+        entries[id]?.feature.featureID
+    }
+
     /// Opens or closes the dropdown of the instance with `itemID`, as a click on it does.
     func toggleDropdown(itemID: String) {
         guard let button = entries[itemID]?.statusItem.button else { return }
