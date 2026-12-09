@@ -36,6 +36,9 @@ struct SettingsView: View {
     var body: some View {
         NavigationSplitView {
             sidebar
+                // The column width alone leaves the sidebar narrower on recent macOS, which
+                // clips the module switches; the frame holds it at the intended width.
+                .frame(minWidth: Self.sidebarWidth)
                 .navigationSplitViewColumnWidth(
                     min: Self.sidebarWidth, ideal: Self.sidebarWidth, max: Self.sidebarWidth
                 )
@@ -104,7 +107,10 @@ struct SettingsView: View {
     /// A row with a small switch after the page's name, for a module or Combined.
     private func switchRow(_ appearance: SettingsPageAppearance, isOn: Binding<Bool>) -> some View {
         HStack(spacing: 4) {
+            // Takes its full width: in a sidebar row next to a switch, the label is otherwise
+            // offered too little room and truncates short names such as "Memory".
             row(appearance)
+                .fixedSize(horizontal: true, vertical: false)
                 .layoutPriority(1)
             Spacer(minLength: 0)
             Toggle(isOn: isOn) { appearance.title }
