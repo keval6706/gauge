@@ -2,6 +2,8 @@
   "sourceLanguage" : "en",
   "strings" : {
     "Adapter" : {},
+    "AirPods as one item" : {},
+    "AirPods show their earbuds and their case on two lines." : {},
     "Batteries in the Menu Bar" : {},
     "Battery" : {},
     "Battery Power" : {},
@@ -20,6 +22,7 @@
     "Devices" : {},
     "Different look per power state" : {},
     "Discharging" : {},
+    "Earbuds" : {},
     "Health" : {},
     "Highlight in red below" : {},
     "Left" : {},
@@ -32,6 +35,7 @@
     "On battery" : {},
     "Open Battery Settings…" : {},
     "Open Bluetooth Settings…" : {},
+    "Options" : {},
     "Plugged In · Fully Charged" : {},
     "Plugged In · Not Charging" : {},
     "Power" : {},
@@ -42,6 +46,7 @@
     "Temperature" : {},
     "The Battery item takes the style chosen for charging, on battery or charged." : {},
     "Turn a battery on to show it in the menu bar." : {},
+    "case" : {},
     "charging" : {},
     "plugged in" : {}
   },

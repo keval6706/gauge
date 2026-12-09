@@ -3,7 +3,7 @@ import GaugeUI
 import SwiftUI
 
 /// Battery's rows in the Settings page's Options: a different look for each power state,
-/// on a Mac with a battery.
+/// on a Mac with a battery, and AirPods as one item.
 struct BatteryOptionsView: View {
     @Bindable var preferences: BatteryPreferences
     let settings: SettingsStore
@@ -28,6 +28,10 @@ struct BatteryOptionsView: View {
                     .padding(.leading, Self.indent)
                 }
             }
+        }
+        Toggle(isOn: $preferences.airPodsAsOneItem) {
+            Text("AirPods as one item", bundle: .module)
+            Text("AirPods show their earbuds and their case on two lines.", bundle: .module)
         }
     }
 

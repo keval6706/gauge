@@ -34,6 +34,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Disk: two menu bar items, off until you add them. Read and Write shows the read rate over the write rate on two lines, like Network's download and upload. Disk Activity shows two small dots: the top one fills while the disk is being read, the bottom one while it is written (VoiceOver says, for example, "Reading, not writing").
 - Battery: Devices on the Battery page is now Batteries in the Menu Bar, one list with the Mac's own battery first (on a Mac with one), then your Bluetooth devices, each with a switch. Turning the Mac battery off takes all its menu bar items out; turning it on brings them back as they were.
 - Battery: "Different look per power state" in Battery Options gives the Battery item a style each for Charging, On battery and Charged, for example a ring while charging and the value on battery. It is off by default.
+- Battery: "AirPods as one item" in Battery Options shows an AirPods item's earbuds over its case on two lines (VoiceOver says, for example, "Earbuds 75%, case 40%"). While the case level isn't known it shows the lower earbud, as before, which is also what it shows with the option off, the default.
 - Pause monitoring: in Settings → General, or Pause Monitoring at the bottom of any dropdown. Values stop updating and no history is recorded; menu bar items keep their last values, dimmed, and dropdowns say "Paused". Resume the same way. Gauge always starts monitoring when it opens.
 
 ### Changed

@@ -68,7 +68,7 @@ public final class BatteryMonitor: Feature {
     /// The "Battery" item showing the charge, on Macs with a battery, then one item per
     /// chosen Bluetooth device.
     public var menuBarItems: [MenuBarItem] {
-        let deviceItems = DeviceMenuBarItems.items(model: devices, settings: settings)
+        let deviceItems = DeviceMenuBarItems.items(model: devices, settings: settings, preferences: preferences)
         guard hasBattery else { return deviceItems }
         let item = MenuBarItem(
             id: "battery", title: Self.displayName, caption: Self.displayName,
@@ -93,7 +93,15 @@ public final class BatteryMonitor: Feature {
         return FeatureSettingsPage(
             title: Self.displayName, symbolName: Self.symbolName, tint: .green,
             summary: LocalizedStringResource("Bluetooth device batteries.", bundle: .batteryFeature),
-            content: AnyView(DevicesSettingsSection(devices: devices, settings: settings)))
+            content: AnyView(
+                Group {
+                    Section {
+                        BatteryOptionsView(preferences: preferences, settings: settings, showsPowerStates: false)
+                    } header: {
+                        Text(LocalizedStringResource("Options", bundle: .batteryFeature))
+                    }
+                    DevicesSettingsSection(devices: devices, settings: settings)
+                }))
     }
 
     /// "Batteries in the Menu Bar", below the Battery item's own settings.
