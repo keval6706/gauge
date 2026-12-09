@@ -217,9 +217,11 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         // hosted view is hidden from accessibility so the item isn't announced twice.
         AnyView(
             PauseEnvironment(pause: pause) {
-                LiveMenuBarLabel(item: item, options: options) { [weak statusItem] reading in
-                    statusItem?.button?.setAccessibilityValue(MenuBarLabel.accessibilityValueText(for: reading))
-                }
+                LiveMenuBarLabel(
+                    item: item, options: options, followsStyleOverride: true,
+                    onReadingChange: { [weak statusItem] reading in
+                        statusItem?.button?.setAccessibilityValue(MenuBarLabel.accessibilityValueText(for: reading))
+                    })
             }
             .accessibilityHidden(true)
             .fixedSize()

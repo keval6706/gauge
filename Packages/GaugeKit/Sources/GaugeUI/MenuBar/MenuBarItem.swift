@@ -43,6 +43,11 @@ public struct MenuBarItem: Identifiable {
     /// Whether the item gets its own page in Settings. Items without one are set up on
     /// their feature's ``Feature/settingsPage``.
     public let hasSettingsPage: Bool
+    /// Returns a style that replaces every instance's own style while the item is drawn in
+    /// the menu bar, such as the battery's look for the current power state, or `nil` to
+    /// keep the instance's. Called while rendering, like ``reading``, so a change re-renders
+    /// the label without rebuilding the status item. An unsupported style is ignored.
+    public let styleOverride: (@MainActor () -> MenuBarStyle?)?
     /// Returns the current reading. Called while rendering, so values read from an
     /// `@Observable` model keep the label live.
     public let reading: @MainActor () -> MenuBarReading
@@ -63,6 +68,7 @@ public struct MenuBarItem: Identifiable {
         warningSettingsID: String? = nil,
         isPresent: Bool = true,
         hasSettingsPage: Bool = true,
+        styleOverride: (@MainActor () -> MenuBarStyle?)? = nil,
         reading: @escaping @MainActor () -> MenuBarReading
     ) {
         self.id = id
@@ -79,6 +85,7 @@ public struct MenuBarItem: Identifiable {
         self.warningSettingsID = warningSettingsID ?? id
         self.isPresent = isPresent
         self.hasSettingsPage = hasSettingsPage
+        self.styleOverride = styleOverride
         self.reading = reading
     }
 

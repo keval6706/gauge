@@ -47,4 +47,12 @@ extension MenuBarItem {
             warningThreshold: warningRule.map { settings.warningThreshold(itemID: warningSettingsID, rule: $0) } ?? 0,
             appearance: settings.appearance(itemID: instanceID))
     }
+
+    /// `options` with the style ``styleOverride`` picks now, if it picks a supported one.
+    public func liveOptions(_ options: MenuBarOptions) -> MenuBarOptions {
+        guard let style = styleOverride?(), supportedStyles.contains(style) else { return options }
+        var live = options
+        live.style = style
+        return live
+    }
 }
