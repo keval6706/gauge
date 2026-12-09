@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.0.0-beta.5] - 2026-12-10
+
 ### Added
 
 - A Histogram menu bar style: the item's symbol, then its recent history as a row of thin bars in a small frame, newest on the right. Like Graph, it can show the value too, and it turns red when the item's warning triggers.
@@ -119,7 +121,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Temperature unit (Celsius or Fahrenheit) in Settings → General.
 - Added: Sparkle 2.10.1 update checks with consent on second launch; Settings → General → Updates; release workflow producing an unsigned .dmg and an EdDSA-signed appcast.
 
-[Unreleased]: https://github.com/keval6706/gauge/compare/v1.0.0-beta.4...HEAD
+[Unreleased]: https://github.com/keval6706/gauge/compare/v1.0.0-beta.5...HEAD
+[1.0.0-beta.5]: https://github.com/keval6706/gauge/compare/v1.0.0-beta.4...v1.0.0-beta.5
 [1.0.0-beta.4]: https://github.com/keval6706/gauge/compare/v1.0.0-beta.3...v1.0.0-beta.4
 [1.0.0-beta.3]: https://github.com/keval6706/gauge/compare/v1.0.0-beta.2...v1.0.0-beta.3
 [1.0.0-beta.2]: https://github.com/keval6706/gauge/compare/v1.0.0-beta.1...v1.0.0-beta.2
