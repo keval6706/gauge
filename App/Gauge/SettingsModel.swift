@@ -239,7 +239,8 @@ final class SettingsModel {
     func addInstance(of item: MenuBarItem, style: MenuBarStyle, at index: Int, in module: Module) -> String {
         var ids = instances.filter { $0.templateID == item.id }.map(\.id)
         let id = MenuBarInstanceID.next(for: item.id, taken: ids)
-        settings.removeInstanceSettings(itemID: id)
+        // The item's own instance keeps the look it had when last removed; a copy starts plain.
+        if id != item.id { settings.removeInstanceSettings(itemID: id) }
         settings.setStyle(item.resolvedStyle(style), itemID: id)
         ids.append(id)
         settings.setInstanceIDs(ids, templateID: item.id)
@@ -258,7 +259,9 @@ final class SettingsModel {
         return id
     }
 
-    /// Removes the instance or spacer `id` from the menu bar, with its own settings.
+    /// Removes the instance or spacer `id` from the menu bar, with its own settings. The
+    /// item's own instance (the template's id) keeps its style, value and appearance, as
+    /// turning the item off does, so it comes back as it was.
     func removeInstance(_ id: String) {
         guard let instance = instance(id: id), !instance.isCombined else { return }
         if instance.isSpacer {
@@ -267,7 +270,7 @@ final class SettingsModel {
             let remaining = instances.filter { $0.templateID == instance.templateID && $0.id != id }.map(\.id)
             settings.setInstanceIDs(remaining, templateID: instance.templateID)
         }
-        settings.removeInstanceSettings(itemID: id)
+        if instance.isSpacer || id != instance.templateID { settings.removeInstanceSettings(itemID: id) }
         settings.menuBarOrder = instances.map(\.id).filter { $0 != id }
         apply()
     }

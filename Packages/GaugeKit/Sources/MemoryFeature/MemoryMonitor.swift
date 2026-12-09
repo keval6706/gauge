@@ -210,6 +210,11 @@ public final class MemoryMonitor: Feature {
         subscription = nil
     }
 
+    /// Measures the next page rates from the next sample, not from the one before a pause.
+    public func resetBaseline() {
+        model.reset()
+    }
+
     /// Starts collecting per-process footprints while the detail view is visible, unless the
     /// Top Processes tile is turned off.
     public func detailDidOpen() {

@@ -33,8 +33,19 @@ public final class CPUMonitor: Feature {
     private var freshness = HistoryFreshness()
     /// Reads GPU utilisation; `nil` for no GPU.
     let gpuReader: (any GPUReading)?
-    /// Whether the GPU reported statistics when first asked; see ``hasGPU``.
-    private var cachedHasGPU: Bool?
+    /// Whether the GPU has reported statistics; see ``hasGPU``.
+    private var foundGPU = false
+    /// When the GPU was last asked whether it reports statistics, while it hadn't.
+    private var gpuCheckedAt: ContinuousClock.Instant?
+    /// Where the menu bar's items and the Combined item are saved, to know whether one shows
+    /// the GPU.
+    private let settings: SettingsStore
+    /// The current time, for ``gpuRecheckInterval``; tests move it by hand.
+    private let now: @MainActor () -> ContinuousClock.Instant
+    /// Called when the items change on their own (the GPU found late).
+    private var onItemsChange: (@MainActor () -> Void)?
+    /// How long after a GPU that didn't answer it is asked again.
+    static let gpuRecheckInterval: Duration = .seconds(60)
 
     /// Creates the feature, reading the CPU and the GPU from the system.
     public convenience init() {
@@ -50,10 +61,12 @@ public final class CPUMonitor: Feature {
     /// Creates the feature with its options read from `preferences`.
     init(
         reader: any CPUReading, gpuReader: (any GPUReading)? = nil, preferences: CPUPreferences,
-        settings: SettingsStore = SettingsStore()
+        settings: SettingsStore = SettingsStore(), now: @escaping @MainActor () -> ContinuousClock.Instant = { .now }
     ) {
         self.model = CPUModel(reader: reader, gpuReader: gpuReader)
         self.gpuReader = gpuReader
+        self.settings = settings
+        self.now = now
         self.preferences = preferences
         self.dropdownCustomization = CPUDropdown.customization(settings: settings)
         applyPreferences()
@@ -62,6 +75,7 @@ public final class CPUMonitor: Feature {
         preferences.onChange = { [weak self] in
             self?.preferencesDidChange()
         }
+        model.readsGPU = { [weak self] in self?.showsGPU ?? false }
     }
 
     /// CPU counters exist on every supported Mac.
@@ -74,13 +88,38 @@ public final class CPUMonitor: Feature {
         [totalItem, loadItem] + (hasGPU ? [gpuItem] : [])
     }
 
-    /// Whether the GPU reported statistics when first asked; asked once, like the Sensors
-    /// inventory, so the items don't come and go.
+    /// Whether the GPU reports statistics. Once it has, the answer stays, so the items don't
+    /// come and go; until then it is asked again at most every ``gpuRecheckInterval``, so a
+    /// first read that failed for a moment doesn't hide the GPU for the whole session.
     var hasGPU: Bool {
-        if let cachedHasGPU { return cachedHasGPU }
-        let hasGPU = gpuReader?.read() != nil
-        cachedHasGPU = hasGPU
-        return hasGPU
+        if foundGPU { return true }
+        guard let gpuReader else { return false }
+        let current = now()
+        if let checked = gpuCheckedAt, current - checked < Self.gpuRecheckInterval { return false }
+        gpuCheckedAt = current
+        foundGPU = gpuReader.read() != nil
+        return foundGPU
+    }
+
+    /// Whether anything shows the GPU now: one of its items in the menu bar, a GPU reading
+    /// in the Combined item, or the open dropdown. Only then is it read (and recorded).
+    private var showsGPU: Bool {
+        let inMenuBar = !settings.instanceIDs(templateID: Self.gpuItemID, default: false).isEmpty
+        let inCombined =
+            settings.isCombinedEnabled && settings.combinedEntries.contains { $0.templateID == Self.gpuItemID }
+        return (isDetailOpen || inMenuBar || inCombined) && hasGPU
+    }
+
+    /// Reloads the items when a GPU missing so far answers.
+    public func observeMenuBarItems(_ onChange: @escaping @MainActor () -> Void) {
+        onItemsChange = onChange
+    }
+
+    /// Asks a GPU missing so far again (at most every ``gpuRecheckInterval``), reporting the
+    /// items changed when it answers.
+    private func recheckGPU() {
+        guard !foundGPU, gpuReader != nil, hasGPU else { return }
+        onItemsChange?()
     }
 
     /// The total-load item, shown by default.
@@ -209,8 +248,9 @@ public final class CPUMonitor: Feature {
     /// Calling it again replaces the previous subscription.
     public func start(sampler: Sampler) {
         model.reset()
-        subscription = sampler.subscribe { [weak model] in
+        subscription = sampler.subscribe { [weak self, weak model] in
             await model?.sample()
+            self?.recheckGPU()
         }
         sampleNow()
     }
@@ -219,6 +259,11 @@ public final class CPUMonitor: Feature {
     public func stop() {
         subscription?.cancel()
         subscription = nil
+    }
+
+    /// Measures the next load from the next sample, not from the one before a pause.
+    public func resetBaseline() {
+        model.reset()
     }
 
     /// Starts collecting per-process times while the detail view is visible, unless the

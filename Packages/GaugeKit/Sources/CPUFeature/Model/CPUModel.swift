@@ -31,7 +31,8 @@ public final class CPUModel {
     public private(set) var loadAverageHistory: RingBuffer<LoadAverage>
     /// When the Mac last started; `nil` until it is read.
     public private(set) var bootTime: Date?
-    /// The GPU's latest statistics; `nil` until one is read, or without a GPU reader.
+    /// The GPU's latest statistics; `nil` until one is read, when the last sample didn't read
+    /// the GPU (see ``readsGPU``) or its read failed, and without a GPU reader.
     public private(set) var gpu: GPUStatistics?
     /// Recent GPU utilisation fractions, oldest first, one per stored load; same capacity as `history`.
     public private(set) var gpuHistory: RingBuffer<Double>
@@ -57,6 +58,9 @@ public final class CPUModel {
     public private(set) var hasProcessSample = false
     /// How many of the busiest processes each sample keeps in `topProcesses`.
     @ObservationIgnored var processLimit = 5
+    /// Whether the next sample reads the GPU, asked at each sample; reading it costs an IOKit
+    /// lookup, so the monitor turns it off while nothing shows the GPU.
+    @ObservationIgnored var readsGPU: @MainActor () -> Bool = { true }
 
     /// The load views should display: `nil` when data is unavailable, so they show "—".
     /// Loading until the first process sample after a baseline; unavailable only after a failed read.
@@ -112,7 +116,7 @@ public final class CPUModel {
     public func sample() async {
         let withProcesses = includeProcesses
         let (result, gpuStatistics) = await Self.read(
-            from: reader, gpuReader: gpuReader, includeProcesses: withProcesses)
+            from: reader, gpuReader: readsGPU() ? gpuReader : nil, includeProcesses: withProcesses)
         switch result {
         case .success(let snapshot):
             record(snapshot, gpu: gpuStatistics, withProcesses: withProcesses)
@@ -133,8 +137,9 @@ public final class CPUModel {
 
     private func record(_ snapshot: CPUSnapshot, gpu gpuStatistics: GPUStatistics?, withProcesses: Bool) {
         // Load averages and GPU utilisation need no baseline: show them from the first read.
+        // A GPU not read or not answering shows nothing rather than an old value.
         if let average = snapshot.loadAverage { loadAverage = average }
-        if let gpuStatistics { gpu = gpuStatistics }
+        gpu = gpuStatistics
         if let boot = snapshot.bootTime { bootTime = boot }
         if let previous {
             // A read that finished out of order (or at the same instant) has no valid

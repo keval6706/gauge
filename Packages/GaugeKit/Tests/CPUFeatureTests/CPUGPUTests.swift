@@ -6,7 +6,89 @@ import Testing
 
 @testable import CPUFeature
 
-@Suite @MainActor struct CPUGPUTests {
+@Suite @MainActor final class CPUGPUTests {
+    typealias Clock = @MainActor () -> ContinuousClock.Instant
+
+    private var suiteNames: [String] = []
+
+    isolated deinit {
+        for name in suiteNames { UserDefaults(suiteName: name)?.removePersistentDomain(forName: name) }
+    }
+
+    /// A monitor whose settings sit in a test suite, with a clock the test moves.
+    private func monitor(
+        _ cpu: FakeCPUReader, gpuReader: FakeGPUReader, now: @escaping Clock = { .now }, test: String = #function
+    ) throws -> (CPUMonitor, SettingsStore) {
+        let (defaults, name) = try testDefaults(test)
+        suiteNames.append(name)
+        let settings = SettingsStore(defaults: defaults)
+        let monitor = CPUMonitor(
+            reader: cpu, gpuReader: gpuReader, preferences: CPUPreferences(defaults: defaults), settings: settings,
+            now: now)
+        return (monitor, settings)
+    }
+
+    /// The GPU is read only while something shows it: one of its items, the Combined item, or
+    /// the open dropdown. History records it only then.
+    @Test func theGPUIsReadOnlyWhileSomethingShowsIt() async throws {
+        let cpu = FakeCPUReader((0..<8).map { .success(snapshot(busy: 0, idle: UInt32($0) * 100, at: $0)) })
+        let (monitor, settings) = try monitor(cpu, gpuReader: FakeGPUReader(gpu(0.3)))
+        await monitor.model.sample()
+        #expect(monitor.model.gpu == nil)
+
+        settings.setInstanceIDs([CPUMonitor.gpuItemID], templateID: CPUMonitor.gpuItemID)
+        await monitor.model.sample()
+        #expect(monitor.model.gpu?.deviceUtilization == 0.3)
+
+        settings.setInstanceIDs([], templateID: CPUMonitor.gpuItemID)
+        await monitor.model.sample()
+        #expect(monitor.model.gpu == nil)
+
+        settings.isCombinedEnabled = true
+        settings.combinedEntries = [CombinedEntry(templateID: CPUMonitor.gpuItemID, style: .value)]
+        await monitor.model.sample()
+        #expect(monitor.model.gpu?.deviceUtilization == 0.3)
+
+        settings.isCombinedEnabled = false
+        await monitor.model.sample()
+        #expect(monitor.model.gpu == nil)
+
+        monitor.detailDidOpen()
+        await monitor.model.sample()
+        #expect(monitor.model.gpu?.deviceUtilization == 0.3)
+        monitor.detailDidClose()
+    }
+
+    /// A failed read doesn't leave the last utilisation showing as if current.
+    @Test func aFailedGPUReadClearsTheLastValue() async {
+        let reader = FakeGPUReader(gpu(0.2))
+        let model = CPUModel(
+            reader: FakeCPUReader([
+                .success(snapshot(busy: 0, idle: 0, at: 0)), .success(snapshot(busy: 25, idle: 75, at: 2)),
+            ]), gpuReader: reader)
+        await model.sample()
+        #expect(model.gpu != nil)
+        reader.statistics = nil
+        await model.sample()
+        #expect(model.gpu == nil)
+    }
+
+    /// A GPU that didn't answer the first time is asked again, at most once a minute; once
+    /// found it stays.
+    @Test func aGPUNotFoundAtFirstIsAskedAgainAMinuteLater() throws {
+        var now = ContinuousClock.now
+        let reader = FakeGPUReader(nil)
+        let (monitor, _) = try monitor(FakeCPUReader([]), gpuReader: reader, now: { now })
+        #expect(!monitor.hasGPU)
+        reader.statistics = gpu(0)
+        #expect(!monitor.hasGPU)
+        now += .seconds(61)
+        #expect(monitor.hasGPU)
+        reader.statistics = nil
+        now += .seconds(61)
+        #expect(monitor.hasGPU)
+    }
+
     @Test func gpuIsShownFromTheFirstSampleAndRecordedWithEachLoad() async {
         let reader = FakeGPUReader(gpu(0.2))
         let model = CPUModel(
@@ -77,11 +159,12 @@ import Testing
         #expect(reading.warningValue == 0.23)
     }
 
-    @Test func historyRecordsGPUUtilizationBesideTheTotal() async {
-        let monitor = CPUMonitor(
-            reader: FakeCPUReader([
+    @Test func historyRecordsGPUUtilizationBesideTheTotal() async throws {
+        let (monitor, settings) = try monitor(
+            FakeCPUReader([
                 .success(snapshot(busy: 0, idle: 0, at: 0)), .success(snapshot(busy: 25, idle: 75, at: 2)),
             ]), gpuReader: FakeGPUReader(gpu(0.4)))
+        settings.setInstanceIDs([CPUMonitor.gpuItemID], templateID: CPUMonitor.gpuItemID)
         monitor.start(sampler: Sampler(interval: .seconds(60)))
         let deadline = ContinuousClock.now + .seconds(10)
         while !monitor.model.hasBaseline, ContinuousClock.now < deadline {

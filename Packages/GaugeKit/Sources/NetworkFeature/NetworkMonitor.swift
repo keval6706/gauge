@@ -47,6 +47,8 @@ public final class NetworkMonitor: Feature {
     let processes: NetworkProcessModel
     /// Whether the dropdown is open.
     var isDetailOpen = false
+    /// Whether monitoring is paused: nothing is looked up or watched until it resumes.
+    var isPaused = false
     /// The public address option as last seen.
     var showedPublicAddress: Bool
     var subscription: SamplerSubscription?
@@ -196,6 +198,25 @@ public final class NetworkMonitor: Feature {
         subscription = nil
         localNetwork.stop()
         refresher.setActive(false)
+    }
+
+    /// Paused, stops the public-address refresher, the routing watcher and an open
+    /// dropdown's process sampling; resumed, starts them again, keeping the public address,
+    /// its country and the routing state from before.
+    public func setPaused(_ paused: Bool) {
+        isPaused = paused
+        refresher.setPaused(paused)
+        localNetwork.setPaused(paused)
+        if paused {
+            processes.close()
+        } else if isDetailOpen {
+            processes.open()
+        }
+    }
+
+    /// Measures the next rates from the next sample, not from the one before the pause.
+    public func resetBaseline() {
+        model.reset()
     }
 
     /// Reads Wi-Fi state and the busiest processes while the detail view is visible, samples

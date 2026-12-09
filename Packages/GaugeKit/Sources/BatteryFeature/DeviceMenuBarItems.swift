@@ -28,7 +28,7 @@ enum DeviceMenuBarItems {
         id: String, known: KnownDevice, model: DeviceBatteryModel, preferences: BatteryPreferences?
     ) -> MenuBarItem {
         let kind = DeviceKind(rawValue: known.kind) ?? .other
-        let name = LocalizedStringResource("\(known.name)")
+        let name = LocalizedStringResource.verbatim(known.name)
         return MenuBarItem(
             id: DeviceBatteryModel.itemID(id), title: name, caption: name,
             symbolName: symbolName(kind: kind, name: known.name), tint: .blue, defaultEnabled: false,

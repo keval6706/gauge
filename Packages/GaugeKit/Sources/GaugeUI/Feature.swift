@@ -61,6 +61,15 @@ public protocol Feature: AnyObject, HistorySource {
     func start(sampler: Sampler)
     /// Stops sampling and releases subscriptions.
     func stop()
+    /// Called when monitoring is paused (`true`) or resumed (`false`) while the feature runs.
+    /// Paused, the feature does nothing in the background beyond the shared sampler (which
+    /// the app stops): no timers, no lookups, no watchers. Resumed, it picks them up again
+    /// without forgetting what it knew. The app never starts a feature while paused.
+    func setPaused(_ paused: Bool)
+    /// Drops the previous sample that rates and deltas are measured from, so the first
+    /// sample after a pause starts afresh instead of averaging over the pause. Values shown
+    /// are kept.
+    func resetBaseline()
     /// Called when the detail view becomes visible.
     func detailDidOpen()
     /// Called when the detail view is dismissed.
@@ -88,6 +97,12 @@ extension Feature {
 
     /// Every item's Settings page shows the feature's dropdown rows.
     public func settingsView(for itemID: String) -> AnyView? { settingsView }
+
+    /// Nothing runs in the background beyond the shared sampler.
+    public func setPaused(_ paused: Bool) {}
+
+    /// No baseline to drop.
+    public func resetBaseline() {}
 
     /// The items never change on their own.
     public func observeMenuBarItems(_ onChange: @escaping @MainActor () -> Void) {}

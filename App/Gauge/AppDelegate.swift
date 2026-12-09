@@ -76,6 +76,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } toggleCombined: { [weak statusBarController] in
             statusBarController?.toggleCombinedDropdown()
         }
+        // Only modules with an item in the menu bar (and Combined while shown) keep a hotkey,
+        // updated whenever the menu bar changes.
+        statusBarController.onShownModulesChange = { [weak dropdownHotkeys] modules, combined in
+            dropdownHotkeys?.activate(modules: modules, combined: combined)
+        }
+        statusBarController.reportShownModules()
         historyRecorder.start(sampler: sampler)
         updater.start()
         observeSleepAndWake()

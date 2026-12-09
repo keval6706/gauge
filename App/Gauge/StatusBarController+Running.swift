@@ -4,20 +4,42 @@ import GaugeUI
 // MARK: - Running features
 
 extension StatusBarController {
-    /// Starts every running feature again from a fresh baseline, after a pause.
-    func restartRunningFeatures() {
-        for feature in features where startedFeatures.contains(type(of: feature).id) {
-            feature.stop()
-            feature.start(sampler: sampler)
+    /// Pauses the running features' own background work, after the sampler stopped.
+    func pauseRunningFeatures() {
+        for feature in features where startedFeatures.contains(feature.featureID) {
+            feature.setPaused(true)
         }
     }
 
+    /// Resumes every running feature in place from a fresh baseline, so the first value
+    /// isn't measured over the pause and nothing it knew (a public address, a country) is
+    /// lost. Then starts the features turned on during the pause.
+    func resumeRunningFeatures() {
+        for feature in features where startedFeatures.contains(feature.featureID) {
+            feature.resetBaseline()
+            feature.setPaused(false)
+        }
+        let waiting = featuresWaitingForResume
+        featuresWaitingForResume = []
+        for feature in features where waiting.contains(feature.featureID) {
+            setRunning(true, feature)
+        }
+    }
+
+    /// Starts or stops `feature`. While monitoring is paused a feature isn't started, so it
+    /// samples and looks up nothing: it waits for resume instead.
     func setRunning(_ running: Bool, _ feature: any Feature) {
-        let id = type(of: feature).id
+        let id = feature.featureID
         if running, !startedFeatures.contains(id) {
+            guard !pause.isPaused else {
+                featuresWaitingForResume.insert(id)
+                return
+            }
             feature.start(sampler: sampler)
             startedFeatures.insert(id)
-        } else if !running, startedFeatures.contains(id) {
+        } else if !running {
+            featuresWaitingForResume.remove(id)
+            guard startedFeatures.contains(id) else { return }
             feature.stop()
             startedFeatures.remove(id)
         }

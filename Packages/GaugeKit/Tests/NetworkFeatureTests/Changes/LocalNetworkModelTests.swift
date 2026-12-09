@@ -68,6 +68,34 @@ import Testing
         #expect(await waitUntil { heard == [.wifiNetworkChanged("Cafe")] })
     }
 
+    /// Paused, the watcher stops; on resume it watches again and raises what changed meanwhile.
+    @Test func pausingStopsWatchingAndResumingCatchesUp() async {
+        let model = makeModel()
+        model.start()
+        #expect(await waitUntil { model.configuration != nil })
+        model.setPaused(true)
+        #expect(watcher.stopCount == 1)
+        reader.set(.wifi(ipv4: "10.0.0.4"))
+        let reads = reader.readCount
+        model.refresh()
+        try? await Task.sleep(for: .milliseconds(30))
+        #expect(reader.readCount == reads)
+        model.setPaused(false)
+        #expect(watcher.startCount == 2)
+        #expect(await waitUntil { heard == [.localIPv4Changed(["10.0.0.4"])] })
+    }
+
+    /// Stopped, nothing tells whether the internet is reachable, so it reads as unknown.
+    @Test func stoppingForgetsReachability() async {
+        let model = makeModel()
+        model.start()
+        #expect(await waitUntil { model.configuration != nil })
+        watcher.changeReachability(true)
+        #expect(await waitUntil { model.isOnline == true })
+        model.stop()
+        #expect(model.isOnline == nil)
+    }
+
     @Test func reachabilityRaisesOnlineAndOffline() async {
         let model = makeModel()
         model.start()

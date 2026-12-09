@@ -15,7 +15,7 @@ extension DiskMonitor {
     }
 
     private func volumeItem(uuid: String, name: String) -> MenuBarItem {
-        let title = LocalizedStringResource("\(name)")
+        let title = LocalizedStringResource.verbatim(name)
         return MenuBarItem(
             id: VolumeChoices.itemID(uuid), title: title, caption: title,
             summary: LocalizedStringResource("How full \(name) is.", bundle: .diskFeature),

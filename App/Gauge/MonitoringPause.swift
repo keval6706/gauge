@@ -3,7 +3,8 @@ import GaugeUI
 import Observation
 import SwiftUI
 
-/// Pause Monitoring: stops the sampler, and with it history recording, until resumed.
+/// Pause Monitoring: stops the sampler, and with it history recording, and pauses the running
+/// features' own background work (public IP lookups, watchers), until resumed.
 ///
 /// Menu bar items keep their last values, dimmed, and dropdowns open on them without
 /// sampling. The pause is not saved: Gauge always launches monitoring.
@@ -13,8 +14,10 @@ final class MonitoringPause {
     /// Whether monitoring is paused.
     private(set) var isPaused = false
 
+    /// Called on pause, after the sampler stops, so running features can pause their own work.
+    @ObservationIgnored var onPause: (@MainActor () -> Void)?
     /// Called on resume, just before the sampler starts again, so running features can drop
-    /// the baseline they kept from before the pause.
+    /// the baseline they kept from before the pause and resume their own work.
     @ObservationIgnored var onResume: (@MainActor () -> Void)?
     @ObservationIgnored private let sampler: Sampler
 
@@ -33,6 +36,7 @@ final class MonitoringPause {
         isPaused = paused
         if paused {
             sampler.stop()
+            onPause?()
         } else {
             onResume?()
             sampler.start()

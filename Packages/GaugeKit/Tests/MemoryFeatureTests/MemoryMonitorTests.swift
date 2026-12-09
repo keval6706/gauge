@@ -67,6 +67,16 @@ import Testing
         #expect(reading.historyRange == 0...1)
     }
 
+    /// After a pause the page rates are measured afresh, not over the pause.
+    @Test func resetBaselineDropsThePageBaseline() async {
+        let monitor = MemoryMonitor(reader: FakeMemoryReader([.success(memorySnapshot(at: 0))]))
+        await monitor.model.sample()
+        #expect(monitor.model.hasBaseline)
+        monitor.resetBaseline()
+        #expect(!monitor.model.hasBaseline)
+        #expect(monitor.model.usage != nil)
+    }
+
     @Test func warningTriggersOnlyAtCriticalPressure() async throws {
         var triggered: [Bool] = []
         for pressure: MemoryPressure? in [.normal, .warning, .critical, nil] {

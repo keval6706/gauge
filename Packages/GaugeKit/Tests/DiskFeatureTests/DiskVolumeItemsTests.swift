@@ -19,6 +19,8 @@ import Testing
         #expect(changes == 1 && m.model.trackedVolumeIDs == ["U-1"])
         var item = try #require(m.menuBarItems.first { $0.id == "disk.volume.U-1" })
         #expect(String(localized: item.title) == "Backup" && !item.isPresent && item.hasSettingsPage)
+        // The user's own name, never looked up in a string catalog.
+        #expect(item.title.table == LocalizedStringResource.verbatimTable)
         #expect(item.supportedStyles == MenuBarStyle.allCases && !item.defaultEnabled)
         #expect(item.symbolName == "externaldrive")
 

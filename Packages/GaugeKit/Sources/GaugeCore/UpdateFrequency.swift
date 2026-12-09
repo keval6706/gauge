@@ -25,8 +25,12 @@ public enum UpdateFrequency: Int, Sendable, CaseIterable, Identifiable {
     public var interval: Duration { .seconds(seconds) }
 
     /// The frequency whose interval is nearest `seconds`; a tie goes to the slower one, and
-    /// zero or less reads as ``fast``.
+    /// zero or less, which no choice ever stored, reads as ``defaultValue``.
     public init(nearestSeconds seconds: Int) {
+        guard seconds >= 1 else {
+            self = Self.defaultValue
+            return
+        }
         let slowestFirst = Self.allCases
         self =
             slowestFirst.min { first, second in

@@ -151,6 +151,28 @@ final class MenuBarOrderSettingsTests {
         #expect(try #require(controller).displayedItemIDs == ["memory", "network"])
     }
 
+    /// Removing an item's last instance turns it off, as its switch does, keeping its look:
+    /// turned on or added again, it comes back as it was.
+    @Test func removingTheOnlyInstanceKeepsItsLook() throws {
+        let model = makeModel()
+        let module = try #require(model.modules.first)
+        let item = try #require(model.entry(id: "cpu")).item
+        let look = MenuBarAppearance(color: RGBAColor(red: 1, green: 0, blue: 0), graphWidth: .wide)
+        model.setStyle(.graph, instanceID: "cpu")
+        model.setShowValue(true, instanceID: "cpu")
+        model.setAppearance(look, instanceID: "cpu")
+        model.removeInstance("cpu")
+        #expect(!model.isEnabled(item))
+        model.setEnabled(true, item)
+        #expect(model.options(instanceID: "cpu")?.style == .graph)
+        #expect(settings.showValue(itemID: "cpu"))
+        #expect(settings.appearance(itemID: "cpu") == look)
+        model.removeInstance("cpu")
+        model.addInstance(of: item, style: .graph, at: 0, in: module)
+        #expect(settings.showValue(itemID: "cpu"))
+        #expect(settings.appearance(itemID: "cpu") == look)
+    }
+
     @Test func movingAnInstanceWithinItsStrip() throws {
         let model = makeModel()
         let module = try #require(model.modules.first)

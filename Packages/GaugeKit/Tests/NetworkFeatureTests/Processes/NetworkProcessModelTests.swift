@@ -68,6 +68,33 @@ private func traffic(_ pid: Int32, _ download: Double) -> ProcessTraffic {
         #expect(reader.readCount <= reads + 1)
     }
 
+    /// Closing cancels the nettop run in flight instead of leaving it to finish.
+    @Test func closingCancelsTheRunInFlight() async {
+        let reader = GatedProcessReader()
+        let model = NetworkProcessModel(reader: reader, pause: .milliseconds(1))
+        model.open()
+        #expect(await waitUntil { reader.activeCount == 1 })
+        model.close()
+        #expect(await waitUntil { reader.cancellations == 1 })
+        #expect(await waitUntil { reader.activeCount == 0 })
+    }
+
+    /// Reopening while a cancelled run is still ending waits for it: never two at once.
+    @Test func reopeningNeverOverlapsRuns() async {
+        let reader = GatedProcessReader(honoursCancellation: false)
+        let model = NetworkProcessModel(reader: reader, pause: .milliseconds(1))
+        model.open()
+        #expect(await waitUntil { reader.activeCount == 1 })
+        model.close()
+        model.open()
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(reader.readCount == 1)
+        reader.release()
+        #expect(await waitUntil { reader.readCount >= 2 })
+        model.close()
+        #expect(reader.mostActive == 1)
+    }
+
     @Test func theRowShowsBothRates() {
         let process = ProcessTraffic(pid: 1, name: "Safari", download: 52_000, upload: 4_100)
         let en = Locale(identifier: "en_US")

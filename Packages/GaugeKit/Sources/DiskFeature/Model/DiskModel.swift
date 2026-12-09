@@ -129,6 +129,12 @@ public final class DiskModel {
         volumesInvalidated = true
     }
 
+    /// Forgets the previous activity read, so the next one is only a new baseline. The
+    /// rates shown stay until the one after.
+    public func resetBaseline() {
+        previousActivity = nil
+    }
+
     /// Re-reads volumes on the next sample.
     public func invalidateVolumes() {
         volumesInvalidated = true

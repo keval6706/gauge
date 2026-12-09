@@ -171,10 +171,93 @@ import Testing
         #expect(await waitUntil { refresher.countryCode == "IN" })
         let ipify = FakePublicAddress([.ipv4: .success(.fixtureV4.with(countryCode: nil))])
         refresher.use(ipify)
-        #expect(refresher.countryCode == nil)
+        // The country stays until the new service answers otherwise.
+        #expect(refresher.countryCode == "IN")
         #expect(await waitUntil { model.ipv4.info != nil })
         #expect(refresher.countryCode == nil)
         #expect(ipify.requests.count == 2)
+    }
+
+    @Test func switchingServicesKeepsTheCountryAndTheMenuBar() async {
+        let (refresher, model) = make()
+        refresher.setActive(true)
+        #expect(await waitUntil { refresher.countryCode == "IN" })
+        let other = FakePublicAddress.both()
+        refresher.use(other)
+        #expect(refresher.countryCode == "IN")
+        #expect(await waitUntil { other.requests.count == 2 && !model.isLookingUp })
+        #expect(refresher.countryCode == "IN")
+        #expect(presenceChanges == 1)
+    }
+
+    /// Paused, nothing is asked: not on the timer, not after a network change.
+    @Test func pausingAsksNothingAndKeepsTheCountry() async {
+        let client = FakePublicAddress.both()
+        let (refresher, model) = make(client)
+        refresher.setActive(true)
+        #expect(await settle(model))
+        refresher.setPaused(true)
+        #expect(scheduler.pendingDelays.isEmpty)
+        events.publish(.primaryInterfaceChanged("en7"))
+        scheduler.advance(by: .seconds(3_600))
+        try? await Task.sleep(for: .milliseconds(30))
+        #expect(client.requests.count == 2)
+        #expect(refresher.countryCode == "IN")
+        #expect(presenceChanges == 1)
+    }
+
+    /// Resuming after the interval passed asks at once, keeping the country and the last
+    /// addresses, so an unchanged address raises no event.
+    @Test func resumingAfterTheIntervalAsksAtOnce() async {
+        let client = FakePublicAddress.both()
+        let (refresher, model) = make(client)
+        refresher.setActive(true)
+        #expect(await settle(model))
+        refresher.setPaused(true)
+        scheduler.advance(by: .seconds(900))
+        refresher.setPaused(false)
+        #expect(await waitUntil { client.requests.count == 4 && !model.isLookingUp })
+        #expect(heard.isEmpty)
+        #expect(refresher.countryCode == "IN")
+        #expect(presenceChanges == 1)
+    }
+
+    /// Resuming within the interval waits for the rest of it.
+    @Test func resumingWithinTheIntervalWaitsForTheRest() async {
+        let client = FakePublicAddress.both()
+        let (refresher, model) = make(client)
+        refresher.setActive(true)
+        #expect(await settle(model))
+        scheduler.advance(by: .seconds(200))
+        refresher.setPaused(true)
+        scheduler.advance(by: .seconds(100))
+        refresher.setPaused(false)
+        #expect(scheduler.pendingDelays == [.seconds(300)])
+        #expect(client.requests.count == 2)
+    }
+
+    /// Backoff carries across a pause instead of starting over.
+    @Test func backoffIsKeptAcrossAPause() async {
+        let (refresher, model) = make(FakePublicAddress())
+        refresher.setActive(true)
+        #expect(await settle(model))
+        #expect(refresher.nextBackoff == .seconds(60))
+        refresher.setPaused(true)
+        refresher.setPaused(false)
+        #expect(refresher.nextBackoff == .seconds(60))
+        #expect(scheduler.pendingDelays == [.seconds(30)])
+    }
+
+    /// Turned on while paused, it waits for resume before asking.
+    @Test func turningOnWhilePausedWaitsForResume() async {
+        let client = FakePublicAddress.both()
+        let (refresher, _) = make(client)
+        refresher.setPaused(true)
+        refresher.setActive(true)
+        try? await Task.sleep(for: .milliseconds(30))
+        #expect(client.requests.isEmpty)
+        refresher.setPaused(false)
+        #expect(await waitUntil { client.requests.count == 2 })
     }
 
     @Test func nothingIsAskedWhileInactive() async {

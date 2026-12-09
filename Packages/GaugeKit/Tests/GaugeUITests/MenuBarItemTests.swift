@@ -12,6 +12,13 @@ import Testing
         #expect(item.resolvedStyle(nil) == .value)
     }
 
+    /// A name the user gave (a volume, a device) reads as written, percent signs included.
+    @Test func verbatimTitlesReadAsWritten() {
+        let title = LocalizedStringResource.verbatim("Backup 100% %d")
+        #expect(String(localized: title) == "Backup 100% %d")
+        #expect(title.table == LocalizedStringResource.verbatimTable)
+    }
+
     @Test func resolvedStyleFallsBackToFirstSupported() {
         let item = MenuBarItem.fixture(supportedStyles: [.value, .ring])
         #expect(item.resolvedStyle(.ring) == .ring)

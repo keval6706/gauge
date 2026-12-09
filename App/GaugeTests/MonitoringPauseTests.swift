@@ -7,8 +7,9 @@ import Testing
 
 @testable import Gauge
 
-/// Pins Pause Monitoring: the sampler stops, dropdowns open on the last values without
-/// sampling, and resuming starts every running feature afresh.
+/// Pins Pause Monitoring: the sampler stops and running features are paused, dropdowns open
+/// on the last values without sampling, and resuming resumes the features in place from a
+/// fresh baseline. A feature turned on while paused starts only on resume.
 @MainActor
 @Suite(.serialized)
 final class MonitoringPauseTests {
@@ -27,7 +28,7 @@ final class MonitoringPauseTests {
 
     private nonisolated static let suiteName = "test.gauge.MonitoringPauseTests"
 
-    @Test func pausingStopsTheSamplerAndResumingRestartsRunningFeatures() {
+    @Test func pausingStopsTheSamplerAndResumingResumesRunningFeatures() {
         let sampler = Sampler(interval: .seconds(60))
         let feature = CountingFeature()
         let controller = StatusBarController(
@@ -40,13 +41,54 @@ final class MonitoringPauseTests {
         #expect(controller.pause.isPaused)
         #expect(!sampler.isRunning)
         #expect(feature.stopCount == 0)
+        #expect(feature.pauses == [true])
 
         controller.pause.toggle()
         #expect(!controller.pause.isPaused)
         #expect(sampler.isRunning)
-        // Started again from a fresh baseline, so the first value isn't averaged over the pause.
-        #expect(feature.stopCount == 1)
-        #expect(feature.startCount == 2)
+        // Resumed in place, not stopped and started (which would forget what it knew), from a
+        // fresh baseline so the first value isn't averaged over the pause.
+        #expect(feature.pauses == [true, false])
+        #expect(feature.baselineResets == 1)
+        #expect(feature.stopCount == 0)
+        #expect(feature.startCount == 1)
+        sampler.stop()
+    }
+
+    /// A module turned on while paused samples and looks up nothing until resume.
+    @Test func aFeatureTurnedOnWhilePausedStartsOnResume() {
+        let sampler = Sampler(interval: .seconds(60))
+        let feature = CountingFeature()
+        settings.setModuleEnabled(false, CountingFeature.id)
+        let controller = StatusBarController(
+            features: [feature], settings: settings, sampler: sampler, activator: SilentActivator())
+        controller.reload()
+        controller.pause.toggle()
+        settings.setModuleEnabled(true, CountingFeature.id)
+        controller.reload()
+        #expect(feature.startCount == 0)
+        controller.pause.toggle()
+        #expect(feature.startCount == 1)
+        #expect(feature.pauses.isEmpty)
+        sampler.stop()
+    }
+
+    /// Turned on and off again while paused, it never starts.
+    @Test func aFeatureTurnedOnAndOffWhilePausedNeverStarts() {
+        let sampler = Sampler(interval: .seconds(60))
+        let feature = CountingFeature()
+        settings.setModuleEnabled(false, CountingFeature.id)
+        let controller = StatusBarController(
+            features: [feature], settings: settings, sampler: sampler, activator: SilentActivator())
+        controller.reload()
+        controller.pause.toggle()
+        settings.setModuleEnabled(true, CountingFeature.id)
+        controller.reload()
+        settings.setModuleEnabled(false, CountingFeature.id)
+        controller.reload()
+        controller.pause.toggle()
+        #expect(feature.startCount == 0)
+        #expect(feature.stopCount == 0)
         sampler.stop()
     }
 
@@ -100,6 +142,8 @@ private final class CountingFeature: Feature {
     private(set) var stopCount = 0
     private(set) var openCount = 0
     private(set) var closeCount = 0
+    private(set) var pauses: [Bool] = []
+    private(set) var baselineResets = 0
 
     var menuBarItems: [MenuBarItem] {
         let item = MenuBarItem(
@@ -113,6 +157,8 @@ private final class CountingFeature: Feature {
     var settingsView: AnyView? { nil }
     func start(sampler: Sampler) { startCount += 1 }
     func stop() { stopCount += 1 }
+    func setPaused(_ paused: Bool) { pauses.append(paused) }
+    func resetBaseline() { baselineResets += 1 }
     func detailDidOpen() { openCount += 1 }
     func detailDidClose() { closeCount += 1 }
 }

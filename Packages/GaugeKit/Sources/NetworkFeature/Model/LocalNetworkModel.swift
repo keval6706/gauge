@@ -8,7 +8,8 @@ import os
 ///
 /// Nothing is polled: the state is read once at ``start()`` and again after each change the
 /// watcher reports. Reads run off the main actor; a read that finishes after a newer one
-/// is dropped.
+/// is dropped. While paused (``setPaused(_:)``) it doesn't watch; on resume it reads again
+/// and raises events for whatever changed during the pause.
 @MainActor
 @Observable
 final class LocalNetworkModel {
@@ -27,6 +28,8 @@ final class LocalNetworkModel {
     @ObservationIgnored private var state: NetworkState?
     @ObservationIgnored private var readGeneration = 0
     @ObservationIgnored private var isRunning = false
+    @ObservationIgnored private var isPaused = false
+    @ObservationIgnored private var isWatching = false
     @ObservationIgnored private let logger = Log.logger(category: "network")
 
     init(watcher: any NetworkChangeWatching, reader: any NetworkConfigurationReading, events: NetworkEvents) {
@@ -42,32 +45,38 @@ final class LocalNetworkModel {
     func start() {
         guard !isRunning else { return }
         isRunning = true
-        let watching = watcher.start(
-            onConfigurationChange: { [weak self] in
-                Task { @MainActor in self?.refresh() }
-            },
-            onReachabilityChange: { [weak self] online in
-                Task { @MainActor in self?.reachabilityDidChange(online) }
-            })
-        if !watching {
-            logger.error("Couldn't watch the dynamic store; address changes won't be noticed")
-        }
+        guard !isPaused else { return }
+        startWatching()
         refresh()
     }
 
     /// Stops watching. The next ``start()`` begins afresh, raising no events for what
-    /// changed in between.
+    /// changed in between, and the internet reads as unknown until it reports.
     func stop() {
         guard isRunning else { return }
         isRunning = false
-        watcher.stop()
-        readGeneration += 1
+        stopWatching()
         state = nil
+        isOnline = nil
+    }
+
+    /// Stops watching while paused, keeping the state; resuming watches again and reads at
+    /// once, raising events for what changed during the pause.
+    func setPaused(_ paused: Bool) {
+        guard paused != isPaused else { return }
+        isPaused = paused
+        guard isRunning else { return }
+        if paused {
+            stopWatching()
+        } else {
+            startWatching()
+            refresh()
+        }
     }
 
     /// Reads the routing state and Wi-Fi name off the main actor, then applies them.
     func refresh() {
-        guard isRunning else { return }
+        guard isRunning, !isPaused else { return }
         readGeneration += 1
         let generation = readGeneration
         let readsName = isWiFiNameReadable()
@@ -79,8 +88,31 @@ final class LocalNetworkModel {
         }
     }
 
+    private func startWatching() {
+        guard !isWatching else { return }
+        isWatching = true
+        let watching = watcher.start(
+            onConfigurationChange: { [weak self] in
+                Task { @MainActor in self?.refresh() }
+            },
+            onReachabilityChange: { [weak self] online in
+                Task { @MainActor in self?.reachabilityDidChange(online) }
+            })
+        if !watching {
+            logger.error("Couldn't watch the dynamic store; address changes won't be noticed")
+        }
+    }
+
+    /// Stops watching and drops any read in flight.
+    private func stopWatching() {
+        guard isWatching else { return }
+        isWatching = false
+        watcher.stop()
+        readGeneration += 1
+    }
+
     private func reachabilityDidChange(_ online: Bool) {
-        guard isRunning, isOnline != online else { return }
+        guard isRunning, !isPaused, isOnline != online else { return }
         isOnline = online
         guard let state else { return }
         var next = state
@@ -89,7 +121,7 @@ final class LocalNetworkModel {
     }
 
     private func apply(_ configuration: NetworkConfiguration, wifiName: String?, readsName: Bool, generation: Int) {
-        guard isRunning, generation == readGeneration else { return }
+        guard isRunning, !isPaused, generation == readGeneration else { return }
         if self.configuration != configuration { self.configuration = configuration }
         let primary = configuration.primaryServiceState
         advance(

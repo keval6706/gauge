@@ -189,6 +189,12 @@ public final class DiskMonitor: Feature {
         observers = []
     }
 
+    /// Measures the next rates from the next sample, not from the one before a pause; the
+    /// last rates stay until then.
+    public func resetBaseline() {
+        model.resetBaseline()
+    }
+
     /// Reads the full volume list now, then every 30 seconds while the dropdown is open.
     public func detailDidOpen() {
         model.isDetailOpen = true

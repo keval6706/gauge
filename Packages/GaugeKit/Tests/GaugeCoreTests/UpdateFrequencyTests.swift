@@ -12,7 +12,7 @@ import Testing
 
     @Test(arguments: [
         (1, UpdateFrequency.fast), (2, .medium), (3, .slow), (5, .verySlow), (4, .verySlow), (10, .verySlow),
-        (0, .fast), (-3, .fast),
+        (0, .medium), (-3, .medium),
     ])
     func storedSecondsMapToTheNearestSpeed(seconds: Int, expected: UpdateFrequency) {
         #expect(UpdateFrequency(nearestSeconds: seconds) == expected)
@@ -29,6 +29,9 @@ import Testing
         #expect(store.updateFrequency == .fast)
         defaults.set(5, forKey: "sampling.intervalSeconds")
         #expect(store.updateFrequency == .verySlow)
+        // A corrupt value below a second reads as the default, not the fastest speed.
+        defaults.set(0, forKey: "sampling.intervalSeconds")
+        #expect(store.updateFrequency == .medium)
         store.updateFrequency = .slow
         #expect(defaults.integer(forKey: "sampling.intervalSeconds") == 3)
         #expect(store.interval == .seconds(3))

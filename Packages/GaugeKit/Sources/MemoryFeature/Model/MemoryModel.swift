@@ -76,6 +76,9 @@ public final class MemoryModel {
         self.pressureHistory = RingBuffer(capacity: historyCapacity)
     }
 
+    /// Whether a previous sample exists to measure the page rates from.
+    var hasBaseline: Bool { lastStatistics != nil }
+
     /// Clears the failure count, process flag and paging baseline when sampling resumes
     /// after a pause. The last values stay visible until the next sample.
     public func reset() {

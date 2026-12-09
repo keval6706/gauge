@@ -7,7 +7,10 @@ import Observation
 /// page, on the Combined page or in General → Hotkeys.
 ///
 /// Each is stored by `KeyboardShortcuts` under ``name(for:)``, "dropdown.<module id>", or
-/// ``combinedName``, "dropdown.combined".
+/// ``combinedName``, "dropdown.combined". Only the hotkeys of modules with an item in the menu
+/// bar (and Combined's while it is shown) are registered with the system, see
+/// ``activate(modules:combined:)``: the others would take their key from every app and do
+/// nothing.
 @MainActor
 @Observable
 final class DropdownHotkeys {
@@ -21,11 +24,23 @@ final class DropdownHotkeys {
     @ObservationIgnored private let center: HotkeyCenter
     /// Where the hotkeys are read and saved: the center, or a test's store.
     @ObservationIgnored private let store: any HotkeyStoring
+    /// Registers the given actions with the system, replacing those set before: the center's,
+    /// or a test's.
+    @ObservationIgnored private let setActions: @MainActor ([String: @MainActor () -> Void]) -> Void
+    /// What each module's hotkey and Combined's do, once ``register(toggle:toggleCombined:)``.
+    @ObservationIgnored private var toggle: (@MainActor (FeatureID) -> Void)?
+    @ObservationIgnored private var toggleCombined: @MainActor () -> Void = {}
+    /// The modules whose hotkeys are registered, and whether Combined's is.
+    @ObservationIgnored private var active: (modules: Set<FeatureID>, combined: Bool) = ([], false)
 
-    init(featureIDs: [FeatureID], center: HotkeyCenter = .shared, store: (any HotkeyStoring)? = nil) {
+    init(
+        featureIDs: [FeatureID], center: HotkeyCenter = .shared, store: (any HotkeyStoring)? = nil,
+        setActions: (@MainActor ([String: @MainActor () -> Void]) -> Void)? = nil
+    ) {
         self.featureIDs = featureIDs
         self.center = center
         self.store = store ?? center
+        self.setActions = setActions ?? { center.setActions($0) }
         refresh()
     }
 
@@ -45,13 +60,33 @@ final class DropdownHotkeys {
         featureIDs.first { Self.name(for: $0) == name }
     }
 
-    /// Makes each module's hotkey call `toggle` with the module, and the Combined hotkey call
-    /// `toggleCombined`, from any app.
+    /// Makes each active module's hotkey call `toggle` with the module, and the Combined hotkey
+    /// call `toggleCombined`, from any app. Which are active is set by
+    /// ``activate(modules:combined:)``; none until then.
     func register(
         toggle: @escaping @MainActor (FeatureID) -> Void, toggleCombined: @escaping @MainActor () -> Void = {}
     ) {
-        let actions = featureIDs.map { id in (Self.name(for: id), { @MainActor in toggle(id) }) }
-        center.setActions(Dictionary(uniqueKeysWithValues: actions + [(Self.combinedName, toggleCombined)]))
+        self.toggle = toggle
+        self.toggleCombined = toggleCombined
+        apply()
+    }
+
+    /// Registers only the hotkeys of `modules` (those with an item in the menu bar), and
+    /// Combined's when `combined` (shown), unregistering the others.
+    func activate(modules: Set<FeatureID>, combined: Bool) {
+        guard modules != active.modules || combined != active.combined else { return }
+        active = (modules, combined)
+        apply()
+    }
+
+    private func apply() {
+        guard let toggle else { return }
+        var actions: [String: @MainActor () -> Void] = [:]
+        for id in featureIDs where active.modules.contains(id) {
+            actions[Self.name(for: id)] = { toggle(id) }
+        }
+        if active.combined { actions[Self.combinedName] = toggleCombined }
+        setActions(actions)
     }
 
     /// The Edit Hotkey sheet's draft for `featureID`. When the sheet ends, the list is

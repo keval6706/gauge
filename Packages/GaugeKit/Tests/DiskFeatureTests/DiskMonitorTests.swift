@@ -60,6 +60,23 @@ private func succeedingVolumes(_ count: Int = 20) -> FakeDiskReader {
                     valueText: Formatters.percent(0.75), fraction: 0.75, history: [0.75], warningValue: 0.75))
     }
 
+    /// After a pause the next rates are measured afresh, not over the pause; the last rates stay.
+    @Test func resetBaselineDropsTheBaselineKeepingTheRates() async throws {
+        let m = try diskMonitor(
+            reader: FakeDiskReader(activity: [
+                .success(activity([drive(1, read: 0, written: 0)], at: 0)),
+                .success(activity([drive(1, read: 2_000, written: 0)], at: 2)),
+                .success(activity([drive(1, read: 9_000_000_000, written: 0)], at: 600)),
+            ]))
+        await m.model.sample()
+        await m.model.sample()
+        let rates = try #require(m.model.rates)
+        m.resetBaseline()
+        #expect(m.model.rates == rates)
+        await m.model.sample()
+        #expect(m.model.rates == rates)
+    }
+
     @Test func menuItemsOfferDiskUtility() throws {
         let m = try diskMonitor(reader: FakeDiskReader())
         #expect(m.menuItems.map(\.id) == ["diskUtility"])

@@ -120,6 +120,21 @@ import Testing
         monitor.stop()
     }
 
+    /// After a pause the next load is measured afresh, not over the pause; the last load stays.
+    @Test func resetBaselineDropsTheBaselineKeepingTheLoad() async {
+        let reader = FakeCPUReader([
+            .success(snapshot(busy: 0, idle: 0, at: 0)), .success(snapshot(busy: 50, idle: 50, at: 1)),
+        ])
+        let monitor = CPUMonitor(reader: reader)
+        await monitor.model.sample()
+        await monitor.model.sample()
+        let load = monitor.model.load
+        #expect(load != nil)
+        monitor.resetBaseline()
+        #expect(!monitor.model.hasBaseline)
+        #expect(monitor.model.load == load)
+    }
+
     @Test func openingTheDetailSamplesProcessesImmediately() async {
         let reader = FakeCPUReader([])
         let monitor = CPUMonitor(reader: reader)

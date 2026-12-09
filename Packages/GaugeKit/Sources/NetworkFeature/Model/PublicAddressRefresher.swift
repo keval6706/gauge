@@ -8,7 +8,10 @@ import Observation
 /// network change, once ``debounce`` has passed with no further change. When a round of
 /// lookups finds no address at all, the next one waits ``initialBackoff``, doubling after
 /// each failure up to ``maximumBackoff``; a success goes back to ``interval``. Turning it
-/// off cancels the timers and any lookup in flight and forgets the answers. It raises
+/// off cancels the timers and any lookup in flight and forgets the answers. Pausing
+/// (``setPaused(_:)``) cancels the timers and asks nothing, keeping the answers, the country
+/// and the backoff; resuming asks at once if the next lookup came due meanwhile, else waits
+/// for the rest of it. Switching services keeps the country until the new one answers. It raises
 /// ``NetworkEvent/publicAddressChanged(_:_:)`` when an address differs from the last one
 /// found, never for the first.
 @MainActor
@@ -35,10 +38,14 @@ final class PublicAddressRefresher {
     @ObservationIgnored private let events: NetworkEvents
     @ObservationIgnored private var subscription: NetworkEvents.Subscription?
     @ObservationIgnored private(set) var isActive = false
+    /// Whether monitoring is paused: nothing is asked until it resumes.
+    @ObservationIgnored private(set) var isPaused = false
     @ObservationIgnored private var timer: (any ScheduledWork)?
     @ObservationIgnored private var pendingChange: (any ScheduledWork)?
     @ObservationIgnored private var changedAt: ContinuousClock.Instant?
     @ObservationIgnored private(set) var nextBackoff = initialBackoff
+    /// When the timer is due to ask next; `nil` before the first round ends.
+    @ObservationIgnored private var nextLookupAt: ContinuousClock.Instant?
     @ObservationIgnored private var lastAddresses: [IPFamily: String] = [:]
     @ObservationIgnored private let logger = Log.logger(category: "network")
 
@@ -50,12 +57,14 @@ final class PublicAddressRefresher {
         subscription = events.subscribe { [weak self] event in self?.networkDidChange(event) }
     }
 
-    /// Starts or stops refreshing. Starting looks up at once; stopping forgets everything.
+    /// Starts or stops refreshing. Starting looks up at once (on resume, while paused);
+    /// stopping forgets everything.
     func setActive(_ active: Bool) {
         guard active != isActive else { return }
         isActive = active
+        nextLookupAt = nil
         if active {
-            model.refreshNow()
+            if !isPaused { model.refreshNow() }
         } else {
             cancelTimers()
             model.reset()
@@ -65,18 +74,37 @@ final class PublicAddressRefresher {
         }
     }
 
-    /// Switches to another service: forgets the old answers and asks the new one at once.
+    /// Pauses or resumes refreshing. Paused, the timers are cancelled and nothing is asked;
+    /// a lookup already in flight finishes and is kept. Resumed, it asks at once if the next
+    /// lookup came due meanwhile (or none was planned), else schedules the rest of the wait.
+    func setPaused(_ paused: Bool) {
+        guard paused != isPaused else { return }
+        isPaused = paused
+        if paused {
+            cancelTimers()
+            return
+        }
+        guard isActive, !model.isLookingUp else { return }
+        let remaining = nextLookupAt.map { $0 - scheduler.now } ?? .zero
+        if remaining > .zero {
+            scheduleLookup(after: remaining)
+        } else {
+            model.refreshNow()
+        }
+    }
+
+    /// Switches to another service: forgets the old answers and asks the new one at once
+    /// (on resume, while paused). The country and the last addresses stay until it answers.
     func use(_ provider: any PublicAddressProviding) {
         cancelTimers()
         model.use(provider)
-        lastAddresses = [:]
         nextBackoff = Self.initialBackoff
-        setCountry(nil)
-        if isActive { model.refreshNow() }
+        nextLookupAt = nil
+        if isActive, !isPaused { model.refreshNow() }
     }
 
     private func networkDidChange(_ event: NetworkEvent) {
-        guard isActive else { return }
+        guard isActive, !isPaused else { return }
         switch event {
         case .publicAddressChanged, .internetStatusChanged(isOnline: false): return
         default: break
@@ -89,7 +117,7 @@ final class PublicAddressRefresher {
     /// Asks again unless a lookup has started since the change (the dropdown's own).
     private func debounceDidEnd() {
         pendingChange = nil
-        guard isActive, let changedAt else { return }
+        guard isActive, !isPaused, let changedAt else { return }
         if let started = model.lastStartedAt, started >= changedAt { return }
         timer?.cancel()
         model.refreshNow()
@@ -110,9 +138,16 @@ final class PublicAddressRefresher {
             nextBackoff = Self.initialBackoff
             record(answers)
         }
+        nextLookupAt = scheduler.now + delay
+        guard !isPaused else { return }
+        scheduleLookup(after: delay)
+    }
+
+    /// Asks again once `delay` has passed.
+    private func scheduleLookup(after delay: Duration) {
         timer?.cancel()
         timer = scheduler.schedule(after: delay) { [weak self] in
-            guard let self, self.isActive else { return }
+            guard let self, self.isActive, !self.isPaused else { return }
             self.timer = nil
             self.model.refreshNow()
         }

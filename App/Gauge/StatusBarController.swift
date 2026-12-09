@@ -41,6 +41,8 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
     static let creationLogLimit = 64
     /// The features started, by id.
     var startedFeatures: Set<FeatureID> = []
+    /// The features turned on while monitoring is paused, started on resume.
+    var featuresWaitingForResume: Set<FeatureID> = []
     /// Whether the shown items changed while a dropdown was open, to rebuild once it closes.
     private var isRebuildPending = false
     /// Shown only while no feature item is, so Settings and Quit stay reachable.
@@ -52,6 +54,9 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
     /// Called after the menu bar reloads because a feature's items changed on their own,
     /// so Settings can list them too.
     var onItemsChange: (@MainActor () -> Void)?
+    /// Called after every reload with the modules that have a shown instance and whether the
+    /// Combined item is shown, so only their dropdown hotkeys are registered.
+    var onShownModulesChange: (@MainActor (Set<FeatureID>, Bool) -> Void)?
     /// Records history; nil when the dropdowns never show it.
     let historyRecorder: HistoryRecorder?
     /// The range picked in any history popover, kept for the session.
@@ -75,7 +80,8 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         self.settingsHelper = NSHostingView(rootView: SettingsOpenerView(opener: settingsOpener))
         super.init()
         settingsHelper.frame = .zero
-        pause.onResume = { [weak self] in self?.restartRunningFeatures() }
+        pause.onPause = { [weak self] in self?.pauseRunningFeatures() }
+        pause.onResume = { [weak self] in self?.resumeRunningFeatures() }
         for feature in features {
             feature.observeMenuBarItems { [weak self] in
                 guard let self else { return }
@@ -125,6 +131,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         }
         updateFallback()
         attachSettingsHelper()
+        reportShownModules()
         Self.logger.info("Menu bar shows \(self.entries.count, privacy: .public) item(s)")
     }
 
@@ -139,8 +146,9 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         }
         if instance.isCombined { restyleCombined() }
         guard let entry = entries[instance.id], let item = instance.item else { return }
-        entry.hostingView.rootView = label(
-            for: item, options: item.options(in: settings, instanceID: instance.id), in: entry.statusItem)
+        let options = item.options(in: settings, instanceID: instance.id)
+        entry.statusItem.button?.setAccessibilityLabel(Self.accessibilityLabel(instance, item: item, options: options))
+        entry.hostingView.rootView = label(for: item, options: options, in: entry.statusItem)
     }
 
     /// Adds a status item for `instance` to the left of the existing ones.
@@ -154,7 +162,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         let hostingView = StatusItemHostingView(
             rootView: label(for: item, options: options, in: statusItem))
         if let button = statusItem.button {
-            button.setAccessibilityLabel(String(localized: item.title))
+            button.setAccessibilityLabel(Self.accessibilityLabel(instance, item: item, options: options))
             button.target = self
             button.action = #selector(togglePopover(_:))
             hostingView.frame = button.bounds
@@ -266,11 +274,6 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
     /// Ids of the items whose dropdown is open; at most one.
     var shownDropdownIDs: [String] {
         displayedItemIDs.filter { entries[$0]?.popover.isShown == true }
-    }
-
-    /// The module of the shown instance `id`; nil for spacers and instances not shown.
-    func featureID(ofShownInstance id: String) -> FeatureID? {
-        entries[id]?.feature.featureID
     }
 
     /// Opens or closes the dropdown of the instance with `itemID`, as a click on it does.

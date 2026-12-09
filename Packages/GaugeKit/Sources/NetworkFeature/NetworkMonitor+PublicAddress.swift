@@ -4,7 +4,7 @@ extension NetworkMonitor {
     /// Lets the public addresses notice a network change; they refetch only while open.
     func snapshotDidArrive(_ snapshot: NetworkSnapshot) {
         guard preferences.showPublicAddress else { return }
-        publicAddresses.observe(network: NetworkIdentity(snapshot), isOpen: isDetailOpen)
+        publicAddresses.observe(network: NetworkIdentity(snapshot), isOpen: isDetailOpen && !isPaused)
     }
 
     /// Refreshes in the background only while the feature runs with the option on.
@@ -20,18 +20,19 @@ extension NetworkMonitor {
         updateRefresher()
         if !showedPublicAddress {
             publicAddresses.reset()
-        } else if isDetailOpen {
+        } else if isDetailOpen, !isPaused {
             publicAddresses.open(network: model.latest.map(NetworkIdentity.init))
         }
     }
 
-    /// Asks the newly chosen service at once, forgetting the old one's answers.
+    /// Asks the newly chosen service at once (on resume, while paused), forgetting the old
+    /// one's answers.
     func publicAddressServiceDidChange() {
         let service = preferences.publicAddressService
         guard service != usedService else { return }
         usedService = service
         refresher.use(makeProvider(service))
-        if preferences.showPublicAddress, isDetailOpen {
+        if preferences.showPublicAddress, isDetailOpen, !isPaused {
             publicAddresses.open(network: model.latest.map(NetworkIdentity.init))
         }
     }

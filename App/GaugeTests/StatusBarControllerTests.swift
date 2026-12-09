@@ -221,6 +221,21 @@ final class StatusBarControllerTests {
         controller.toggleDropdown(itemID: "a1#2")
     }
 
+    /// VoiceOver tells an item's extra instances apart by their style: "Item, Ring".
+    @Test func extraInstancesAreReadWithTheirStyle() throws {
+        settings.setInstanceIDs(["a1", "a1#2"], templateID: "a1")
+        settings.setStyle(.ring, itemID: "a1#2")
+        let controller = controller([ItemsFeature(itemIDs: ["a1"])])
+        controller.reload()
+        let first = try #require(controller.entries["a1"]?.statusItem.button)
+        let extra = try #require(controller.entries["a1#2"]?.statusItem.button)
+        #expect(first.accessibilityLabel() == "Item")
+        #expect(extra.accessibilityLabel() == "Item, Ring")
+        settings.setStyle(.bar, itemID: "a1#2")
+        controller.reload()
+        #expect(extra.accessibilityLabel() == "Item, Bar")
+    }
+
     @Test func aModuleThatIsOffShowsNothingAndStops() {
         let feature = RecordingFeature(isAvailable: true, defaultEnabled: true)
         let controller = controller([feature])

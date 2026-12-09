@@ -114,6 +114,45 @@ private func twoSamples() -> [Result<NetworkSnapshot, any Error>] {
         #expect(changes == 2)
     }
 
+    /// Pausing stops the public-address refresher and the process sampling of an open
+    /// dropdown; resuming starts them again without forgetting the country.
+    @Test func pausingStopsBackgroundWorkAndResumingKeepsTheCountry() async throws {
+        let client = FakePublicAddress.both()
+        let (monitor, preferences) = try makeMonitor(reader: FakeNetworkReader(twoSamples()), publicAddress: client)
+        var changes = 0
+        monitor.observeMenuBarItems { changes += 1 }
+        preferences.showPublicAddress = true
+        monitor.start(sampler: Sampler(interval: .seconds(60)))
+        #expect(await waitUntil { monitor.refresher.countryCode == "IN" && !monitor.publicAddresses.isLookingUp })
+        monitor.detailDidOpen()
+        #expect(await waitUntil { monitor.processes.isSampling })
+        monitor.setPaused(true)
+        #expect(monitor.refresher.isPaused)
+        #expect(!monitor.processes.isSampling)
+        preferences.publicAddressService = .ipinfo
+        try await Task.sleep(for: .milliseconds(30))
+        let asked = client.requests.count
+        #expect(monitor.refresher.countryCode == "IN")
+        monitor.resetBaseline()
+        monitor.setPaused(false)
+        #expect(!monitor.refresher.isPaused)
+        #expect(monitor.processes.isSampling)
+        #expect(await waitUntil { client.requests.count > asked })
+        #expect(monitor.refresher.countryCode == "IN")
+        #expect(changes == 1)
+        monitor.detailDidClose()
+        monitor.stop()
+    }
+
+    /// After a pause the next rates are measured afresh, not over the pause.
+    @Test func resetBaselineDropsTheRateBaseline() async throws {
+        let (monitor, _) = try makeMonitor(reader: FakeNetworkReader(twoSamples()))
+        await monitor.model.sample()
+        #expect(monitor.model.hasBaseline)
+        monitor.resetBaseline()
+        #expect(!monitor.model.hasBaseline)
+    }
+
     @Test func processesAreSampledOnlyWhileTheDropdownIsOpen() async throws {
         let (monitor, _) = try makeMonitor()
         try await Task.sleep(for: .milliseconds(30))

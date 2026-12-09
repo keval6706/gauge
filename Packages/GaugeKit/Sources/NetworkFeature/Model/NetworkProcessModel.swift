@@ -3,9 +3,11 @@ import Observation
 
 /// The processes moving the most network data, sampled only while the dropdown is open.
 ///
-/// ``open()`` starts a loop off the main actor: one `nettop` sample (about a second), a
-/// short ``pause``, and again, until ``close()``. A failed sample keeps the last list and
-/// marks it stale; repeated failures mark it unavailable.
+/// ``open()`` starts a loop: one `nettop` sample off the main actor (about a second), a
+/// short ``pause``, and again, until ``close()``, which cancels the sample in flight. At
+/// most one sample runs at a time: reopened while a cancelled one is still ending, the loop
+/// waits for it first. A failed sample keeps the last list and marks it stale; repeated
+/// failures mark it unavailable.
 @MainActor
 @Observable
 final class NetworkProcessModel {
@@ -22,6 +24,8 @@ final class NetworkProcessModel {
     @ObservationIgnored private let reader: any NetworkProcessReading
     @ObservationIgnored private let pause: Duration
     @ObservationIgnored private var loop: Task<Void, Never>?
+    /// The sample in flight, if any, kept so the next loop can wait for it to end.
+    @ObservationIgnored private var run: Task<Result<[ProcessTraffic], any Error>, Never>?
     @ObservationIgnored private var failures = 0
     @ObservationIgnored private let failureLog = FailureTransitionLog(category: "network", subject: "Network processes")
 
@@ -36,23 +40,38 @@ final class NetworkProcessModel {
     /// Starts sampling until ``close()``.
     func open() {
         guard loop == nil else { return }
-        loop = Task { [weak self, reader, pause] in
-            while !Task.isCancelled {
-                let result = await Task.detached(priority: .utility) { () -> Result<[ProcessTraffic], any Error> in
-                    do {
-                        return .success(try await reader.read())
-                    } catch {
-                        return .failure(error)
-                    }
-                }.value
-                guard !Task.isCancelled else { return }
-                self?.record(result)
-                try? await Task.sleep(for: pause)
-            }
+        loop = Task { [weak self] in
+            await self?.sampleUntilCancelled()
         }
     }
 
-    /// Stops sampling. The last list stays for the next open.
+    /// Samples, pauses and samples again until the loop is cancelled.
+    private func sampleUntilCancelled() async {
+        while !Task.isCancelled {
+            // A sample cancelled by an earlier close may still be ending; never run two.
+            if let previous = run { _ = await previous.value }
+            guard !Task.isCancelled else { return }
+            let current = Task.detached(priority: .utility) { [reader] () -> Result<[ProcessTraffic], any Error> in
+                do {
+                    return .success(try await reader.read())
+                } catch {
+                    return .failure(error)
+                }
+            }
+            run = current
+            let result = await withTaskCancellationHandler {
+                await current.value
+            } onCancel: {
+                current.cancel()
+            }
+            if run == current { run = nil }
+            guard !Task.isCancelled else { return }
+            record(result)
+            try? await Task.sleep(for: pause)
+        }
+    }
+
+    /// Stops sampling, cancelling the sample in flight. The last list stays for the next open.
     func close() {
         loop?.cancel()
         loop = nil

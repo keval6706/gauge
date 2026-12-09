@@ -2,6 +2,7 @@ import AppKit
 import Foundation
 import GaugeCore
 import GaugeUI
+import HotkeyKit
 import SwiftUI
 import Testing
 
@@ -98,6 +99,40 @@ final class DropdownHotkeyTests {
         controller.pause.toggle()
     }
 
+    /// Only the hotkeys of modules with a shown instance are registered, so the others don't
+    /// swallow their key in every app; Combined's only while it is shown.
+    @Test func registersOnlyTheHotkeysOfShownModules() {
+        var registered: [[String]] = []
+        let hotkeys = DropdownHotkeys(
+            featureIDs: [HotkeyFeatureA.id, HotkeyFeatureB.id], store: HotkeyMemoryStore(),
+            setActions: { registered.append($0.keys.sorted()) })
+        hotkeys.register(toggle: { _ in })
+        #expect(registered.last == [])
+        hotkeys.activate(modules: [HotkeyFeatureA.id], combined: false)
+        #expect(registered.last == ["dropdown.hotkeyA"])
+        hotkeys.activate(modules: [HotkeyFeatureA.id, HotkeyFeatureB.id], combined: true)
+        #expect(registered.last == ["dropdown.combined", "dropdown.hotkeyA", "dropdown.hotkeyB"])
+        hotkeys.activate(modules: [], combined: false)
+        #expect(registered.last == [])
+    }
+
+    /// The menu bar reports which modules have a shown instance after every reload.
+    @Test func reportsTheModulesWithAShownInstance() {
+        let controller = controller()
+        var reported: (modules: Set<FeatureID>, combined: Bool)?
+        controller.onShownModulesChange = { reported = ($0, $1) }
+        controller.reload()
+        #expect(reported?.modules == [HotkeyFeatureA.id, HotkeyFeatureB.id])
+        #expect(reported?.combined == false)
+        settings.setModuleEnabled(false, HotkeyFeatureB.id)
+        controller.reload()
+        #expect(reported?.modules == [HotkeyFeatureA.id])
+        settings.setEnabled(false, itemID: "a1")
+        settings.setEnabled(false, itemID: "a2")
+        controller.reload()
+        #expect(reported?.modules == [])
+    }
+
     /// Waits up to two seconds, letting the run loop turn, for `condition` to hold.
     private func settles(_ condition: () -> Bool) async -> Bool {
         let deadline = ContinuousClock.now + .seconds(2)
@@ -149,6 +184,14 @@ private final class HotkeyFeatureB: Feature {
     MenuBarItem(
         id: id, title: "Item", caption: "Item", symbolName: "circle", tint: .gray, defaultEnabled: true,
         reading: { MenuBarReading(valueText: "1", fraction: nil, warningValue: nil) })
+}
+
+/// Keeps hotkeys in memory.
+@MainActor
+private final class HotkeyMemoryStore: HotkeyStoring {
+    private var hotkeys: [String: Hotkey] = [:]
+    func hotkey(named name: String) -> Hotkey? { hotkeys[name] }
+    func setHotkey(_ hotkey: Hotkey?, named name: String) { hotkeys[name] = hotkey }
 }
 
 /// Opens dropdowns without activating the test host or moving focus.
