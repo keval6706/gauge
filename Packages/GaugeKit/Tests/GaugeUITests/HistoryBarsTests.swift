@@ -21,9 +21,4 @@ import Testing
     @Test func emptyRangeDrawsNoHeight() {
         #expect(HistoryBars.heights(values: [3, 4], range: 2...2, count: 2) == [0, 0])
     }
-
-    @Test(arguments: [("CPU", "CPU"), ("Memory", "MEM"), ("Fans", "FAN"), ("ab", "AB"), ("", "")])
-    func stackedCaptionIsTheFirstThreeLettersInCapitals(caption: String, expected: String) {
-        #expect(HistoryBars.tag(caption) == expected)
-    }
 }

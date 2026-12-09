@@ -1,18 +1,15 @@
 import SwiftUI
 
-/// The Histogram menu bar meter: the item's caption stacked as three small capitals, then
-/// its recent history as a row of thin bars, newest on the right, inside a faint frame.
-/// Drawn in the menu bar's foreground colour, or red when `isWarning`, like the other meters.
+/// The Histogram menu bar meter: recent history as a row of thin bars, newest on the right,
+/// inside a faint frame. ``MenuBarLabel`` sets the item's symbol before it. Drawn in the menu
+/// bar's foreground colour, or red when `isWarning`, like the other meters.
 public struct HistoryBars: View {
-    private let caption: String
     private let values: [Double]
     private let range: ClosedRange<Double>
     private let isWarning: Bool
 
-    /// Creates the meter for `values` plotted in `range`, captioned with `caption`'s
-    /// first three letters.
-    public init(caption: String, values: [Double], range: ClosedRange<Double>, isWarning: Bool = false) {
-        self.caption = caption
+    /// Creates the meter for `values` plotted in `range`.
+    public init(values: [Double], range: ClosedRange<Double>, isWarning: Bool = false) {
         self.values = values
         self.range = range
         self.isWarning = isWarning
@@ -28,39 +25,19 @@ public struct HistoryBars: View {
         }
     }
 
-    /// The stacked caption: the first three letters, in capitals.
-    nonisolated static func tag(_ caption: String) -> String {
-        String(caption.prefix(3)).uppercased()
-    }
-
     /// The meter.
     public var body: some View {
         let color = menuBarColor(isWarning: isWarning)
-        HStack(spacing: Self.tagSpacing) {
-            stackedTag.foregroundStyle(color)
-            BarsShape(heights: Self.heights(values: values, range: range, count: Self.barCount))
-                .fill(color)
-                .frame(width: Self.plotWidth, height: Self.height - 2 * Self.inset)
-                .padding(Self.inset)
-                .overlay {
-                    RoundedRectangle(cornerRadius: Self.cornerRadius)
-                        .strokeBorder(color.opacity(Self.frameOpacity), lineWidth: Self.frameWidth)
-                }
-        }
-        .frame(height: Self.height)
-        .accessibilityElement()
-        .accessibilityLabel(Text("Trend", bundle: .module))
-    }
-
-    private var stackedTag: some View {
-        VStack(spacing: 0) {
-            ForEach(Array(Self.tag(caption).enumerated()), id: \.offset) { _, letter in
-                Text(verbatim: String(letter))
-                    .font(.system(size: Self.tagFontSize, weight: .bold))
-                    .frame(height: Self.height / 3)
+        BarsShape(heights: Self.heights(values: values, range: range, count: Self.barCount))
+            .fill(color)
+            .frame(width: Self.plotWidth, height: Self.height - 2 * Self.inset)
+            .padding(Self.inset)
+            .overlay {
+                RoundedRectangle(cornerRadius: Self.cornerRadius)
+                    .strokeBorder(color.opacity(Self.frameOpacity), lineWidth: Self.frameWidth)
             }
-        }
-        .fixedSize()
+            .accessibilityElement()
+            .accessibilityLabel(Text("Trend", bundle: .module))
     }
 
     static let barCount = 16
@@ -71,8 +48,6 @@ public struct HistoryBars: View {
     private static let cornerRadius: CGFloat = 2.5
     private static let frameWidth: CGFloat = 1
     private static let frameOpacity: Double = 0.4
-    private static let tagFontSize: CGFloat = 6
-    private static let tagSpacing: CGFloat = 1.5
     private static var plotWidth: CGFloat { CGFloat(barCount) * (barWidth + barGap) - barGap }
 }
 

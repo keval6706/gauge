@@ -88,19 +88,4 @@ import Testing
         s.setWarningEnabled(true, itemID: "x")
         #expect(!MenuBarItem.fixture().options(in: s).warningEnabled)
     }
-
-    @Test func shortCaptionDefaultsToTheCaptionsFirstThreeCapitals() {
-        let item = MenuBarItem(
-            id: "m", title: "Memory", caption: "Memory", symbolName: "memorychip", tint: .green,
-            defaultEnabled: true, reading: { MenuBarReading(valueText: nil, fraction: nil, warningValue: nil) })
-        #expect(item.shortCaption == "MEM")
-    }
-
-    @Test func shortCaptionCanBeGiven() {
-        let item = MenuBarItem(
-            id: "d", title: "Disk", caption: "Disk", shortCaption: "dsk", symbolName: "internaldrive",
-            tint: .gray, defaultEnabled: true,
-            reading: { MenuBarReading(valueText: nil, fraction: nil, warningValue: nil) })
-        #expect(item.shortCaption == "DSK")
-    }
 }

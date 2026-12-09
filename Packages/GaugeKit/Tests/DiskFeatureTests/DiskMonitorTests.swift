@@ -44,7 +44,6 @@ private func succeedingVolumes(_ count: Int = 20) -> FakeDiskReader {
                 == WarningRule(
                     comparison: .above, range: 0.5...1, step: 0.05, defaultThreshold: 0.9, defaultEnabled: false))
         #expect(String(localized: item.summary) == "How full the startup disk is.")
-        #expect(item.shortCaption == "DSK")
         #expect(item.formatThreshold(0.75) == Formatters.percent(0.75))
         #expect(m.settingsView == nil)
     }

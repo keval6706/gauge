@@ -54,8 +54,6 @@ import os
         #expect(monitor.menuBarItems.map(\.id) == ["temperature", "fans"])
         #expect(monitor.menuBarItems.allSatisfy { $0.supportedStyles == MenuBarStyle.allCases })
         let temperature = try item("temperature", of: monitor)
-        #expect(temperature.shortCaption == "TMP")
-        #expect(try item("fans", of: monitor).shortCaption == "FAN")
         #expect(
             temperature.warningRule
                 == WarningRule(comparison: .above, range: 60...105, step: 1, defaultThreshold: 95, defaultEnabled: true)

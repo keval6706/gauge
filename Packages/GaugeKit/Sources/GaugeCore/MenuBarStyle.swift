@@ -10,7 +10,7 @@ public enum MenuBarStyle: String, Sendable, CaseIterable, Identifiable {
     case ring
     /// A linear gauge.
     case bar
-    /// Recent history as a row of bars in a frame, under a stacked caption.
+    /// The item's symbol, then recent history as a row of bars in a frame.
     case histogram
 
     /// Stable identifier, equal to the raw value.

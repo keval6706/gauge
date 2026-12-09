@@ -13,13 +13,10 @@ public struct MenuBarItem: Identifiable {
     public let title: LocalizedStringResource
     /// The short label above the value in the Label & Value style, for example "CPU".
     public let caption: LocalizedStringResource
-    /// Up to three capitals stacked beside the Histogram style's bars, for example "CPU".
-    /// Defaults to the caption's first three letters.
-    public let shortCaption: String
     /// One sentence saying what the item shows, under "Show in Menu Bar" in Settings,
     /// for example "Total processor load across all cores." Empty hides the line.
     public let summary: LocalizedStringResource
-    /// SF Symbol shown in the Symbol & Value style.
+    /// SF Symbol shown in the Symbol & Value and Histogram styles.
     public let symbolName: String
     /// Colour of the item's tile in Settings. Never used in the menu bar.
     public let tint: Color
@@ -55,7 +52,6 @@ public struct MenuBarItem: Identifiable {
         id: String,
         title: LocalizedStringResource,
         caption: LocalizedStringResource,
-        shortCaption: LocalizedStringResource? = nil,
         summary: LocalizedStringResource = "",
         symbolName: String,
         tint: Color,
@@ -72,7 +68,6 @@ public struct MenuBarItem: Identifiable {
         self.id = id
         self.title = title
         self.caption = caption
-        self.shortCaption = HistoryBars.tag(String(localized: shortCaption ?? caption))
         self.summary = summary
         self.symbolName = symbolName
         self.tint = tint

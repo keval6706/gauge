@@ -109,15 +109,23 @@ public struct MenuBarLabel: View {
                 Text(item.caption).font(.system(size: Self.smallFontSize, weight: .medium))
                 valueText(reading.valueText).font(.system(size: Self.smallFontSize, weight: .semibold))
             }
-        case .graph, .ring, .bar, .histogram:
+        case .histogram:
+            meterContent(leadingSymbol: true) { graphic }
+        case .graph, .ring, .bar:
             meterContent { graphic }
         }
     }
 
-    /// A meter (or two) centred on the value's cap height, then the optional value.
-    private func meterContent(@ViewBuilder _ meter: () -> some View) -> some View {
+    /// A meter (or two) centred on the value's cap height, then the optional value. With
+    /// `leadingSymbol`, the item's symbol comes first, set on the value's baseline exactly as
+    /// in Symbol & Value.
+    private func meterContent(leadingSymbol: Bool = false, @ViewBuilder _ meter: () -> some View) -> some View {
         let halfCapHeight = Self.capHeight / 2
         return HStack(alignment: .capCentre, spacing: Self.meterSpacing) {
+            if leadingSymbol {
+                Self.symbol(reading.symbolName ?? item.symbolName, overlay: reading.symbolOverlay)
+                    .alignmentGuide(.capCentre) { $0[.firstTextBaseline] - halfCapHeight }
+            }
             meter()
                 .dimmedWhenUnavailable(!reading.isAvailable)
                 .alignmentGuide(.capCentre) { $0[VerticalAlignment.center] }
@@ -170,9 +178,7 @@ public struct MenuBarLabel: View {
         case .bar:
             MeterBar(fraction: reading.fraction ?? 0, isWarning: isWarning)
         case .histogram:
-            HistoryBars(
-                caption: item.shortCaption, values: reading.history,
-                range: reading.historyRange, isWarning: isWarning)
+            HistoryBars(values: reading.history, range: reading.historyRange, isWarning: isWarning)
         default:
             Sparkline(values: reading.history, range: reading.historyRange)
                 .tint(color)
