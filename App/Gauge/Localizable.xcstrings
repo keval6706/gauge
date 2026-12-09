@@ -73,10 +73,16 @@
     "Drag an item to move it. Items of a module that is off are dimmed and keep their place." : {
 
     },
+    "Every 5 s · 3 s · 2 s · 1 s" : {
+
+    },
     "Fahrenheit (°F)" : {
 
     },
     "Fan speed and when it turns red." : {
+
+    },
+    "Fast" : {
 
     },
     "Gauge" : {
@@ -160,6 +166,18 @@
     "Options…" : {
 
     },
+    "Pause" : {
+
+    },
+    "Pause monitoring" : {
+
+    },
+    "Pause Monitoring" : {
+
+    },
+    "Paused. Menu bar items show their last values, dimmed, and history isn't recorded." : {
+
+    },
     "Processor load, cores and the busiest processes." : {
 
     },
@@ -181,6 +199,12 @@
     "Reset" : {
 
     },
+    "Resume" : {
+
+    },
+    "Resume Monitoring" : {
+
+    },
     "Semibold" : {
 
     },
@@ -196,6 +220,9 @@
     "Size" : {
 
     },
+    "Slow" : {
+
+    },
     "Small" : {
 
     },
@@ -209,6 +236,9 @@
 
     },
     "Startup, menu bar order, refresh rate, units and updates." : {
+
+    },
+    "Stops updates and history until you resume. Gauge always starts monitoring when it opens." : {
 
     },
     "Stored only on this Mac, for up to 30 days." : {
@@ -229,7 +259,7 @@
     "This module is off. Turn it on in the sidebar to show its items." : {
 
     },
-    "Update interval" : {
+    "Update frequency" : {
 
     },
     "Updates" : {
@@ -245,6 +275,9 @@
 
     },
     "Version, licence, source code and updates." : {
+
+    },
+    "Very Slow" : {
 
     },
     "Weight" : {

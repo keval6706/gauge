@@ -5,7 +5,8 @@ import SwiftUI
 /// Typography follows spec §5.1: name in `.headline`, context in `.caption` `.secondary`,
 /// value in ≈26 pt light monospaced digits with the unit smaller and `.secondary`.
 /// A missing value shows "—" (read as "No data"), or a small spinner while ``isLoading``.
-/// VoiceOver reads the name once, as a heading.
+/// VoiceOver reads the name once, as a heading. While monitoring is paused
+/// (`\.isMonitoringPaused`) the context line ends with "Paused".
 public struct DropdownHeader: View {
     /// One of several values stacked on the right of the header, such as the network download rate.
     public struct StackedValue: Sendable {
@@ -32,6 +33,15 @@ public struct DropdownHeader: View {
     private let title: LocalizedStringResource
     private let context: String?
     private let values: Values
+    @Environment(\.isMonitoringPaused) private var isPaused
+
+    /// The context line to show: `context`, followed by "Paused" while monitoring is paused.
+    static func contextText(_ context: String?, isPaused: Bool) -> String? {
+        guard isPaused else { return context }
+        let paused = String(localized: "Paused", bundle: .module)
+        guard let context else { return paused }
+        return String(localized: "\(context) · \(paused)", bundle: .module)
+    }
 
     /// Creates a header with one headline value.
     ///
@@ -67,7 +77,7 @@ public struct DropdownHeader: View {
         HStack(alignment: .center, spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.headline).accessibilityAddTraits(.isHeader)
-                if let context {
+                if let context = Self.contextText(context, isPaused: isPaused) {
                     Text(verbatim: context).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
             }

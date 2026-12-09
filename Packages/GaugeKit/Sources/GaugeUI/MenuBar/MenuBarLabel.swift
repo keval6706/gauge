@@ -14,7 +14,9 @@ import SwiftUI
 /// symbol or meter, and the label is exactly as wide as what it shows, like the system's
 /// own extras: the gaps between items stay even and the item narrows or widens as the
 /// digit count changes. Monospaced digits keep the width steady while the count doesn't.
-/// With no live value the text reads "—" and the graph or meter is dimmed.
+/// With no live value the text reads "—" and the graph or meter is dimmed. While
+/// monitoring is paused (`\.isMonitoringPaused`) the whole label keeps its last value,
+/// dimmed.
 ///
 /// A reading with a ``MenuBarReading/pair`` (network ↓/↑, disk read/write) draws two
 /// 9 pt lines, "↓ 23 kB/s", in Symbol & Value and Label & Value, with no item symbol
@@ -24,6 +26,7 @@ public struct MenuBarLabel: View {
     private let item: MenuBarItem
     private let reading: MenuBarReading
     private let options: MenuBarOptions
+    @Environment(\.isMonitoringPaused) private var isPaused
 
     /// Creates a label showing `reading` for `item` as `options` describe.
     public init(item: MenuBarItem, reading: MenuBarReading, options: MenuBarOptions) {
@@ -77,6 +80,8 @@ public struct MenuBarLabel: View {
         content
             .menuBarTextCentre(isEnabled: isOneLineOfText)
             .foregroundStyle(customColor.map(AnyShapeStyle.init) ?? AnyShapeStyle(.primary))
+            // Paused: the last value stays, dimmed like an unavailable one.
+            .opacity(isPaused ? Self.pausedOpacity : 1)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(item.title))
             .accessibilityValue(Text(verbatim: Self.accessibilityValueText(for: reading)))
@@ -288,6 +293,8 @@ public struct MenuBarLabel: View {
     static let pairSymbolSpacing: CGFloat = 1
     private static let pairBarSpacing: CGFloat = 2
     private static let placeholder = "—"
+    /// The opacity of a label while monitoring is paused, the same as an unavailable meter's.
+    static let pausedOpacity = 0.4
 }
 
 extension View {

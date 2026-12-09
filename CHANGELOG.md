@@ -16,9 +16,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - CPU: "Group cores as Performance and Efficiency" names the two groups above the Cores tile's bars.
 - CPU: a Load Average menu bar item, off until you add it, showing the 1-minute load average ("2.41") as a value, label and value, graph or histogram. Its graph reaches the number of cores, or higher when the load does. It can turn red above a load you choose, 1.5 × the core count by default.
 - The CPU dropdown has a Load Average tile with the 1, 5 and 15 minute averages as three lines and their latest values, and how long the Mac has been up. The 1-minute average is kept in history too.
+- Pause monitoring: in Settings → General, or Pause Monitoring at the bottom of any dropdown. Values stop updating and no history is recorded; menu bar items keep their last values, dimmed, and dropdowns say "Paused". Resume the same way. Gauge always starts monitoring when it opens.
 
 ### Changed
 
+- The update interval is now an Update Frequency with four speeds: Very Slow (every 5 s), Slow (3 s), Medium (2 s) and Fast (1 s). Your earlier choice carries over: 1 s becomes Fast, 2 s Medium and 5 s Very Slow.
 - A module's warning, dropdown and device settings now sit under Options on its page. Menu Bar Order lists every item with its style, and items of a module that is off stay in it, dimmed.
 
 ## [1.0.0-beta.4] - 2026-12-08

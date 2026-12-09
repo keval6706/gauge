@@ -46,9 +46,6 @@ final class SettingsModel {
         @MainActor var templates: [Entry] { entries.filter(\.item.hasSettingsPage) }
     }
 
-    /// Sampling intervals offered in Settings, in seconds.
-    static let intervalChoices = [1, 2, 5]
-
     /// Every menu bar item of the features that can run on this Mac, shown or not, in menu
     /// bar order: the order saved in Settings, or feature order until the user moves one.
     private(set) var entries: [Entry]
@@ -86,12 +83,20 @@ final class SettingsModel {
         }
     }
 
-    /// Sampling interval in whole seconds (one of `intervalChoices`).
-    var intervalSeconds: Int {
+    /// How often Gauge samples.
+    var updateFrequency: UpdateFrequency {
         didSet {
-            settings.interval = .seconds(intervalSeconds)
-            sampler.interval = settings.interval
+            settings.updateFrequency = updateFrequency
+            sampler.interval = updateFrequency.interval
         }
+    }
+
+    /// Whether monitoring is paused; not saved, so a relaunch resumes.
+    var isPaused: Bool { controller.pause.isPaused }
+
+    /// Pauses monitoring, or resumes it while paused.
+    func togglePause() {
+        controller.pause.toggle()
     }
 
     /// Whether history is recorded. Turning it off deletes the history files; turning it on
@@ -120,7 +125,7 @@ final class SettingsModel {
         self.sampler = sampler
         self.controller = controller
         self.historyRecorder = historyRecorder
-        self.intervalSeconds = Int(settings.interval.components.seconds)
+        self.updateFrequency = settings.updateFrequency
         self.temperatureUnit = settings.temperatureUnit
         self.keepsHistory = settings.keepsHistory
         refreshEntries()

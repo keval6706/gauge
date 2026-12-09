@@ -17,8 +17,6 @@ public struct KnownDevice: Codable, Sendable, Equatable {
 /// Typed, `UserDefaults`-backed user settings.
 @MainActor
 public final class SettingsStore {
-    private static let allowedIntervalSeconds: Set<Int> = [1, 2, 5]
-    private static let defaultIntervalSeconds = 2
     private static let intervalKey = "sampling.intervalSeconds"
     private nonisolated static let temperatureUnitKey = "display.temperatureUnit"
 
@@ -98,21 +96,27 @@ public final class SettingsStore {
         defaults.set(threshold, forKey: Self.warningThresholdKey(itemID))
     }
 
-    /// Sampling interval. Only 1, 2 and 5 seconds are valid; a missing or any
-    /// other stored value reads as 2 seconds. Assigning an invalid value is
-    /// ignored: nothing is stored and the current value is kept.
-    public var interval: Duration {
+    /// How often Gauge samples. A missing value reads as ``UpdateFrequency/medium``; any
+    /// other stored interval reads as the nearest speed (the older 1, 2 and 5 seconds become
+    /// Fast, Medium and Very Slow).
+    public var updateFrequency: UpdateFrequency {
         get {
-            let stored = defaults.integer(forKey: Self.intervalKey)
-            let seconds =
-                Self.allowedIntervalSeconds.contains(stored) ? stored : Self.defaultIntervalSeconds
-            return .seconds(seconds)
+            guard let stored = defaults.object(forKey: Self.intervalKey) as? Int else {
+                return .defaultValue
+            }
+            return UpdateFrequency(nearestSeconds: stored)
         }
+        set { defaults.set(newValue.seconds, forKey: Self.intervalKey) }
+    }
+
+    /// Sampling interval: ``updateFrequency``'s. Assigning an interval that is not one of
+    /// the speeds is ignored: nothing is stored and the current value is kept.
+    public var interval: Duration {
+        get { updateFrequency.interval }
         set {
             let seconds = Int(newValue.components.seconds)
-            guard newValue == .seconds(seconds), Self.allowedIntervalSeconds.contains(seconds)
-            else { return }
-            defaults.set(seconds, forKey: Self.intervalKey)
+            guard newValue == .seconds(seconds), let frequency = UpdateFrequency(rawValue: seconds) else { return }
+            updateFrequency = frequency
         }
     }
 
