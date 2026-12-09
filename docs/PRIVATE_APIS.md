@@ -67,6 +67,16 @@ The public `IOHIDEventSystemClientCreateSimpleClient` was tried as a replacement
 
 **If it changes.** If no accelerator has a numeric `Device Utilization %`, `GPURegistry.read()` returns `nil`: the GPU item, the CPU dropdown's GPU tile and the GPU history chart are not offered (the CPU feature asks once, when its items are first built). A missing model or core count only shortens the tile's context line. Nothing crashes.
 
+## Per-process network traffic (nettop output)
+
+**What.** The CSV printed by `/usr/bin/nettop -P -L 2 -J bytes_in,bytes_out -x -t external -d -s 1`. The flags are documented in `man nettop`; the CSV layout is not: a header line `,bytes_in,bytes_out,` before each sample, then one `name.pid,bytes_in,bytes_out,` row per process, the name cut to 15 characters by the kernel. With `-d` the second sample holds the change over one second. It needs no privilege and lists every user's processes (checked December 2026, macOS 27.2).
+
+**Why.** No public API reports network traffic per process; the kernel's socket statistics behind nettop are reached through a private framework, which Gauge doesn't use.
+
+**Where.** `Packages/GaugeKit/Sources/SystemKit/Network/NetworkProcessReport.swift` runs it with `BluetoothReport`'s runner (5 s timeout, then terminate and, a second later, SIGKILL), only while the Network dropdown is open, never on the main actor. `Packages/GaugeKit/Sources/NetworkFeature/Reader/NetworkProcessReading.swift` (`NettopParser`) reads the last sample, taking the two numbers from the right and the pid after the last dot, so names with commas or dots survive.
+
+**If it changes.** Rows that don't parse are skipped; output that doesn't parse gives an empty list ("No network activity"). A run that fails or times out keeps the last list, dimmed, then shows "—". Nothing crashes.
+
 ## Probing
 
 `swift run --package-path Packages/GaugeKit sensor-probe` lists SMC keys with their type and value, and `--hid` lists the HID temperature sensors.

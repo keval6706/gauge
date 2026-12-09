@@ -81,6 +81,16 @@ private struct PreviewConfigurationReader: NetworkConfigurationReading {
     func wifiName() -> String? { nil }
 }
 
+/// Two processes moving data.
+private struct PreviewProcessReader: NetworkProcessReading {
+    func read() async throws -> [ProcessTraffic] {
+        [
+            ProcessTraffic(pid: 1, name: "Safari", download: 1_250_000, upload: 42_000),
+            ProcessTraffic(pid: 2, name: "Mail", download: 18_000, upload: 3_100),
+        ]
+    }
+}
+
 /// The Network dropdown fed by a ``PreviewNetworkReader`` until it has some history.
 private struct NetworkDetailPreview: View {
     let model: NetworkModel
@@ -93,6 +103,9 @@ private struct NetworkDetailPreview: View {
     let localNetwork = LocalNetworkModel(
         watcher: PreviewChangeWatcher(), reader: PreviewConfigurationReader(), events: NetworkEvents())
 
+    /// Two busy processes, without running nettop.
+    let processes = NetworkProcessModel(reader: PreviewProcessReader())
+
     /// Lookups that never reach the network.
     let publicAddresses = PublicAddressModel(provider: PreviewPublicAddress())
 
@@ -104,11 +117,13 @@ private struct NetworkDetailPreview: View {
         preferences.showPublicAddress = true
         publicAddresses.open(network: nil)
         localNetwork.start()
+        processes.open()
     }
 
     var body: some View {
         NetworkDetailView(
-            model: model, preferences: preferences, publicAddresses: publicAddresses, localNetwork: localNetwork
+            model: model, preferences: preferences, publicAddresses: publicAddresses, localNetwork: localNetwork,
+            processes: processes
         )
         .task {
             for _ in 0..<sampleCount {

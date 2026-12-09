@@ -10,6 +10,7 @@ struct NetworkDetailView: View {
     let preferences: NetworkPreferences
     let publicAddresses: PublicAddressModel
     let localNetwork: LocalNetworkModel
+    let processes: NetworkProcessModel
 
     private var usage: NetworkUsage? { model.displayedUsage }
 
@@ -47,6 +48,8 @@ struct NetworkDetailView: View {
                     updatedAt: publicAddresses.updatedAt
                 ) { publicAddresses.refresh() }
             }
+            NetworkProcessesTile(
+                processes: processes.processes, status: processes.status, options: preferences.rateFormat)
             NetworkSessionTile(received: model.sessionReceived, sent: model.sessionSent)
         }
     }

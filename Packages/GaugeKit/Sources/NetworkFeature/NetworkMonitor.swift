@@ -41,6 +41,8 @@ public final class NetworkMonitor: Feature {
     var usedService: PublicAddressService
     /// The routing state and its changes, watched while the feature runs.
     let localNetwork: LocalNetworkModel
+    /// The busiest processes, sampled only while the dropdown is open.
+    let processes: NetworkProcessModel
     /// Whether the dropdown is open.
     var isDetailOpen = false
     /// The public address option as last seen.
@@ -68,9 +70,11 @@ public final class NetworkMonitor: Feature {
         publicAddress: (any PublicAddressProviding)?,
         changeWatcher: any NetworkChangeWatching = NetworkChangeWatcher(),
         configurationReader: any NetworkConfigurationReading = SystemNetworkConfigurationReader(),
-        scheduler: any RefreshScheduling = TaskRefreshScheduler()
+        scheduler: any RefreshScheduling = TaskRefreshScheduler(),
+        processReader: any NetworkProcessReading = SystemNetworkProcessReader()
     ) {
         self.model = NetworkModel(reader: reader)
+        self.processes = NetworkProcessModel(reader: processReader)
         let events = NetworkEvents()
         self.localNetwork = LocalNetworkModel(watcher: changeWatcher, reader: configurationReader, events: events)
         self.preferences = preferences
@@ -109,7 +113,8 @@ public final class NetworkMonitor: Feature {
     public var detailView: AnyView {
         AnyView(
             NetworkDetailView(
-                model: model, preferences: preferences, publicAddresses: publicAddresses, localNetwork: localNetwork))
+                model: model, preferences: preferences, publicAddresses: publicAddresses, localNetwork: localNetwork,
+                processes: processes))
     }
 
     /// The options: how rates are counted and written, the adapters listed, the Wi-Fi name
@@ -189,22 +194,24 @@ public final class NetworkMonitor: Feature {
         refresher.setActive(false)
     }
 
-    /// Reads Wi-Fi state while the detail view is visible, samples at once and, with the
-    /// option on, looks up the public addresses not yet cached for this network.
+    /// Reads Wi-Fi state and the busiest processes while the detail view is visible, samples
+    /// at once and, with the option on, looks up the public addresses not yet cached for
+    /// this network.
     public func detailDidOpen() {
         model.includeWiFi = true
         isDetailOpen = true
+        processes.open()
         sampleNow()
         if preferences.showPublicAddress {
             publicAddresses.open(network: model.latest.map(NetworkIdentity.init))
         }
     }
 
-    /// Stops reading Wi-Fi state, which is only shown in the detail view, and cancels
-    /// public-address lookups in flight.
+    /// Stops reading Wi-Fi state and processes, which are only shown in the detail view.
     public func detailDidClose() {
         model.includeWiFi = false
         isDetailOpen = false
+        processes.close()
         publicAddresses.close()
     }
 
