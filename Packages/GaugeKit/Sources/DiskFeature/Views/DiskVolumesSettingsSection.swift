@@ -13,7 +13,7 @@ struct DiskVolumesSettingsSection: View {
                 Toggle(isOn: binding(row.id)) {
                     HStack(spacing: 8) {
                         SidebarIcon(
-                            symbolName: row.id == VolumeChoiceRows.startupRowID ? "internaldrive" : "externaldrive",
+                            symbolName: row.id == VolumeChoiceRows.startupRowID ? "gauge.disk" : "gauge.disk.volume",
                             tint: .gray
                         )
                         .opacity(row.isMounted ? 1 : 0.6)

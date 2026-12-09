@@ -113,7 +113,7 @@ private func twoAdapters() -> [Result<NetworkSnapshot, any Error>] {
 
     @Test func connectedShowsAClosedLock() {
         let reading = NetworkMonitor.vpnReading(isKnown: true, interface: "utun3")
-        #expect(reading.symbolName == "lock.fill")
+        #expect(reading.symbolName == "gauge.vpn")
         #expect(reading.valueLayout == .symbolOnly)
         #expect(!reading.isDimmed)
         #expect(MenuBarLabel.accessibilityValueText(for: reading) == "VPN connected")
@@ -121,7 +121,7 @@ private func twoAdapters() -> [Result<NetworkSnapshot, any Error>] {
 
     @Test func notConnectedShowsAnOpenLockDimmed() {
         let reading = NetworkMonitor.vpnReading(isKnown: true, interface: nil)
-        #expect(reading.symbolName == "lock.open")
+        #expect(reading.symbolName == "gauge.vpn.off")
         #expect(reading.isDimmed)
         #expect(MenuBarLabel.accessibilityValueText(for: reading) == "VPN not connected")
     }

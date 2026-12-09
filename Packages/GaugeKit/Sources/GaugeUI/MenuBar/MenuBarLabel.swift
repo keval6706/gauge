@@ -276,6 +276,30 @@ public struct MenuBarLabel: View {
     /// it changes neither the symbol's size nor its baseline.
     @ViewBuilder
     static func symbol(_ name: String, overlay: MenuBarSymbolOverlay? = nil, size: CGFloat = 0) -> some View {
+        if GaugeIcon.isGaugeIcon(name) {
+            gaugeSymbol(name, size: size)
+        } else {
+            systemSymbol(name, overlay: overlay, size: size)
+        }
+    }
+
+    /// A Gauge line icon about as large as an SF Symbol in the menu bar font, its centre on
+    /// the middle of the cap height as the symbols' is.
+    static func gaugeSymbol(_ name: String, size: CGFloat) -> some View {
+        let font = NSFont.menuBarFont(ofSize: size)
+        let side = gaugeSymbolSide(fontSize: font.pointSize)
+        return GaugeSymbol(name)
+            .frame(width: side, height: side)
+            .alignmentGuide(.firstTextBaseline) { dimensions in dimensions.height / 2 + font.capHeight / 2 }
+    }
+
+    /// The side of a Gauge icon set beside text of `fontSize` points.
+    static func gaugeSymbolSide(fontSize: CGFloat) -> CGFloat {
+        (fontSize * 1.25).rounded()
+    }
+
+    @ViewBuilder
+    private static func systemSymbol(_ name: String, overlay: MenuBarSymbolOverlay?, size: CGFloat) -> some View {
         let image = Image(systemName: name)
             .font(Font(NSFont.menuBarFont(ofSize: size) as CTFont))
             .imageScale(.medium)

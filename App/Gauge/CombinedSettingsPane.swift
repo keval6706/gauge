@@ -137,7 +137,8 @@ struct CombinedSettingsPane: View {
             Label {
                 Text(type(of: feature).displayName)
             } icon: {
-                Image(systemName: type(of: feature).symbolName)
+                GaugeSymbol(type(of: feature).symbolName)
+                    .frame(width: 15, height: 15)
             }
         }
         .toggleStyle(.checkbox)

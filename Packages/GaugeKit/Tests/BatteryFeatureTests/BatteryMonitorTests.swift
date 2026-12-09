@@ -53,7 +53,7 @@ private func deviceDefaults() -> UserDefaults {
     @Test func contributesOneBatteryItem() throws {
         let monitor = BatteryMonitor(reader: FakeBatteryReader([], hasBattery: true))
         #expect(BatteryMonitor.id == "battery")
-        #expect(BatteryMonitor.symbolName == "battery.100percent")
+        #expect(BatteryMonitor.symbolName == "gauge.battery.full")
         // Resolved from the module's string catalog, not the app's.
         #expect(String(localized: BatteryMonitor.displayName) == "Battery")
         #expect(monitor.isAvailable)

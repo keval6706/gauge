@@ -48,7 +48,7 @@ import os
     @Test func contributesTemperatureAndFansItems() throws {
         let monitor = try makeMonitor(FakeSensorReader(inventory: SensorInventory(hasTemperatures: true, fanCount: 2)))
         #expect(SensorsMonitor.id == "sensors")
-        #expect(SensorsMonitor.symbolName == "thermometer.medium")
+        #expect(SensorsMonitor.symbolName == "gauge.temperature")
         #expect(String(localized: SensorsMonitor.displayName) == "Sensors")
         #expect(monitor.isAvailable)
         #expect(monitor.menuBarItems.map(\.id) == ["temperature", "fans"])
@@ -59,7 +59,7 @@ import os
                 == WarningRule(comparison: .above, range: 60...105, step: 1, defaultThreshold: 95, defaultEnabled: true)
         )
         #expect(temperature.defaultEnabled)
-        #expect(temperature.symbolName == "thermometer.medium")
+        #expect(temperature.symbolName == "gauge.temperature")
         #expect(String(localized: temperature.caption) == "Temp")
         #expect(String(localized: temperature.summary) == "The hottest CPU, GPU or SoC sensor.")
         let fans = try item("fans", of: monitor)
@@ -68,7 +68,7 @@ import os
                 == WarningRule(
                     comparison: .above, range: 0.5...1, step: 0.05, defaultThreshold: 0.9, defaultEnabled: false))
         #expect(!fans.defaultEnabled)
-        #expect(fans.symbolName == "fan")
+        #expect(fans.symbolName == "gauge.fans")
         #expect(fans.formatThreshold(0.9) == Formatters.percent(0.9))
         #expect(String(localized: fans.summary) == "The speed of the fastest fan.")
     }

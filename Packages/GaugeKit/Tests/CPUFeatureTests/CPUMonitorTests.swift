@@ -42,7 +42,7 @@ import Testing
     @Test func contributesACPUItemInEveryStyleAndALoadItem() {
         let monitor = CPUMonitor(reader: FakeCPUReader([]))
         #expect(CPUMonitor.id == "cpu")
-        #expect(CPUMonitor.symbolName == "cpu")
+        #expect(CPUMonitor.symbolName == "gauge.cpu")
         // Resolved from the module's string catalog, not the app's.
         #expect(String(localized: CPUMonitor.displayName) == "CPU")
         #expect(monitor.menuBarItems.map(\.id) == ["cpu", "cpu.load"])

@@ -57,7 +57,7 @@ private func twoSamples() -> [Result<NetworkSnapshot, any Error>] {
 
     @Test func describesItself() {
         #expect(NetworkMonitor.id == "network")
-        #expect(NetworkMonitor.symbolName == "network")
+        #expect(NetworkMonitor.symbolName == "gauge.network")
         #expect(String(localized: NetworkMonitor.displayName) == "Network")
     }
 

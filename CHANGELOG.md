@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- New line icons for every module and menu bar item, the Settings sidebar and the Welcome window, from the Lucide icon set. They are drawn in the menu bar's text colour like system icons and are sized to match them. Page Activity, Disk read and write, and other volumes get their own icons (a memory module and a drive with in-and-out arrows, and a drive with an eject mark). Bluetooth devices keep their system icons.
+- The battery item shows a charging battery while charging and a plug while plugged in but not charging; on battery it shows a full, half or low battery.
+
 ## [1.0.0-beta.6] - 2026-12-10
 
 ### Changed

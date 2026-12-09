@@ -20,7 +20,8 @@ extension DiskMonitor {
         MenuBarItem(
             id: Self.activityItemID, title: Self.resource("Read and Write"), caption: Self.displayName,
             summary: Self.resource("The read rate over the write rate, on two lines."),
-            symbolName: Self.symbolName, tint: .gray, defaultEnabled: false, supportedStyles: [.value, .labelValue],
+            symbolName: "gauge.disk.activity", tint: .gray, defaultEnabled: false,
+            supportedStyles: [.value, .labelValue],
             reading: { [model] in Self.activityReading(model) })
     }
 
@@ -30,7 +31,7 @@ extension DiskMonitor {
         MenuBarItem(
             id: Self.activityDotsItemID, title: Self.resource("Disk Activity"), caption: Self.displayName,
             summary: Self.resource("Two dots: the top fills while the disk is read, the bottom while it is written."),
-            symbolName: Self.symbolName, tint: .gray, defaultEnabled: false, supportedStyles: [.value],
+            symbolName: "gauge.disk.activity", tint: .gray, defaultEnabled: false, supportedStyles: [.value],
             reading: { [model] in Self.activityDotsReading(model) })
     }
 

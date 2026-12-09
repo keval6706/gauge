@@ -129,7 +129,7 @@ import Testing
         let item = try #require(monitor.menuBarItems.last)
         #expect(item.id == "cpu.gpu")
         #expect(item.defaultEnabled == false)
-        #expect(item.symbolName == "square.stack.3d.up")
+        #expect(item.symbolName == "gauge.gpu")
         #expect(item.supportedStyles == [.value, .labelValue, .graph, .histogram, .ring, .bar])
         #expect(String(localized: item.title) == "GPU")
         #expect(String(localized: item.caption) == "GPU")

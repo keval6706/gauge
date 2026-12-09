@@ -13,7 +13,7 @@ public final class SensorsMonitor: Feature {
     /// User-visible name.
     public static let displayName = LocalizedStringResource("Sensors", bundle: .sensorsFeature)
     /// SF Symbol shown in Settings.
-    public static let symbolName = "thermometer.medium"
+    public static let symbolName = "gauge.temperature"
 
     /// The dropdown a menu bar item opens.
     enum Dropdown: Equatable {
@@ -94,7 +94,7 @@ public final class SensorsMonitor: Feature {
     private var temperatureItem: MenuBarItem {
         MenuBarItem(
             id: Self.temperatureItemID, title: Self.resource("Temperature"), caption: Self.resource("Temp"),
-            summary: Self.resource("The hottest CPU, GPU or SoC sensor."), symbolName: "thermometer.medium",
+            summary: Self.resource("The hottest CPU, GPU or SoC sensor."), symbolName: "gauge.temperature",
             tint: .orange, defaultEnabled: true,
             warningRule: Self.temperatureWarningRule,
             formatThreshold: { [temperatureUnit] in Formatters.temperature(celsius: $0, unit: temperatureUnit()) },
@@ -104,7 +104,7 @@ public final class SensorsMonitor: Feature {
     private var fansItem: MenuBarItem {
         MenuBarItem(
             id: Self.fansItemID, title: Self.resource("Fans"), caption: Self.resource("Fans"),
-            summary: Self.resource("The speed of the fastest fan."), symbolName: "fan", tint: .cyan,
+            summary: Self.resource("The speed of the fastest fan."), symbolName: "gauge.fans", tint: .cyan,
             defaultEnabled: false,
             warningRule: Self.fansWarningRule, formatThreshold: { Formatters.percent($0) },
             reading: { [model] in Self.fansReading(model) })

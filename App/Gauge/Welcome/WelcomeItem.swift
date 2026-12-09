@@ -19,22 +19,22 @@ struct WelcomeItem {
 
     static let all: [WelcomeItem] = [
         WelcomeItem(
-            id: "cpu", title: "CPU", subtitle: "Load across all cores", symbolName: "cpu", isOnByDefault: true),
+            id: "cpu", title: "CPU", subtitle: "Load across all cores", symbolName: "gauge.cpu", isOnByDefault: true),
         WelcomeItem(
-            id: "memory", title: "Memory", subtitle: "Usage and pressure", symbolName: "memorychip",
+            id: "memory", title: "Memory", subtitle: "Usage and pressure", symbolName: "gauge.memory",
             isOnByDefault: true),
         WelcomeItem(
             id: "temperature", title: "Temperature", subtitle: "Hottest sensor",
-            symbolName: "thermometer.medium", isOnByDefault: true),
-        WelcomeItem(id: "fans", title: "Fans", subtitle: "Fan speed", symbolName: "fan", isOnByDefault: false),
+            symbolName: "gauge.temperature", isOnByDefault: true),
+        WelcomeItem(id: "fans", title: "Fans", subtitle: "Fan speed", symbolName: "gauge.fans", isOnByDefault: false),
         WelcomeItem(
-            id: "network", title: "Network", subtitle: "Upload and download", symbolName: "network",
+            id: "network", title: "Network", subtitle: "Upload and download", symbolName: "gauge.network",
             isOnByDefault: false),
         WelcomeItem(
-            id: "disk", title: "Disk", subtitle: "Space and activity", symbolName: "internaldrive",
+            id: "disk", title: "Disk", subtitle: "Space and activity", symbolName: "gauge.disk",
             isOnByDefault: false),
         WelcomeItem(
-            id: batteryID, title: "Battery", subtitle: "Charge and health", symbolName: "battery.100percent",
+            id: batteryID, title: "Battery", subtitle: "Charge and health", symbolName: "gauge.battery.full",
             isOnByDefault: false),
     ]
 }

@@ -17,7 +17,7 @@ public final class CPUMonitor: Feature {
     /// User-visible name.
     public static let displayName = LocalizedStringResource("CPU", bundle: .cpuFeature)
     /// SF Symbol shown in Settings, `"cpu"`.
-    public static let symbolName = "cpu"
+    public static let symbolName = "gauge.cpu"
 
     /// Bundle identifier of the app "Open Activity Monitor…" opens.
     static let activityMonitorBundleID = "com.apple.ActivityMonitor"
@@ -143,7 +143,7 @@ public final class CPUMonitor: Feature {
             summary: LocalizedStringResource(
                 "Runnable threads averaged over the last minute; the CPU is full at its core count.",
                 bundle: .cpuFeature),
-            symbolName: "chart.line.uptrend.xyaxis", tint: .indigo, defaultEnabled: false,
+            symbolName: "gauge.load", tint: .indigo, defaultEnabled: false,
             supportedStyles: [.value, .labelValue, .graph, .histogram],
             warningRule: Self.loadWarningRule(coreCount: model.topology.coreCount),
             formatThreshold: { $0.formatted(.number.precision(.fractionLength(1))) },

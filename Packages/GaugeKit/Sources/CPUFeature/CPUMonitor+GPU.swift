@@ -19,7 +19,7 @@ extension CPUMonitor {
         return MenuBarItem(
             id: Self.gpuItemID, title: title, caption: title,
             summary: LocalizedStringResource("How busy the graphics processor is.", bundle: .cpuFeature),
-            symbolName: "square.stack.3d.up", tint: .purple, defaultEnabled: false,
+            symbolName: "gauge.gpu", tint: .purple, defaultEnabled: false,
             supportedStyles: [.value, .labelValue, .graph, .histogram, .ring, .bar],
             warningRule: Self.gpuWarningRule, formatThreshold: { Formatters.percent($0) },
             reading: { [model] in Self.gpuReading(model) })

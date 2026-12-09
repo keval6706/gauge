@@ -17,7 +17,7 @@ public final class BatteryMonitor: Feature {
     /// User-visible name.
     public static let displayName = LocalizedStringResource("Battery", bundle: .batteryFeature)
     /// SF Symbol shown in Settings, `"battery.100percent"`.
-    public static let symbolName = "battery.100percent"
+    public static let symbolName = "gauge.battery.full"
 
     /// The Battery pane of System Settings, which "Open Battery Settings…" opens.
     static let batterySettingsURL =
@@ -124,7 +124,7 @@ public final class BatteryMonitor: Feature {
             valueText: charge.map { Formatters.percent($0) }, fraction: charge,
             history: model.history.elements, historyRange: 0...1,
             warningValue: snapshot?.isOnACPower == false ? charge : nil,
-            symbolName: glyph?.levelSymbol, symbolOverlay: glyph?.menuBarOverlay,
+            symbolName: glyph?.symbolName, symbolOverlay: nil,
             spokenStatus: glyph?.spokenStatus)
     }
 
