@@ -39,6 +39,29 @@ import Testing
         }
     }
 
+    /// The empty space after the `run`th run of ink (0 is the first), in points.
+    private func gap(afterInkRun run: Int, _ columns: [Bool]) -> CGFloat {
+        var start = 0
+        for _ in 0...run {
+            guard let ink = columns[start...].firstIndex(of: true),
+                let end = columns[ink...].firstIndex(of: false)
+            else { return .infinity }
+            start = end
+        }
+        guard let next = columns[start...].firstIndex(of: true) else { return .infinity }
+        return CGFloat(next - start) / Self.scale
+    }
+
+    /// Histogram: the stacked caption sits close to its frame, and the value follows the
+    /// frame by the meters' usual gap.
+    @Test func histogramGapsAreTightThenAboutFourPoints() throws {
+        let columns = try inkColumns(label(reading("100%"), style: .histogram))
+        let tagGap = gap(afterInkRun: 0, columns)
+        let valueGap = gap(afterInkRun: 1, columns)
+        #expect(tagGap >= 1 && tagGap <= 3, "tag gap \(tagGap)")
+        #expect(valueGap >= 3 && valueGap <= 6, "value gap \(valueGap)")
+    }
+
     /// The empty space after the first run of ink (the symbol or meter), in points.
     private func gapAfterFirstInk(_ columns: [Bool]) -> CGFloat {
         guard let first = columns.firstIndex(of: true),

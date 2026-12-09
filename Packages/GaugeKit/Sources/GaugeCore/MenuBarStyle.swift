@@ -10,6 +10,8 @@ public enum MenuBarStyle: String, Sendable, CaseIterable, Identifiable {
     case ring
     /// A linear gauge.
     case bar
+    /// Recent history as a row of bars in a frame, under a stacked caption.
+    case histogram
 
     /// Stable identifier, equal to the raw value.
     public var id: String { rawValue }
@@ -17,7 +19,7 @@ public enum MenuBarStyle: String, Sendable, CaseIterable, Identifiable {
     /// Whether the style can optionally show the value next to the graphic.
     public var showsOptionalValue: Bool {
         switch self {
-        case .graph, .ring, .bar: true
+        case .graph, .ring, .bar, .histogram: true
         case .value, .labelValue: false
         }
     }

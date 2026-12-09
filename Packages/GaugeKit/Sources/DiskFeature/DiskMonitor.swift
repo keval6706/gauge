@@ -48,6 +48,7 @@ public final class DiskMonitor: Feature {
     public var menuBarItems: [MenuBarItem] {
         let item = MenuBarItem(
             id: "disk", title: Self.displayName, caption: Self.displayName,
+            shortCaption: LocalizedStringResource("DSK", bundle: .diskFeature),
             summary: LocalizedStringResource("How full the startup disk is.", bundle: .diskFeature),
             symbolName: Self.symbolName, tint: .gray, defaultEnabled: false,
             warningRule: WarningRule(

@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- A Histogram menu bar style: the item's recent history as a row of thin bars in a small frame, newest on the right, with its name stacked in three small capitals beside it ("CPU", "MEM", "DSK", "TMP"). Like Graph, it can show the value too, and it turns red when the item's warning triggers.
+
 ## [1.0.0-beta.4] - 2026-12-08
 
 ### Added

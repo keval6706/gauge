@@ -85,12 +85,12 @@ public struct MenuBarLabel: View {
         switch style {
         case .value: reading.pair == nil
         case .labelValue: false
-        case .graph, .ring, .bar: options.showValue
+        case .graph, .ring, .bar, .histogram: options.showValue
         }
     }
 
     @ViewBuilder private var content: some View {
-        if let pair = reading.pair, style != .ring, style != .graph {
+        if let pair = reading.pair, ![.ring, .graph, .histogram].contains(style) {
             pairContent(pair)
         } else {
             singleContent
@@ -109,7 +109,7 @@ public struct MenuBarLabel: View {
                 Text(item.caption).font(.system(size: Self.smallFontSize, weight: .medium))
                 valueText(reading.valueText).font(.system(size: Self.smallFontSize, weight: .semibold))
             }
-        case .graph, .ring, .bar:
+        case .graph, .ring, .bar, .histogram:
             meterContent { graphic }
         }
     }
@@ -169,6 +169,10 @@ public struct MenuBarLabel: View {
             MeterRing(fraction: reading.fraction ?? 0, isWarning: isWarning)
         case .bar:
             MeterBar(fraction: reading.fraction ?? 0, isWarning: isWarning)
+        case .histogram:
+            HistoryBars(
+                caption: item.shortCaption, values: reading.history,
+                range: reading.historyRange, isWarning: isWarning)
         default:
             Sparkline(values: reading.history, range: reading.historyRange)
                 .tint(color)

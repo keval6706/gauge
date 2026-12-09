@@ -90,6 +90,7 @@ public final class SensorsMonitor: Feature {
     private var temperatureItem: MenuBarItem {
         MenuBarItem(
             id: Self.temperatureItemID, title: Self.resource("Temperature"), caption: Self.resource("Temp"),
+            shortCaption: Self.resource("TMP"),
             summary: Self.resource("The hottest CPU, GPU or SoC sensor."), symbolName: "thermometer.medium",
             tint: .orange, defaultEnabled: true,
             warningRule: Self.temperatureWarningRule,
