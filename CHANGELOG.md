@@ -21,6 +21,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Memory: two menu bar items, off until you add them. Page Activity shows two small dots: the top one fills while memory is being read in from disk, the bottom one while it is written out. Used and Free shows memory used over memory free on two lines, like Network's download and upload.
 - The Memory dropdown has a Pages tile with page-ins and page-outs per second.
 - Memory options: "Count inactive memory as free" leaves app memory macOS hasn't used recently out of used memory (off by default, as before). "App memory" picks what Top Processes shows: Memory footprint, as before, or Real memory, as in Activity Monitor.
+- The Network dropdown has an Addresses tile: the active interface (for example "Wi-Fi (en0)"), its local IPv4 and IPv6 addresses, the routers, the DNS servers, and whether a VPN is connected. Click an address to copy it, or Control-click for Copy Address. All of it is read on your Mac; nothing is sent.
 - Pause monitoring: in Settings → General, or Pause Monitoring at the bottom of any dropdown. Values stop updating and no history is recorded; menu bar items keep their last values, dimmed, and dropdowns say "Paused". Resume the same way. Gauge always starts monitoring when it opens.
 
 ### Changed

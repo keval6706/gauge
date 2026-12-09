@@ -2,6 +2,7 @@ import AppKit
 import GaugeCore
 import GaugeUI
 import SwiftUI
+import SystemKit
 import os
 
 /// Network download and upload rates across Wi-Fi and Ethernet, plus each adapter's
@@ -31,6 +32,8 @@ public final class NetworkMonitor: Feature {
     private let locationAccess: any LocationAccess
     /// The public-address lookups, made only while the dropdown is open and the option is on.
     let publicAddresses: PublicAddressModel
+    /// The routing state and its changes, watched while the feature runs.
+    let localNetwork: LocalNetworkModel
     /// Whether the dropdown is open.
     private var isDetailOpen = false
     /// The public address option as last seen.
@@ -55,9 +58,13 @@ public final class NetworkMonitor: Feature {
     /// Creates the feature with its options, Location access and public-address seam injected.
     init(
         reader: any NetworkReading, preferences: NetworkPreferences, locationAccess: any LocationAccess,
-        publicAddress: any PublicAddressProviding
+        publicAddress: any PublicAddressProviding,
+        changeWatcher: any NetworkChangeWatching = NetworkChangeWatcher(),
+        configurationReader: any NetworkConfigurationReading = SystemNetworkConfigurationReader()
     ) {
         self.model = NetworkModel(reader: reader)
+        self.localNetwork = LocalNetworkModel(
+            watcher: changeWatcher, reader: configurationReader, events: NetworkEvents())
         self.preferences = preferences
         self.locationAccess = locationAccess
         self.publicAddresses = PublicAddressModel(provider: publicAddress)
@@ -68,6 +75,10 @@ public final class NetworkMonitor: Feature {
         }
         model.onSnapshot = { [weak self] snapshot in
             self?.snapshotDidArrive(snapshot)
+        }
+        // Location is asked about only while the Wi-Fi name is on.
+        localNetwork.isWiFiNameReadable = { [preferences, locationAccess] in
+            preferences.showWiFiName && locationAccess.isAuthorized
         }
     }
 
@@ -114,7 +125,9 @@ public final class NetworkMonitor: Feature {
 
     /// The popover detail view.
     public var detailView: AnyView {
-        AnyView(NetworkDetailView(model: model, preferences: preferences, publicAddresses: publicAddresses))
+        AnyView(
+            NetworkDetailView(
+                model: model, preferences: preferences, publicAddresses: publicAddresses, localNetwork: localNetwork))
     }
 
     /// The dropdown options: inactive adapters and the Wi-Fi name, with a note when Location is off.
@@ -171,13 +184,15 @@ public final class NetworkMonitor: Feature {
         subscription = sampler.subscribe { [weak model] in
             await model?.sample()
         }
+        localNetwork.start()
         sampleNow()
     }
 
-    /// Stops sampling.
+    /// Stops sampling and watching for network changes.
     public func stop() {
         subscription?.cancel()
         subscription = nil
+        localNetwork.stop()
     }
 
     /// Reads Wi-Fi state while the detail view is visible, samples at once and, with the

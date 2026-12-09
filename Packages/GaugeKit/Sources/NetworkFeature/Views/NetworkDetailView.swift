@@ -9,6 +9,7 @@ struct NetworkDetailView: View {
     let model: NetworkModel
     let preferences: NetworkPreferences
     let publicAddresses: PublicAddressModel
+    let localNetwork: LocalNetworkModel
 
     private var usage: NetworkUsage? { model.displayedUsage }
 
@@ -36,6 +37,9 @@ struct NetworkDetailView: View {
             NetworkHistoryTile(model: model)
             NetworkInterfacesTile(
                 rows: rows, loadState: LoadState(status: model.status, hasData: model.latest != nil))
+            NetworkAddressesTile(
+                entries: AddressesPresentation.entries(
+                    configuration: localNetwork.configuration, ports: model.latest?.ports ?? []))
             if preferences.showPublicAddress {
                 NetworkPublicAddressTile(section: publicAddresses.section) { publicAddresses.refresh() }
             }

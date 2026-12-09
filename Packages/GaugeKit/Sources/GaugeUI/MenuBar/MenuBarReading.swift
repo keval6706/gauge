@@ -28,6 +28,16 @@ public struct MenuBarReading: Sendable, Equatable {
     /// paging in and out); `nil` for items with a value. ``valueText`` is then only what
     /// VoiceOver reads, for example "Paging in, not paging out".
     public var activity: MenuBarActivity?
+    /// Which of the symbol and the value text Symbol & Value draws: both by default; the
+    /// symbol alone (the value text is then only spoken) or the text alone.
+    public var valueLayout: MenuBarValueLayout
+    /// Whether to dim the symbol and text although there is a value, for an "off" state
+    /// such as a VPN that isn't connected.
+    public var isDimmed: Bool
+    /// What VoiceOver reads in place of ``valueText`` when the shown text doesn't speak
+    /// well, such as a flag emoji read as its country's name; `nil` reads ``valueText``.
+    /// Already localized.
+    public var spokenValue: String?
 
     /// Creates a reading.
     public init(
@@ -40,7 +50,10 @@ public struct MenuBarReading: Sendable, Equatable {
         symbolName: String? = nil,
         symbolOverlay: MenuBarSymbolOverlay? = nil,
         spokenStatus: String? = nil,
-        activity: MenuBarActivity? = nil
+        activity: MenuBarActivity? = nil,
+        valueLayout: MenuBarValueLayout = .symbolAndText,
+        isDimmed: Bool = false,
+        spokenValue: String? = nil
     ) {
         self.valueText = valueText
         self.fraction = fraction
@@ -52,6 +65,9 @@ public struct MenuBarReading: Sendable, Equatable {
         self.symbolOverlay = symbolOverlay
         self.spokenStatus = spokenStatus
         self.activity = activity
+        self.valueLayout = valueLayout
+        self.isDimmed = isDimmed
+        self.spokenValue = spokenValue
     }
 
     /// Whether there is a live value.
@@ -110,4 +126,14 @@ public struct MenuBarActivity: Sendable, Equatable {
         self.top = top
         self.bottom = bottom
     }
+}
+
+/// What the Symbol & Value style draws of an item.
+public enum MenuBarValueLayout: Sendable, Equatable {
+    /// The symbol, then the value text.
+    case symbolAndText
+    /// The symbol alone; the value text is only spoken.
+    case symbolOnly
+    /// The value text alone, without the item's symbol.
+    case textOnly
 }

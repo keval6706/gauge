@@ -46,11 +46,12 @@ public struct MenuBarLabel: View {
 
     /// What VoiceOver reads as the value: the value text, or "No data" when unavailable
     /// (the visible "—" would be read as "em dash"). A pair reads both halves, for example
-    /// "Download 1.2 MB/s, Upload 80 kB/s". A live value is followed by the reading's
+    /// "Download 1.2 MB/s, Upload 80 kB/s". A ``MenuBarReading/spokenValue`` replaces the
+    /// value text. A live value is followed by the reading's
     /// ``MenuBarReading/spokenStatus``, for example "80%, charging".
     public static func accessibilityValueText(for reading: MenuBarReading) -> String {
         guard let pair = reading.pair else {
-            let value = spokenValue(reading.valueText)
+            let value = spokenValue(reading.valueText.map { reading.spokenValue ?? $0 })
             guard reading.valueText != nil, let status = reading.spokenStatus else { return value }
             return String(localized: "\(value), \(status)", bundle: .module)
         }
@@ -116,12 +117,17 @@ public struct MenuBarLabel: View {
         switch style {
         case .value:
             HStack(alignment: .firstTextBaseline, spacing: Self.symbolSpacing) {
-                Self.symbol(
-                    reading.symbolName ?? item.symbolName, overlay: reading.symbolOverlay,
-                    size: appearance.textSize == .small ? Self.smallTextFontSize : 0)
-                valueText(reading.valueText)
-                    .font(Self.valueFont(size: appearance.textSize, weight: appearance.textWeight))
+                if reading.valueLayout != .textOnly {
+                    Self.symbol(
+                        reading.symbolName ?? item.symbolName, overlay: reading.symbolOverlay,
+                        size: appearance.textSize == .small ? Self.smallTextFontSize : 0)
+                }
+                if reading.valueLayout != .symbolOnly {
+                    valueText(reading.valueText)
+                        .font(Self.valueFont(size: appearance.textSize, weight: appearance.textWeight))
+                }
             }
+            .dimmedWhenUnavailable(reading.isDimmed)
         case .labelValue:
             let size = Self.labelFontSize(appearance.textSize)
             VStack(alignment: .leading, spacing: 0) {
