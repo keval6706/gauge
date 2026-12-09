@@ -30,10 +30,29 @@ public final class DiskModel {
     public private(set) var rateHistory: RingBuffer<DiskRates>
     /// Counts stored rates, so history can report each one once.
     @ObservationIgnored public private(set) var sampleStamp = 0
-    /// The full volume list, startup first; read only while the dropdown is open.
-    public private(set) var volumes: [Volume] = []
-    /// The startup volume, from whichever volume read came last.
-    public private(set) var startupVolume: Volume?
+    /// The full volume list, startup first, as read (purgeable space counted as free); read
+    /// only while the dropdown is open or a volume other than the startup one is tracked.
+    private(set) var readVolumes: [Volume] = []
+    /// The startup volume as read, from whichever volume read came last.
+    private(set) var readStartupVolume: Volume?
+    /// Attached volumes that aren't mounted, from the last full list.
+    public private(set) var unmountedVolumes: [UnmountedVolume] = []
+    /// Each drive's rates over the last interval, in the order the drives were listed.
+    public private(set) var driveRates: [DriveRates] = []
+    /// Whether purgeable space counts as free in ``volumes`` and ``startupVolume``.
+    public var countsPurgeableAsFree = true
+    /// UUIDs of the volumes shown in the menu bar besides the startup volume: while any is
+    /// tracked, the full list is read even with the dropdown closed, and each one's used
+    /// fraction is kept in ``volumeHistory(uuid:)``.
+    public var trackedVolumeIDs: Set<String> = [] {
+        didSet {
+            if !trackedVolumeIDs.isSubset(of: oldValue) { volumesInvalidated = true }
+        }
+    }
+    /// Called after every full volume list is recorded, with the list.
+    @ObservationIgnored public var onVolumeList: (@MainActor ([Volume]) -> Void)?
+    /// Recent used fractions of each tracked volume, by UUID, oldest first.
+    private(set) var volumeHistories: [String: RingBuffer<Double>] = [:]
     /// Recent used fractions of the startup volume, oldest first.
     public private(set) var usedHistory: RingBuffer<Double>
     /// Health of the I/O counters: `.stale` before the first read and after a failed one,
@@ -49,6 +68,8 @@ public final class DiskModel {
     }
     /// Whether a volume read is running; no other starts until it finishes.
     private(set) var isReadingVolumes = false
+    /// How many samples each volume history keeps.
+    @ObservationIgnored let historyCapacity: Int
     /// Whether a mount, unmount or rename happened while the dropdown was closed, so the
     /// list in ``volumes`` may be out of date until the next full read.
     private(set) var volumeListIsStale = false
@@ -84,6 +105,7 @@ public final class DiskModel {
     ) {
         self.reader = reader
         self.now = now
+        self.historyCapacity = historyCapacity
         rateHistory = RingBuffer(capacity: historyCapacity)
         usedHistory = RingBuffer(capacity: historyCapacity)
     }
@@ -102,6 +124,7 @@ public final class DiskModel {
     public func reset() {
         previousActivity = nil
         rates = nil
+        driveRates = []
         activityFailures = FailureCounter()
         volumesInvalidated = true
     }
@@ -115,7 +138,7 @@ public final class DiskModel {
     /// next sample while the dropdown is open; otherwise only mark it stale, so the next
     /// open shows it loading rather than out of date.
     public func volumesDidChange() {
-        if isDetailOpen {
+        if readsFullList {
             volumesInvalidated = true
         } else {
             volumeListIsStale = true
@@ -135,6 +158,29 @@ public final class DiskModel {
         if let used = displayedStartupVolume?.usedFraction {
             usedHistory.append(used)
         }
+        recordTrackedHistory()
+    }
+
+    /// Reads the full volume list now, unless a read is running, for the Settings page
+    /// (the feature may not be running). It counts as the latest volume read.
+    public func refreshVolumeList() async {
+        guard !isReadingVolumes else { return }
+        isReadingVolumes = true
+        lastVolumesRead = now()
+        volumesInvalidated = false
+        let result = await Self.readVolumes(from: reader, fullList: true)
+        isReadingVolumes = false
+        if let result { recordVolumes(result, fullList: true) }
+    }
+
+    /// Appends the used fraction of each tracked volume that is listed to its history, and
+    /// forgets the histories of volumes no longer tracked.
+    private func recordTrackedHistory() {
+        volumeHistories = volumeHistories.filter { trackedVolumeIDs.contains($0.key) }
+        for id in trackedVolumeIDs {
+            guard let used = volume(uuid: id)?.usedFraction else { continue }
+            volumeHistories[id, default: RingBuffer(capacity: historyCapacity)].append(used)
+        }
     }
 
     /// Claims the next volume read when one is due and none is running. Returns whether
@@ -147,7 +193,7 @@ public final class DiskModel {
         isReadingVolumes = true
         lastVolumesRead = time
         volumesInvalidated = false
-        return isDetailOpen
+        return readsFullList
     }
 
     /// Runs the (blocking) counter read on a background thread.
@@ -175,6 +221,7 @@ public final class DiskModel {
             if let previousActivity {
                 // Out of order, or too soon after the previous read to measure: keep the old baseline.
                 guard snapshot.timestamp - previousActivity.timestamp >= Self.minimumInterval else { return }
+                driveRates = DiskFeature.driveRates(from: previousActivity, to: snapshot)
                 if let rates = diskRates(from: previousActivity, to: snapshot) {
                     self.rates = rates
                     rateHistory.append(rates)
@@ -187,17 +234,19 @@ public final class DiskModel {
         }
     }
 
-    private func recordVolumes(_ result: Result<VolumesSnapshot, any Error>, fullList: Bool) {
+    func recordVolumes(_ result: Result<VolumesSnapshot, any Error>, fullList: Bool) {
         switch result {
         case .success(let snapshot):
             setVolumesStatus(volumesFailures.success(), error: nil)
             // A read that finished after a newer one must not overwrite it.
             if let volumesTimestamp, snapshot.timestamp < volumesTimestamp { return }
             volumesTimestamp = snapshot.timestamp
-            startupVolume = snapshot.volumes.first(where: \.isStartup)
+            readStartupVolume = snapshot.volumes.first(where: \.isStartup)
             if fullList {
-                volumes = snapshot.volumes
+                readVolumes = snapshot.volumes
+                unmountedVolumes = snapshot.unmounted
                 volumeListIsStale = false
+                onVolumeList?(snapshot.volumes)
             }
         case .failure(let error):
             // No retry until the next interval: `lastVolumesRead` already marks this attempt.

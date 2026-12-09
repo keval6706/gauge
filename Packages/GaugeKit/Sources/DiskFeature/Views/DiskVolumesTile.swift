@@ -2,13 +2,14 @@ import GaugeCore
 import GaugeUI
 import SwiftUI
 
-/// Every listed volume: name, kind, "used of total" and a capacity bar.
+/// One section of listed volumes: name, kind, "used of total" and a capacity bar.
 struct DiskVolumesTile: View {
+    let title: LocalizedStringResource
     let volumes: [Volume]
     let loadState: LoadState
 
     var body: some View {
-        Tile(title: LocalizedStringResource("Volumes", bundle: .diskFeature)) {
+        Tile(title: title) {
             if loadState == .loading {
                 LoadingIndicator().frame(maxWidth: .infinity)
             } else if volumes.isEmpty {

@@ -28,6 +28,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Network: a VPN menu bar item, off until you add it: a closed lock while a VPN is connected, an open one, dimmed, while not. VoiceOver says "VPN connected" or "VPN not connected".
 - Network options for the rates: turn off "Add up all interfaces" to count only the primary interface (Automatic, or an adapter you pick); choose the Units (Automatic, kB/s or MB/s) and Decimal places (Automatic, 0, 1 or 2) for the menu bar and the dropdown; show BSD names such as "Wi-Fi (en0)" in the Interfaces tile; and draw the traffic graph Centred (upload below download, as before) or Overlaid.
 - The Network dropdown has a Processes tile: the five apps and processes moving the most data right now, with their download and upload rates. It is measured only while the dropdown is open.
+- The Disk dropdown lists volumes in sections: Disks, Network Disks, Removable, and Not Mounted (attached volumes that aren't mounted, by name and size). Disk Options can hide removable and network disks and show those not mounted (hidden by default).
+- Disk options: "Count purgeable space as free" (on, as before) can be turned off to count space macOS could clear as used; and Activity can show the read and write rates of each physical disk, named after its volumes, under the graph.
 - Pause monitoring: in Settings → General, or Pause Monitoring at the bottom of any dropdown. Values stop updating and no history is recorded; menu bar items keep their last values, dimmed, and dropdowns say "Paused". Resume the same way. Gauge always starts monitoring when it opens.
 
 ### Changed

@@ -32,7 +32,7 @@ private func succeedingVolumes(_ count: Int = 20) -> FakeDiskReader {
 
 @Suite @MainActor struct DiskMonitorTests {
     @Test func contributesOneDiskItemOffByDefault() throws {
-        let m = DiskMonitor(reader: FakeDiskReader())
+        let m = try diskMonitor(reader: FakeDiskReader())
         #expect(DiskMonitor.id == "disk" && DiskMonitor.symbolName == "internaldrive")
         #expect(String(localized: DiskMonitor.displayName) == "Disk")
         #expect(m.isAvailable)
@@ -45,11 +45,11 @@ private func succeedingVolumes(_ count: Int = 20) -> FakeDiskReader {
                     comparison: .above, range: 0.5...1, step: 0.05, defaultThreshold: 0.9, defaultEnabled: false))
         #expect(String(localized: item.summary) == "How full the startup disk is.")
         #expect(item.formatThreshold(0.75) == Formatters.percent(0.75))
-        #expect(m.settingsView == nil)
+        #expect(m.settingsView(for: "disk") != nil && m.settingsView(for: "disk.activity") == nil)
     }
 
     @Test func menuBarReadingShowsStartupUsedPercent() async throws {
-        let m = DiskMonitor(reader: FakeDiskReader(startup: [.success(volumes([startup(used: 0.75)], at: 0))]))
+        let m = try diskMonitor(reader: FakeDiskReader(startup: [.success(volumes([startup(used: 0.75)], at: 0))]))
         let item = try #require(m.menuBarItems.first)
         #expect(item.reading() == MenuBarReading(valueText: nil, fraction: nil, history: [], warningValue: nil))
         await m.model.sample()
@@ -60,15 +60,15 @@ private func succeedingVolumes(_ count: Int = 20) -> FakeDiskReader {
     }
 
     @Test func menuItemsOfferDiskUtility() throws {
-        let m = DiskMonitor(reader: FakeDiskReader())
+        let m = try diskMonitor(reader: FakeDiskReader())
         #expect(m.menuItems.map(\.id) == ["diskUtility"])
         #expect(String(localized: try #require(m.menuItems.first).title) == "Open Disk Utility…")
         #expect(DiskMonitor.diskUtilityBundleID == "com.apple.DiskUtility")
     }
 
-    @Test func detailOpenReadsTheVolumeListAtOnce() async {
+    @Test func detailOpenReadsTheVolumeListAtOnce() async throws {
         let reader = succeedingVolumes()
-        let m = DiskMonitor(reader: reader)
+        let m = try diskMonitor(reader: reader)
         await m.model.sample()
         #expect(reader.startupReadCount == 1 && reader.volumesReadCount == 0)
         m.detailDidOpen()
@@ -81,7 +81,7 @@ private func succeedingVolumes(_ count: Int = 20) -> FakeDiskReader {
     @Test func mountNotificationWhileClosedReadsNothing() async throws {
         let reader = succeedingVolumes()
         let center = NotificationCenter()
-        let m = DiskMonitor(reader: reader, notificationCenter: center)
+        let m = try diskMonitor(reader: reader, notificationCenter: center)
         m.start(sampler: Sampler(interval: .seconds(10)))
         #expect(await waitUntil { reader.startupReadCount == 1 && m.model.volumesStatus == .ok })
         center.post(name: NSWorkspace.didMountNotification, object: nil)
@@ -90,10 +90,10 @@ private func succeedingVolumes(_ count: Int = 20) -> FakeDiskReader {
         m.stop()
     }
 
-    @Test func mountNotificationWhileOpenRereadsVolumes() async {
+    @Test func mountNotificationWhileOpenRereadsVolumes() async throws {
         let reader = succeedingVolumes()
         let center = NotificationCenter()
-        let m = DiskMonitor(reader: reader, notificationCenter: center)
+        let m = try diskMonitor(reader: reader, notificationCenter: center)
         m.start(sampler: Sampler(interval: .seconds(10)))
         #expect(await waitUntil { reader.startupReadCount == 1 && m.model.volumesStatus == .ok })
         m.detailDidOpen()
@@ -111,7 +111,7 @@ private func succeedingVolumes(_ count: Int = 20) -> FakeDiskReader {
     @Test func startingTwiceDoesNotStackObservers() async throws {
         let reader = succeedingVolumes()
         let center = NotificationCenter()
-        let m = DiskMonitor(reader: reader, notificationCenter: center)
+        let m = try diskMonitor(reader: reader, notificationCenter: center)
         let sampler = Sampler(interval: .seconds(10))
         m.start(sampler: sampler)
         m.start(sampler: sampler)
@@ -126,10 +126,10 @@ private func succeedingVolumes(_ count: Int = 20) -> FakeDiskReader {
         m.stop()
     }
 
-    @Test func stopRemovesMountObserversAndUnsubscribes() async {
+    @Test func stopRemovesMountObserversAndUnsubscribes() async throws {
         let reader = succeedingVolumes()
         let center = NotificationCenter()
-        let m = DiskMonitor(reader: reader, notificationCenter: center)
+        let m = try diskMonitor(reader: reader, notificationCenter: center)
         let sampler = Sampler(interval: .milliseconds(10))
         let counter = TickCounter()
         let probe = sampler.subscribe { counter.ticks += 1 }
@@ -152,12 +152,12 @@ private func succeedingVolumes(_ count: Int = 20) -> FakeDiskReader {
         probe.cancel()
     }
 
-    @Test func startSamplesOnTicksFromAFreshBaseline() async {
+    @Test func startSamplesOnTicksFromAFreshBaseline() async throws {
         let reader = FakeDiskReader(activity: [
             .success(activity([drive(1, read: 0, written: 0)], at: 0)),
             .success(activity([drive(1, read: 0, written: 0)], at: 1)),
         ])
-        let m = DiskMonitor(reader: reader, notificationCenter: NotificationCenter())
+        let m = try diskMonitor(reader: reader, notificationCenter: NotificationCenter())
         // Never started: any read comes from `start(sampler:)` itself, not from a tick.
         let sampler = Sampler(interval: .seconds(60))
         m.start(sampler: sampler)
@@ -170,5 +170,14 @@ private func succeedingVolumes(_ count: Int = 20) -> FakeDiskReader {
         // The second read followed a reset, so it is a new baseline rather than a rate.
         #expect(m.model.rates == nil)
         m.stop()
+    }
+}
+
+@Suite @MainActor struct DiskMonitorOptionsTests {
+    @Test func purgeableOptionReachesTheModel() throws {
+        let m = try diskMonitor(reader: FakeDiskReader())
+        #expect(m.model.countsPurgeableAsFree)
+        m.preferences.countsPurgeableAsFree = false
+        #expect(!m.model.countsPurgeableAsFree)
     }
 }

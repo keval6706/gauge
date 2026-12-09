@@ -65,10 +65,10 @@ final class FakeDiskReader: DiskReading {
 let origin = ContinuousClock.Instant.now
 
 /// Counters for one drive.
-func drive(_ id: UInt64, read: UInt64, written: UInt64, location: DiskLocation = .internal)
-    -> BlockDriveCounters
-{
-    BlockDriveCounters(id: id, bytesRead: read, bytesWritten: written, location: location)
+func drive(
+    _ id: UInt64, read: UInt64, written: UInt64, location: DiskLocation = .internal, bsdName: String? = nil
+) -> BlockDriveCounters {
+    BlockDriveCounters(id: id, bytesRead: read, bytesWritten: written, location: location, bsdName: bsdName)
 }
 
 /// An activity snapshot taken `seconds` after a fixed origin.
@@ -84,11 +84,11 @@ func activity(_ drives: [BlockDriveCounters], at offset: Duration) -> DiskActivi
 /// A volume; `total` and `free` in bytes.
 func volume(
     _ name: String, id: String? = nil, kind: VolumeKind = .internal, startup: Bool = false, total: Int64 = 1000,
-    free: Int64 = 250
+    free: Int64 = 250, uuid: String? = nil, removable: Bool = false, purgeable: Int64 = 0, driveID: UInt64? = nil
 ) -> Volume {
     Volume(
         id: id ?? "/Volumes/\(name)", name: name, kind: kind, isStartup: startup, totalBytes: total,
-        availableBytes: free)
+        availableBytes: free, uuid: uuid, isRemovable: removable, purgeableBytes: purgeable, driveID: driveID)
 }
 
 /// A volumes snapshot taken `seconds` after a fixed origin.

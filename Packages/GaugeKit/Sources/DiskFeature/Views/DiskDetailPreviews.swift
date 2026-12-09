@@ -29,13 +29,14 @@ private final class PreviewDiskReader: DiskReading {
         let read = (0..<tick).reduce(0.0) { $0 + Self.megabyte * (20 + 15 * sin(Double($1) / 5)) }
         let written = (0..<tick).reduce(0.0) { $0 + Self.megabyte * ($1 % 7 == 0 ? 40 : 3) }
         let drive = BlockDriveCounters(
-            id: 1, bytesRead: UInt64(read), bytesWritten: UInt64(written), location: .internal)
+            id: 1, bytesRead: UInt64(read), bytesWritten: UInt64(written), location: .internal, bsdName: "disk0")
         return DiskActivitySnapshot(drives: [drive], timestamp: Self.origin + .seconds(tick))
     }
 
     func readVolumes() throws -> VolumesSnapshot {
         guard !fails else { throw PreviewError() }
-        return VolumesSnapshot(volumes: volumes, timestamp: Self.origin)
+        let spare = UnmountedVolume(id: "disk6s1", name: "Spare", sizeBytes: 128_000_000_000, fileSystemKind: "exfat")
+        return VolumesSnapshot(volumes: volumes, unmounted: [spare], timestamp: Self.origin)
     }
 
     func readStartupVolume() throws -> VolumesSnapshot {
@@ -49,7 +50,10 @@ private let gigabyte: Int64 = 1_000_000_000
 private let typicalVolumes = [
     Volume(
         id: "/", name: "Macintosh HD", kind: .internal, isStartup: true, totalBytes: 494 * gigabyte,
-        availableBytes: 124 * gigabyte),
+        availableBytes: 124 * gigabyte, driveID: 1),
+    Volume(
+        id: "/Volumes/SD", name: "SD Card", kind: .external, isStartup: false, totalBytes: 64 * gigabyte,
+        availableBytes: 20 * gigabyte, isRemovable: true),
     Volume(
         id: "/Volumes/Backup", name: "Backup", kind: .external, isStartup: false, totalBytes: 2_000 * gigabyte,
         availableBytes: 820 * gigabyte),
@@ -74,14 +78,22 @@ private struct DiskDetailPreview: View {
     let model: DiskModel
     private let sampleCount: Int
 
-    init(volumes: [Volume] = typicalVolumes, fails: Bool = false, sampleCount: Int = 60) {
+    private let activityMode: DiskActivityMode
+    private let sectionOptions: DiskSections.Options
+
+    init(
+        volumes: [Volume] = typicalVolumes, fails: Bool = false, sampleCount: Int = 60,
+        activityMode: DiskActivityMode = .total, sectionOptions: DiskSections.Options = .standard
+    ) {
+        self.activityMode = activityMode
+        self.sectionOptions = sectionOptions
         self.sampleCount = sampleCount
         model = DiskModel(reader: PreviewDiskReader(volumes: volumes, fails: fails))
         model.isDetailOpen = true
     }
 
     var body: some View {
-        DiskDetailView(model: model)
+        DiskDetailView(model: model, activityMode: activityMode, sectionOptions: sectionOptions)
             .task {
                 for _ in 0..<sampleCount {
                     await model.sample()
@@ -93,6 +105,12 @@ private struct DiskDetailPreview: View {
 #Preview("Normal, light") { DiskDetailPreview().preferredColorScheme(.light) }
 
 #Preview("Normal, dark") { DiskDetailPreview().preferredColorScheme(.dark) }
+
+#Preview("Per disk, every section") {
+    DiskDetailPreview(
+        activityMode: .perDisk,
+        sectionOptions: DiskSections.Options(showsRemovable: true, showsNetwork: true, showsNotMounted: true))
+}
 
 #Preview("Unavailable") { DiskDetailPreview(fails: true) }
 

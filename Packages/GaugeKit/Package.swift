@@ -39,7 +39,10 @@ let package = Package(
             linkerSettings: [.linkedFramework("IOKit")]),
         .target(
             name: "SystemKit", dependencies: ["CPrivateHID"],
-            linkerSettings: [.linkedFramework("SystemConfiguration"), .linkedFramework("CoreWLAN")]),
+            linkerSettings: [
+                .linkedFramework("SystemConfiguration"), .linkedFramework("CoreWLAN"),
+                .linkedFramework("DiskArbitration"),
+            ]),
         .testTarget(name: "SystemKitTests", dependencies: ["SystemKit"]),
         .target(
             name: "CPUFeature", dependencies: ["GaugeCore", "GaugeUI", "SystemKit"],

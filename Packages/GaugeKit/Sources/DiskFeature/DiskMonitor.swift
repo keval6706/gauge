@@ -25,20 +25,41 @@ public final class DiskMonitor: Feature {
 
     /// The feature's observable state.
     let model: DiskModel
+    /// The options, shared by the dropdown and settings views.
+    let preferences: DiskPreferences
+    /// Where the chosen volumes' menu bar items are saved.
+    let settings: SettingsStore
     private let notificationCenter: NotificationCenter
+    /// Called when the menu bar items change on their own: a chosen volume comes or goes.
+    private var onItemsChange: (@MainActor () -> Void)?
     private var subscription: SamplerSubscription?
     private var observers: [any NSObjectProtocol] = []
     private var freshness = HistoryFreshness()
 
     /// Creates the feature. Pass a custom `reader` only in tests or previews.
     public convenience init(reader: any DiskReading = SystemDiskReader()) {
-        self.init(reader: reader, notificationCenter: NSWorkspace.shared.notificationCenter)
+        self.init(
+            reader: reader, notificationCenter: NSWorkspace.shared.notificationCenter, settings: SettingsStore(),
+            preferences: DiskPreferences())
     }
 
-    /// Creates the feature, observing mounts on `notificationCenter`.
-    init(reader: any DiskReading, notificationCenter: NotificationCenter) {
+    /// Creates the feature, observing mounts on `notificationCenter`, with its options in
+    /// `preferences` and chosen volumes in `settings`.
+    init(
+        reader: any DiskReading, notificationCenter: NotificationCenter, settings: SettingsStore,
+        preferences: DiskPreferences
+    ) {
         self.model = DiskModel(reader: reader)
         self.notificationCenter = notificationCenter
+        self.settings = settings
+        self.preferences = preferences
+        applyPreferences()
+        preferences.onChange = { [weak self] in self?.applyPreferences() }
+    }
+
+    /// Copies the options into the model.
+    private func applyPreferences() {
+        model.countsPurgeableAsFree = preferences.countsPurgeableAsFree
     }
 
     /// Every Mac has a startup disk.
@@ -66,10 +87,15 @@ public final class DiskMonitor: Feature {
     }
 
     /// The popover detail view.
-    public var detailView: AnyView { AnyView(DiskDetailView(model: model)) }
+    public var detailView: AnyView { AnyView(DiskDetailContainer(model: model, preferences: preferences)) }
 
-    /// No dropdown options.
-    public var settingsView: AnyView? { nil }
+    /// The options: purgeable space, activity and the dropdown's sections.
+    public var settingsView: AnyView? { AnyView(DiskSettingsView(preferences: preferences)) }
+
+    /// The options appear once, under the Disk item.
+    public func settingsView(for itemID: String) -> AnyView? {
+        itemID == "disk" ? settingsView : nil
+    }
 
     /// "Open Disk Utility…".
     public var menuItems: [DropdownMenuItem] {
@@ -119,7 +145,7 @@ public final class DiskMonitor: Feature {
                 MainActor.assumeIsolated {
                     guard let model else { return }
                     model.volumesDidChange()
-                    if model.isDetailOpen {
+                    if model.readsFullList {
                         Task { await model.sample() }
                     }
                 }
@@ -150,5 +176,19 @@ public final class DiskMonitor: Feature {
     /// Takes a sample now instead of waiting up to one interval for the next tick.
     private func sampleNow() {
         Task { [model] in await model.sample() }
+    }
+}
+
+/// Reads the options, so the dropdown follows changes made while it is open.
+private struct DiskDetailContainer: View {
+    let model: DiskModel
+    let preferences: DiskPreferences
+
+    var body: some View {
+        DiskDetailView(
+            model: model, activityMode: preferences.activityMode,
+            sectionOptions: DiskSections.Options(
+                showsRemovable: preferences.showsRemovable, showsNetwork: preferences.showsNetwork,
+                showsNotMounted: preferences.showsNotMounted))
     }
 }

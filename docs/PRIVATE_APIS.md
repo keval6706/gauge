@@ -77,6 +77,16 @@ The public `IOHIDEventSystemClientCreateSimpleClient` was tried as a replacement
 
 **If it changes.** Rows that don't parse are skipped; output that doesn't parse gives an empty list ("No network activity"). A run that fails or times out keeps the last list, dimmed, then shows "—". Nothing crashes.
 
+## APFS volume roles (undocumented registry key)
+
+**What.** The `Role` property of an APFS volume's `IOMedia` entry in the IOKit registry, an array of strings such as `("System")`, `("Data")`, `("Preboot")`, `("Recovery")`, `("VM")`, `("Update")`, `("xART")` or `("Hardware")`, read with the public `DADiskCopyIOMedia` and `IORegistryEntryCreateCFProperty`. Volumes the user creates have none. No private symbol and no permission are involved (checked December 2026, macOS 27.2, M4 Max).
+
+**Why.** Disk Arbitration lists the system's own APFS volumes (the sealed System volume, Recovery, Update…) as mountable but unmounted. The Disk dropdown's Not Mounted section would otherwise list them; no public API says which volumes macOS keeps unmounted on purpose.
+
+**Where.** `Packages/GaugeKit/Sources/SystemKit/Storage/DiskArbitrationInventory.swift` reads it in the Disk Arbitration callbacks into `DiskDescription.apfsRoles`; `VolumeList.unmounted(_:)` in `DiskFeature` leaves out volumes with any role.
+
+**If it changes.** A missing or unreadable property reads as no role, so system volumes would show under Not Mounted (off by default). Nothing crashes.
+
 ## Probing
 
 `swift run --package-path Packages/GaugeKit sensor-probe` lists SMC keys with their type and value, and `--hid` lists the HID temperature sensors.

@@ -276,3 +276,52 @@ private let busy = [drive(1, read: 6_000_000, written: 1_000_000)]
     }
     return true
 }
+
+@Suite @MainActor struct DiskModelOptionsTests {
+    @Test func purgeableSpaceCountsAsFreeUnlessTurnedOff() async {
+        let disk = volume("Macintosh HD", id: "/", startup: true, total: 1000, free: 400, purgeable: 200)
+        let model = DiskModel(reader: FakeDiskReader(volumes: [.success(volumes([disk], at: 0))]))
+        model.isDetailOpen = true
+        await model.sample()
+        #expect(model.volumes.first?.availableBytes == 400 && model.startupVolume?.usedFraction == 0.6)
+        model.countsPurgeableAsFree = false
+        #expect(model.volumes.first?.availableBytes == 200 && model.startupVolume?.usedFraction == 0.8)
+    }
+
+    @Test func fullListKeepsUnmountedVolumesAndDriveRatesFollowActivity() async {
+        let spare = UnmountedVolume(id: "disk6s1", name: "Spare", sizeBytes: 10, fileSystemKind: "exfat")
+        let reader = FakeDiskReader(
+            activity: [
+                .success(activity([drive(1, read: 0, written: 0)], at: 0)),
+                .success(activity([drive(1, read: 2_000, written: 4_000)], at: 2)),
+            ],
+            volumes: [.success(VolumesSnapshot(volumes: [startup()], unmounted: [spare], timestamp: origin))])
+        let model = DiskModel(reader: reader)
+        model.isDetailOpen = true
+        await model.sample()
+        #expect(model.unmountedVolumes == [spare] && model.driveRates.isEmpty)
+        await model.sample()
+        #expect(model.driveRates.map(\.rates) == [DiskRates(readBytesPerSecond: 1_000, writeBytesPerSecond: 2_000)])
+    }
+
+    @Test func trackedVolumesReadTheFullListWhileClosedAndKeepHistory() async {
+        let backup = volume("Backup", kind: .external, total: 100, free: 25, uuid: "U-1")
+        let reader = FakeDiskReader(volumes: [.success(volumes([startup(), backup], at: 0))])
+        let model = DiskModel(reader: reader)
+        var listed: [[Volume]] = []
+        model.onVolumeList = { listed.append($0) }
+        model.trackedVolumeIDs = ["U-1"]
+        await model.sample()
+        #expect(reader.volumesReadCount == 1 && reader.startupReadCount == 0)
+        #expect(model.volume(uuid: "U-1") == backup && model.volumeHistory(uuid: "U-1") == [0.75])
+        #expect(model.volume(uuid: "U-2") == nil && model.volumeHistory(uuid: "U-2").isEmpty)
+        #expect(listed == [[startup(), backup]])
+    }
+
+    @Test func refreshVolumeListReadsTheFullListOnce() async {
+        let reader = FakeDiskReader(volumes: [.success(volumes([startup()], at: 0))])
+        let model = DiskModel(reader: reader)
+        await model.refreshVolumeList()
+        #expect(reader.volumesReadCount == 1 && reader.activityReadCount == 0 && model.volumes == [startup()])
+    }
+}
