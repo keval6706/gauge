@@ -11,7 +11,7 @@ import SwiftUI
 @MainActor
 final class StatusBarController: NSObject, NSPopoverDelegate {
     /// A live status item and the feature it belongs to.
-    private struct Entry {
+    struct Entry {
         let feature: any Feature
         /// The template item's id; it picks the item's dropdown and history charts. Every
         /// instance of an item opens the same dropdown.
@@ -23,13 +23,15 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         let popoverContent: DropdownPopoverController
     }
 
-    private let features: [any Feature]
+    let features: [any Feature]
     let settings: SettingsStore
-    private let sampler: Sampler
+    let sampler: Sampler
     /// Entries keyed by instance id.
-    private var entries: [String: Entry] = [:]
+    private(set) var entries: [String: Entry] = [:]
     /// Spacers' status items, keyed by spacer id.
     var spacers: [String: NSStatusItem] = [:]
+    /// The Combined item, while it is shown.
+    var combined: CombinedStatusItem?
     /// Ids of the shown instances and spacers, left to right.
     private(set) var displayedItemIDs: [String] = []
     /// Ids of the status items created most recently, oldest first, so tests can check the
@@ -37,13 +39,14 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
     var creationLog: [String] = []
     /// The most ids kept in ``creationLog``.
     static let creationLogLimit = 64
-    private var startedFeatures: Set<FeatureID> = []
+    /// The features started, by id.
+    var startedFeatures: Set<FeatureID> = []
     /// Whether the shown items changed while a dropdown was open, to rebuild once it closes.
     private var isRebuildPending = false
     /// Shown only while no feature item is, so Settings and Quit stay reachable.
     private var fallback: FallbackStatusItem?
     private let settingsOpener = SettingsOpener()
-    private let activator: any DropdownActivating
+    let activator: any DropdownActivating
     /// Hosts `SettingsOpenerView`; it lives in whichever status item button exists.
     private let settingsHelper: NSHostingView<SettingsOpenerView>
     /// Called after the menu bar reloads because a feature's items changed on their own,
@@ -101,15 +104,16 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
             defer { runHistoryHoverDemoIfAsked() }
         #endif
         let instances = MenuBarLayout.instances(features: features, settings: settings)
+        let forCombined = CombinedLayout.featureIDsToRun(features: features, settings: settings)
         for feature in features where feature.isAvailable {
-            let hasInstance = instances.contains { $0.feature === feature }
+            let hasInstance = instances.contains { $0.feature === feature } || forCombined.contains(feature.featureID)
             setRunning(hasInstance && settings.isModuleEnabled(feature.featureID), feature)
         }
         let wanted = instances.filter(\.isShown)
         let wantedIDs = wanted.map(\.id)
         // Rebuilding closes every dropdown, so while one is open the new items wait for it
         // to close (`popoverDidClose`), and the shown ones are only restyled.
-        let isDropdownOpen = entries.values.contains { $0.popover.isShown }
+        let isDropdownOpen = isAnyDropdownOpen
         isRebuildPending = wantedIDs != displayedItemIDs && isDropdownOpen
         if wantedIDs == displayedItemIDs || isDropdownOpen {
             wanted.forEach(restyle)
@@ -133,6 +137,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         if let spacer = spacers[instance.id] {
             spacer.length = settings.spacerWidth(id: instance.id).points
         }
+        if instance.isCombined { restyleCombined() }
         guard let entry = entries[instance.id], let item = instance.item else { return }
         entry.hostingView.rootView = label(
             for: item, options: item.options(in: settings, instanceID: instance.id), in: entry.statusItem)
@@ -141,7 +146,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
     /// Adds a status item for `instance` to the left of the existing ones.
     private func create(_ instance: MenuBarInstance) {
         guard let item = instance.item, let feature = instance.feature else {
-            createSpacer(instance.id)
+            if instance.isCombined { createCombined() } else { createSpacer(instance.id) }
             return
         }
         let options = item.options(in: settings, instanceID: instance.id)
@@ -170,6 +175,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         removed.forEach(remove)
         spacers.values.forEach(NSStatusBar.system.removeStatusItem)
         spacers = [:]
+        removeCombined()
     }
 
     /// Tears down a status item that is no longer shown. The entry must already be out of
@@ -189,9 +195,10 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
 
     /// Shows the fallback item exactly when no feature item is shown.
     private func updateFallback() {
-        if entries.isEmpty, fallback == nil {
+        let isEmpty = entries.isEmpty && combined == nil
+        if isEmpty, fallback == nil {
             fallback = FallbackStatusItem { [weak self] in self?.openSettings() }
-        } else if !entries.isEmpty, let fallback {
+        } else if !isEmpty, let fallback {
             fallback.remove()
             self.fallback = nil
         }
@@ -200,7 +207,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
     /// Keeps the Settings helper view in a live status item button. At least one status
     /// item always exists (a feature item or the fallback).
     private func attachSettingsHelper() {
-        let button = fallback?.button ?? entries.values.first?.statusItem.button
+        let button = fallback?.button ?? entries.values.first?.statusItem.button ?? combined?.statusItem.button
         guard let button, settingsHelper.superview !== button else { return }
         settingsHelper.removeFromSuperview()
         button.addSubview(settingsHelper)
@@ -234,7 +241,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
             })
     }
 
-    private static let labelPadding: CGFloat = 1
+    static let labelPadding: CGFloat = 1
 
     // MARK: - Popovers
 
@@ -272,7 +279,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         togglePopover(button)
     }
 
-    @objc private func togglePopover(_ sender: NSStatusBarButton) {
+    @objc func togglePopover(_ sender: NSStatusBarButton) {
         guard let entry = entries.values.first(where: { $0.statusItem.button === sender }) else {
             return
         }
@@ -281,9 +288,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         } else {
             // One dropdown at a time: a click on another Gauge item doesn't count as a click
             // outside a transient popover, so the open one is closed here.
-            for other in entries.values where other.popover.isShown {
-                other.popover.performClose(sender)
-            }
+            closeAllDropdowns(sender)
             // Cap the dropdown for the screen this status item is on, not the main screen.
             // Set synchronously on the root view so the popover opens at its final size.
             // History is checked again on every open: the store opens after launch.
@@ -302,26 +307,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
     // MARK: - History
 
     #if DEBUG
-        private var didRunHistoryHoverDemo = false
-
-        /// `-history.hoverDemo <feature id>` (DEBUG builds only) opens that feature's dropdown
-        /// shortly after launch, where its graph plays a scripted hover (``HistoryHoverDemo``).
-        /// `-dropdown.demoItem <item id>` opens that menu bar item's dropdown instead, for a
-        /// feature whose items open different dropdowns, with or without the hover.
-        private func runHistoryHoverDemoIfAsked() {
-            let itemID = UserDefaults.standard.string(forKey: "dropdown.demoItem")
-            let feature = HistoryHoverDemo.feature
-            guard !didRunHistoryHoverDemo, itemID != nil || feature != nil else { return }
-            didRunHistoryHoverDemo = true
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
-                guard let self else { return }
-                let entry =
-                    itemID.flatMap { self.entries[$0] }
-                    ?? self.entries.values.first { type(of: $0.feature).id == feature }
-                guard let button = entry?.statusItem.button else { return }
-                self.togglePopover(button)
-            }
-        }
+        var didRunHistoryHoverDemo = false
     #endif
 
     private func feature(for popover: NSPopover) -> (any Feature)? {
@@ -341,13 +327,33 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         if openDetails.remove(ObjectIdentifier(popover)) != nil {
             feature(for: popover)?.detailDidClose()
         }
+        dropdownDidClose()
+    }
+
+    /// After any dropdown closed: rebuilds the menu bar if it waited for that, and gives focus
+    /// back unless another Gauge dropdown opened.
+    func dropdownDidClose() {
         if isRebuildPending { reload() }
         // Wait a turn: a click on another Gauge item closes this dropdown first and opens
         // its own right after, and focus should stay with Gauge then.
         Task { @MainActor [weak self] in
-            guard let self, !self.entries.values.contains(where: { $0.popover.isShown }) else { return }
+            guard let self, !self.isAnyDropdownOpen else { return }
             self.activator.returnFocus()
         }
+    }
+
+    /// Whether a dropdown, a module's or the Combined one, is open.
+    var isAnyDropdownOpen: Bool {
+        entries.values.contains { $0.popover.isShown } || combined?.popover.isShown == true
+    }
+
+    /// Closes every open dropdown: one at a time, as a click on another Gauge item doesn't
+    /// count as a click outside a transient popover.
+    func closeAllDropdowns(_ sender: Any?) {
+        for other in entries.values where other.popover.isShown {
+            other.popover.performClose(sender)
+        }
+        if let combined, combined.popover.isShown { combined.popover.performClose(sender) }
     }
 }
 
@@ -364,28 +370,5 @@ extension StatusBarController {
         entry.popoverContent.setRootView(
             entry.popoverContent.content.rootView.showingHistory(
                 historyHoverAction(for: entry.feature, itemID: entry.itemID)))
-    }
-}
-
-// MARK: - Running features
-
-extension StatusBarController {
-    /// Starts every running feature again from a fresh baseline, after a pause.
-    private func restartRunningFeatures() {
-        for feature in features where startedFeatures.contains(type(of: feature).id) {
-            feature.stop()
-            feature.start(sampler: sampler)
-        }
-    }
-
-    private func setRunning(_ running: Bool, _ feature: any Feature) {
-        let id = type(of: feature).id
-        if running, !startedFeatures.contains(id) {
-            feature.start(sampler: sampler)
-            startedFeatures.insert(id)
-        } else if !running, startedFeatures.contains(id) {
-            feature.stop()
-            startedFeatures.remove(id)
-        }
     }
 }

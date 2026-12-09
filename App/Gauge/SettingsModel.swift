@@ -57,6 +57,9 @@ final class SettingsModel {
     /// off (not shown, but keeping their place).
     private(set) var instances: [MenuBarInstance]
 
+    /// The Combined item's page.
+    @ObservationIgnored let combined: CombinedSettingsModel
+
     @ObservationIgnored private let features: [any Feature]
     @ObservationIgnored private let settings: SettingsStore
     @ObservationIgnored private let sampler: Sampler
@@ -128,7 +131,9 @@ final class SettingsModel {
         self.updateFrequency = settings.updateFrequency
         self.temperatureUnit = settings.temperatureUnit
         self.keepsHistory = settings.keepsHistory
+        self.combined = CombinedSettingsModel(features: features, settings: settings)
         refreshEntries()
+        combined.onChange = { [weak self] in self?.apply() }
     }
 
     /// Lists the features' items again, after one changed its items on its own (a device
@@ -145,6 +150,7 @@ final class SettingsModel {
     /// Re-reads the instances and every option from the store.
     private func readSettings() {
         instances = MenuBarLayout.instances(features: features, settings: settings)
+        combined.reload()
         moduleEnabled = Dictionary(uniqueKeysWithValues: modules.map { ($0.id, settings.isModuleEnabled($0.id)) })
         var options: [String: MenuBarOptions] = [:]
         var widths: [String: MenuBarSpacerWidth] = [:]
@@ -254,7 +260,7 @@ final class SettingsModel {
 
     /// Removes the instance or spacer `id` from the menu bar, with its own settings.
     func removeInstance(_ id: String) {
-        guard let instance = instance(id: id) else { return }
+        guard let instance = instance(id: id), !instance.isCombined else { return }
         if instance.isSpacer {
             settings.spacerIDs = settings.spacerIDs.filter { $0 != id }
         } else {

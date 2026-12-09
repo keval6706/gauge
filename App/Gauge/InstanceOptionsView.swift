@@ -2,18 +2,69 @@ import GaugeCore
 import GaugeUI
 import SwiftUI
 
-/// The options popover of one menu bar instance, titled with its style: the value, colour and
-/// graph width for graphs and meters, the colour, size and weight for text styles, or a
-/// spacer's width.
+/// The options popover of one menu bar instance or Combined reading, titled with its style:
+/// the value, colour and graph width for graphs and meters, the colour, size and weight for
+/// text styles, or a spacer's width.
 struct InstanceOptionsView: View {
+    /// Whose options are shown.
+    enum Target {
+        /// A menu bar instance or spacer, by id.
+        case instance(String)
+        /// A reading of the Combined item, by ``CombinedEntry`` id.
+        case combinedEntry(String)
+    }
+
     let model: SettingsModel
-    let instanceID: String
+    let target: Target
+
+    init(model: SettingsModel, instanceID: String) {
+        self.model = model
+        self.target = .instance(instanceID)
+    }
+
+    init(model: SettingsModel, combinedEntryID: String) {
+        self.model = model
+        self.target = .combinedEntry(combinedEntryID)
+    }
+
+    /// The instance's or spacer's id; empty for a Combined reading.
+    private var instanceID: String {
+        if case .instance(let id) = target { id } else { "" }
+    }
+
+    private var currentOptions: MenuBarOptions? {
+        switch target {
+        case .instance(let id): model.options(instanceID: id)
+        case .combinedEntry(let id): model.combined.options(entryID: id)
+        }
+    }
+
+    private func setShowValue(_ isOn: Bool) {
+        switch target {
+        case .instance(let id): model.setShowValue(isOn, instanceID: id)
+        case .combinedEntry(let id): model.combined.setShowValue(isOn, entryID: id)
+        }
+    }
+
+    private func setAppearance(_ appearance: MenuBarAppearance) {
+        switch target {
+        case .instance(let id): model.setAppearance(appearance, instanceID: id)
+        case .combinedEntry(let id): model.combined.setAppearance(appearance, entryID: id)
+        }
+    }
+
+    private func resetOptions() {
+        switch target {
+        case .instance(let id): model.resetOptions(instanceID: id)
+        case .combinedEntry(let id): model.combined.resetOptions(entryID: id)
+        }
+    }
 
     private static let width: CGFloat = 300
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if let options = model.options(instanceID: instanceID) {
+            if let options = currentOptions {
                 Text(options.style.displayName)
                     .font(.headline)
                     .accessibilityAddTraits(.isHeader)
@@ -21,7 +72,7 @@ struct InstanceOptionsView: View {
                     itemRows(options)
                 }
                 .formStyle(.columns)
-            } else {
+            } else if case .instance = target {
                 Text("Spacer")
                     .font(.headline)
                     .accessibilityAddTraits(.isHeader)
@@ -61,7 +112,7 @@ struct InstanceOptionsView: View {
                 Text("Semibold").tag(MenuBarTextWeight.semibold)
             }
         }
-        Button("Reset") { model.resetOptions(instanceID: instanceID) }
+        Button("Reset") { resetOptions() }
             .disabled(!options.showValue && options.appearance == .standard)
     }
 
@@ -93,7 +144,7 @@ struct InstanceOptionsView: View {
     private static let initialCustomColor = RGBAColor(red: 0, green: 0.48, blue: 1)
 
     private func showValueBinding(_ options: MenuBarOptions) -> Binding<Bool> {
-        Binding(get: { options.showValue }, set: { model.setShowValue($0, instanceID: instanceID) })
+        Binding(get: { options.showValue }, set: { setShowValue($0) })
     }
 
     private func appearanceBinding<Value>(
@@ -104,7 +155,7 @@ struct InstanceOptionsView: View {
             set: { value in
                 var appearance = options.appearance
                 appearance[keyPath: keyPath] = value
-                model.setAppearance(appearance, instanceID: instanceID)
+                setAppearance(appearance)
             })
     }
 
@@ -116,7 +167,7 @@ struct InstanceOptionsView: View {
             set: { weight in
                 var appearance = options.appearance
                 appearance.textWeight = weight == fallback ? nil : weight
-                model.setAppearance(appearance, instanceID: instanceID)
+                setAppearance(appearance)
             })
     }
 
@@ -126,7 +177,7 @@ struct InstanceOptionsView: View {
             set: { isCustom in
                 var appearance = options.appearance
                 appearance.color = isCustom ? (appearance.color ?? Self.initialCustomColor) : nil
-                model.setAppearance(appearance, instanceID: instanceID)
+                setAppearance(appearance)
             })
     }
 
@@ -136,7 +187,7 @@ struct InstanceOptionsView: View {
             set: { color in
                 var appearance = options.appearance
                 appearance.color = color.rgbaColor ?? current
-                model.setAppearance(appearance, instanceID: instanceID)
+                setAppearance(appearance)
             })
     }
 

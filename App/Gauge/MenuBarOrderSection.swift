@@ -141,9 +141,10 @@ private struct MenuBarOrderList: View {
         }
     }
 
-    /// Spacers and instances can be removed here; devices are switched off on their page.
+    /// Spacers and instances can be removed here; devices are switched off on their page, and
+    /// Combined in the sidebar.
     private func isRemovable(_ instance: MenuBarInstance) -> Bool {
-        instance.item?.hasSettingsPage ?? true
+        !instance.isCombined && (instance.item?.hasSettingsPage ?? true)
     }
 
     private func spacerWidthBinding(_ id: String) -> Binding<MenuBarSpacerWidth> {
@@ -228,6 +229,9 @@ private struct MenuBarOrderRow: View {
         if let item = instance.item {
             let appearance = SettingsPageAppearance.item(item)
             SidebarIcon(symbolName: appearance.symbolName, tint: appearance.tint)
+        } else if instance.isCombined {
+            SidebarIcon(
+                symbolName: SettingsPageAppearance.combined.symbolName, tint: SettingsPageAppearance.combined.tint)
         } else {
             SidebarIcon(symbolName: "arrow.left.and.right", tint: .gray)
         }
@@ -236,6 +240,8 @@ private struct MenuBarOrderRow: View {
     @ViewBuilder private var title: some View {
         if let item = instance.item {
             Text(item.title)
+        } else if instance.isCombined {
+            Text("Combined")
         } else {
             Text("Spacer")
         }

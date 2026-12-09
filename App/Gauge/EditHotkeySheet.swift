@@ -75,9 +75,11 @@ struct EditHotkeySheet: View {
 }
 
 extension SettingsModel {
-    /// The name of the module whose dropdown hotkey is called `name`, if it runs on this Mac.
+    /// The name of the module whose dropdown hotkey is called `name`, if it runs on this Mac,
+    /// or "Combined" for the Combined dropdown's.
     func moduleName(forHotkey name: String) -> String? {
-        modules.first { DropdownHotkeys.name(for: $0.id) == name }
+        if name == DropdownHotkeys.combinedName { return String(localized: "Combined") }
+        return modules.first { DropdownHotkeys.name(for: $0.id) == name }
             .map { String(localized: type(of: $0.feature).displayName) }
     }
 }

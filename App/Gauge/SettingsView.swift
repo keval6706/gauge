@@ -3,8 +3,8 @@ import GaugeUI
 import SwiftUI
 
 /// The Settings window, laid out like System Settings and drawn by macOS: a
-/// `NavigationSplitView` whose sidebar lists General, one row per module (with its on/off
-/// switch) and About, and the selected page as a grouped `Form`.
+/// `NavigationSplitView` whose sidebar lists General, one row per module and one for the
+/// Combined item (each with its on/off switch), and About, and the selected page as a grouped `Form`.
 ///
 /// The window, the sidebar, its selection and the toolbar are the system's own on every
 /// supported macOS; this view draws none of them. The sidebar list takes keyboard focus
@@ -16,6 +16,7 @@ struct SettingsView: View {
         case general
         /// A module's page, by feature id.
         case module(FeatureID)
+        case combined
         case about
     }
 
@@ -64,6 +65,8 @@ struct SettingsView: View {
                     moduleRow(module)
                         .tag(Pane.module(module.id))
                 }
+                switchRow(.combined, isOn: combinedBinding)
+                    .tag(Pane.combined)
             }
             Section("Gauge") {
                 row(.about)
@@ -95,17 +98,25 @@ struct SettingsView: View {
 
     /// A module's row: its icon and name, and a small switch that turns the module on or off.
     private func moduleRow(_ module: SettingsModel.Module) -> some View {
-        let appearance = SettingsPageAppearance.module(module.feature)
-        return HStack(spacing: 4) {
+        switchRow(.module(module.feature), isOn: moduleBinding(module.id))
+    }
+
+    /// A row with a small switch after the page's name, for a module or Combined.
+    private func switchRow(_ appearance: SettingsPageAppearance, isOn: Binding<Bool>) -> some View {
+        HStack(spacing: 4) {
             row(appearance)
                 .layoutPriority(1)
             Spacer(minLength: 0)
-            Toggle(isOn: moduleBinding(module.id)) { appearance.title }
+            Toggle(isOn: isOn) { appearance.title }
                 .toggleStyle(.switch)
                 .controlSize(.mini)
                 .labelsHidden()
                 .fixedSize()
         }
+    }
+
+    private var combinedBinding: Binding<Bool> {
+        Binding(get: { model.combined.isEnabled }, set: { model.combined.setEnabled($0) })
     }
 
     private func moduleBinding(_ id: FeatureID) -> Binding<Bool> {
@@ -129,6 +140,9 @@ struct SettingsView: View {
                     // A fresh form per module, so one page's scroll position isn't reused.
                     .id(id)
             }
+        case .combined:
+            CombinedSettingsPane(model: model)
+                .navigationTitle("Combined")
         case .about:
             AboutPane()
                 .navigationTitle("About")

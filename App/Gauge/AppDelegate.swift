@@ -73,6 +73,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         sampler.start()
         dropdownHotkeys.register { [weak statusBarController] featureID in
             statusBarController?.toggleDropdown(featureID: featureID)
+        } toggleCombined: { [weak statusBarController] in
+            statusBarController?.toggleCombinedDropdown()
         }
         historyRecorder.start(sampler: sampler)
         updater.start()

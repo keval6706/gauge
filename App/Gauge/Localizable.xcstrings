@@ -7,6 +7,9 @@
     "%@ Hotkey" : {
 
     },
+    "%@ Options" : {
+
+    },
     "%@, %@" : {
 
     },
@@ -67,6 +70,12 @@
     "Choose a shortcut that opens this module's dropdown from any app." : {
 
     },
+    "Choose modules for this dropdown in Settings." : {
+
+    },
+    "Choose readings below." : {
+
+    },
     "Choose the dropdown's sections, colours and apps." : {
 
     },
@@ -94,6 +103,12 @@
     "Colours" : {
 
     },
+    "Combined" : {
+
+    },
+    "Combined is off. Turn it on in the sidebar to show it in the menu bar." : {
+
+    },
     "Custom" : {
 
     },
@@ -112,7 +127,13 @@
     "Drag sections to reorder them." : {
 
     },
+    "Each module shows its first dropdown section. Click a module's name there for its full dropdown." : {
+
+    },
     "Edit %@ Hotkey" : {
+
+    },
+    "Edit Combined Hotkey" : {
 
     },
     "Edit Dropdown…" : {
@@ -169,7 +190,16 @@
     "History is off. Recorded history was deleted." : {
 
     },
+    "Hotkey" : {
+
+    },
     "Hotkeys" : {
+
+    },
+    "In the Dropdown" : {
+
+    },
+    "In the Menu Bar" : {
 
     },
     "Keep history" : {
@@ -226,7 +256,13 @@
     "Off" : {
 
     },
+    "One menu bar item that shows several readings side by side. Saves room next to the notch." : {
+
+    },
     "Open Login Items…" : {
+
+    },
+    "Opens the module's full dropdown." : {
 
     },
     "Options" : {
@@ -251,6 +287,9 @@
 
     },
     "Press this shortcut anywhere to open or close the %@ dropdown." : {
+
+    },
+    "Preview" : {
 
     },
     "Processor load, cores and the busiest processes." : {
@@ -344,6 +383,9 @@
 
     },
     "This module is off. Turn it on in the sidebar to show its items." : {
+
+    },
+    "Tick the readings to show, left to right; drag to reorder. Modules that are off are left out." : {
 
     },
     "Update frequency" : {

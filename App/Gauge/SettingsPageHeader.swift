@@ -14,6 +14,10 @@ struct SettingsPageAppearance {
         title: Text("General"), symbolName: "gearshape", tint: .gray,
         description: Text("Startup, menu bar order, refresh rate, units and updates."))
 
+    static let combined = SettingsPageAppearance(
+        title: Text("Combined"), symbolName: "rectangle.split.3x1", tint: .indigo,
+        description: Text("One menu bar item that shows several readings side by side. Saves room next to the notch."))
+
     static let about = SettingsPageAppearance(
         title: Text("About"), symbolName: "info.circle", tint: .gray,
         description: Text("Version, licence, source code and updates."))
