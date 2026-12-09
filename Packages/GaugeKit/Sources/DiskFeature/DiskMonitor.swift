@@ -13,7 +13,7 @@ public final class DiskMonitor: Feature {
     /// User-visible name.
     public static let displayName = LocalizedStringResource("Disk", bundle: .diskFeature)
     /// SF Symbol shown in Settings, `"internaldrive"`.
-    public static let symbolName = "internaldrive"
+    public static let symbolName = "gauge.disk"
 
     /// Bundle identifier of the app "Open Disk Utility…" opens.
     static let diskUtilityBundleID = "com.apple.DiskUtility"

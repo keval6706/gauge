@@ -33,7 +33,7 @@ private func succeedingVolumes(_ count: Int = 20) -> FakeDiskReader {
 @Suite @MainActor struct DiskMonitorTests {
     @Test func contributesOneDiskItemOffByDefault() throws {
         let m = try diskMonitor(reader: FakeDiskReader())
-        #expect(DiskMonitor.id == "disk" && DiskMonitor.symbolName == "internaldrive")
+        #expect(DiskMonitor.id == "disk" && DiskMonitor.symbolName == "gauge.disk")
         #expect(String(localized: DiskMonitor.displayName) == "Disk")
         #expect(m.isAvailable)
         let item = try #require(m.menuBarItems.first)

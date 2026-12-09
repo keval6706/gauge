@@ -12,7 +12,7 @@ public final class MemoryMonitor: Feature {
     /// User-visible name.
     public static let displayName = LocalizedStringResource("Memory", bundle: .memoryFeature)
     /// SF Symbol shown in Settings, `"memorychip"`.
-    public static let symbolName = "memorychip"
+    public static let symbolName = "gauge.memory"
 
     /// Bundle identifier of the app "Open Activity Monitor…" opens.
     static let activityMonitorBundleID = "com.apple.ActivityMonitor"
@@ -77,7 +77,7 @@ public final class MemoryMonitor: Feature {
             summary: LocalizedStringResource(
                 "Two dots: the top fills while memory is read in from disk, the bottom while it is written out.",
                 bundle: .memoryFeature),
-            symbolName: "arrow.up.arrow.down", tint: .green, defaultEnabled: false, supportedStyles: [.value],
+            symbolName: "gauge.memory.pages", tint: .green, defaultEnabled: false, supportedStyles: [.value],
             reading: { [model] in Self.pagesReading(model) })
     }
 

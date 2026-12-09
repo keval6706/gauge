@@ -22,7 +22,7 @@ import Testing
         // The user's own name, never looked up in a string catalog.
         #expect(item.title.table == LocalizedStringResource.verbatimTable)
         #expect(item.supportedStyles == MenuBarStyle.allCases && !item.defaultEnabled)
-        #expect(item.symbolName == "externaldrive")
+        #expect(item.symbolName == "gauge.disk.volume")
 
         await m.model.sample()
         #expect(changes == 2)

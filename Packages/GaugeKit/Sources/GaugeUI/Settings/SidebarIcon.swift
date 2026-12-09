@@ -52,10 +52,8 @@ public struct SidebarIcon: View {
             .fill(tint.gradient)
             .frame(width: size.side, height: size.side)
             .overlay {
-                Image(systemName: symbolName)
-                    .resizable()
+                GaugeSymbol(symbolName, gridLineWidth: 2)
                     .fontWeight(.medium)
-                    .scaledToFit()
                     .frame(width: size.symbolBox, height: size.symbolBox)
                     .foregroundStyle(.white)
             }

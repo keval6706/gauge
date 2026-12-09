@@ -45,6 +45,21 @@ struct BatteryGlyph: Equatable, Sendable {
         return BatteryGlyph(levelSymbol: "battery.\(percent)percent", overlay: overlay)
     }
 
+    /// The Gauge line icon the menu bar shows: the charging or plugged-in battery on external
+    /// power, else the battery full (75% and up), half (50%) or low (25% and below).
+    var symbolName: String {
+        switch overlay {
+        case .bolt: return "gauge.battery.charging"
+        case .plug: return "gauge.battery.plugged"
+        case .none:
+            switch levelSymbol {
+            case "battery.100percent", "battery.75percent": return "gauge.battery.full"
+            case "battery.50percent": return "gauge.battery.half"
+            default: return "gauge.battery.low"
+            }
+        }
+    }
+
     /// The overlay as the menu bar draws it, or `nil` for none.
     var menuBarOverlay: MenuBarSymbolOverlay? {
         overlay.symbolName.map {

@@ -37,7 +37,8 @@ struct CombinedDropdownView: View {
             showModule(feature)
         } label: {
             HStack(spacing: 6) {
-                Image(systemName: type(of: feature).symbolName)
+                GaugeSymbol(type(of: feature).symbolName)
+                    .frame(width: 14, height: 14)
                     .foregroundStyle(.secondary)
                     .accessibilityHidden(true)
                 Text(name)

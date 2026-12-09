@@ -11,15 +11,15 @@ struct SettingsPageAppearance {
     let description: Text
 
     static let general = SettingsPageAppearance(
-        title: Text("General"), symbolName: "gearshape", tint: .gray,
+        title: Text("General"), symbolName: "gauge.general", tint: .gray,
         description: Text("Startup, menu bar order, refresh rate, units and updates."))
 
     static let combined = SettingsPageAppearance(
-        title: Text("Combined"), symbolName: "rectangle.split.3x1", tint: .indigo,
+        title: Text("Combined"), symbolName: "gauge.combined", tint: .indigo,
         description: Text("One menu bar item that shows several readings side by side. Saves room next to the notch."))
 
     static let about = SettingsPageAppearance(
-        title: Text("About"), symbolName: "info.circle", tint: .gray,
+        title: Text("About"), symbolName: "gauge.about", tint: .gray,
         description: Text("Version, licence, source code and updates."))
 
     /// A menu bar item's page. The colour and description are the app's, so the sidebar

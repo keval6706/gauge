@@ -58,6 +58,23 @@ import Testing
         #expect(overlay.symbolName == symbol)
     }
 
+    @Test(arguments: [
+        (1.0, "gauge.battery.full"), (0.8, "gauge.battery.full"), (0.5, "gauge.battery.half"),
+        (0.3, "gauge.battery.low"), (0.0, "gauge.battery.low"),
+    ])
+    func onBatteryTheGaugeIconFollowsTheLevel(charge: Double, symbol: String) {
+        let glyph = BatteryGlyph.for(level: charge, isOnACPower: false, isCharging: false)
+        #expect(glyph.symbolName == symbol)
+        #expect(GaugeIcon.isGaugeIcon(symbol))
+    }
+
+    @Test func onPowerTheGaugeIconShowsTheState() {
+        #expect(
+            BatteryGlyph.for(level: 0.3, isOnACPower: true, isCharging: true).symbolName == "gauge.battery.charging")
+        #expect(
+            BatteryGlyph.for(level: 1.0, isOnACPower: true, isCharging: false).symbolName == "gauge.battery.plugged")
+    }
+
     @Test func everySymbolExistsOnThisSystem() {
         let levels = stride(from: 0.0, through: 1.0, by: 0.05)
         let names =
@@ -78,16 +95,16 @@ import Testing
     struct PowerCase: Sendable, CustomTestStringConvertible {
         let state: ChargingState
         let isOnACPower: Bool
-        let overlay: String?
+        let symbol: String
         let spoken: String
         var testDescription: String { spoken }
     }
 
     nonisolated private static let powerCases = [
-        PowerCase(state: .discharging, isOnACPower: false, overlay: nil, spoken: "80%"),
-        PowerCase(state: .charging, isOnACPower: true, overlay: "bolt.fill", spoken: "80%, charging"),
-        PowerCase(state: .notCharging, isOnACPower: true, overlay: "powerplug.fill", spoken: "80%, plugged in"),
-        PowerCase(state: .charged, isOnACPower: true, overlay: "powerplug.fill", spoken: "80%, plugged in"),
+        PowerCase(state: .discharging, isOnACPower: false, symbol: "gauge.battery.full", spoken: "80%"),
+        PowerCase(state: .charging, isOnACPower: true, symbol: "gauge.battery.charging", spoken: "80%, charging"),
+        PowerCase(state: .notCharging, isOnACPower: true, symbol: "gauge.battery.plugged", spoken: "80%, plugged in"),
+        PowerCase(state: .charged, isOnACPower: true, symbol: "gauge.battery.plugged", spoken: "80%, plugged in"),
     ]
 
     private func reading(for power: PowerCase) async -> MenuBarReading {
@@ -100,8 +117,8 @@ import Testing
     @Test(arguments: powerCases)
     func readingCarriesTheGlyph(power: PowerCase) async {
         let reading = await reading(for: power)
-        #expect(reading.symbolName == "battery.75percent")
-        #expect(reading.symbolOverlay?.symbolName == power.overlay)
+        #expect(reading.symbolName == power.symbol)
+        #expect(reading.symbolOverlay == nil)
     }
 
     @Test(arguments: powerCases)
@@ -116,6 +133,6 @@ import Testing
         #expect(reading.symbolName == nil)
         #expect(reading.symbolOverlay == nil)
         #expect(MenuBarLabel.accessibilityValueText(for: reading) == "No data")
-        #expect(BatteryMonitor.symbolName == "battery.100percent")
+        #expect(BatteryMonitor.symbolName == "gauge.battery.full")
     }
 }

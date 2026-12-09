@@ -36,7 +36,7 @@ extension NetworkMonitor {
             caption: LocalizedStringResource("VPN", bundle: .networkFeature),
             summary: LocalizedStringResource(
                 "A closed lock while a VPN is connected, an open one, dimmed, while not.", bundle: .networkFeature),
-            symbolName: "lock.fill", tint: .blue, defaultEnabled: false, supportedStyles: [.value],
+            symbolName: "gauge.vpn", tint: .blue, defaultEnabled: false, supportedStyles: [.value],
             reading: { [localNetwork] in
                 Self.vpnReading(isKnown: localNetwork.configuration != nil, interface: localNetwork.vpnInterface)
             })
@@ -53,7 +53,7 @@ extension NetworkMonitor {
             : String(localized: "VPN not connected", bundle: .module)
         return MenuBarReading(
             valueText: isKnown ? spoken : nil, fraction: nil, warningValue: nil,
-            symbolName: isOn ? "lock.fill" : "lock.open", valueLayout: .symbolOnly, isDimmed: !isOn)
+            symbolName: isOn ? "gauge.vpn" : "gauge.vpn.off", valueLayout: .symbolOnly, isDimmed: !isOn)
     }
 
     private var countryItem: MenuBarItem {
@@ -63,7 +63,7 @@ extension NetworkMonitor {
             summary: LocalizedStringResource(
                 "The flag of the country your public IP address is in. Needs \"Show public IP address\".",
                 bundle: .networkFeature),
-            symbolName: "flag", tint: .blue, defaultEnabled: false, supportedStyles: [.value],
+            symbolName: "gauge.country", tint: .blue, defaultEnabled: false, supportedStyles: [.value],
             isPresent: preferences.showPublicAddress && refresher.countryCode != nil,
             reading: { [refresher] in Self.countryReading(refresher.countryCode) })
     }

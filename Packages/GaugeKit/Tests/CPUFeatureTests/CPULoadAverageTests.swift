@@ -41,7 +41,7 @@ private let fourCores = CPUTopology(chipName: "Test", performanceCores: 2, effic
         #expect(monitor.menuBarItems.map(\.id) == ["cpu", "cpu.load"])
         let item = try #require(monitor.menuBarItems.last)
         #expect(item.defaultEnabled == false)
-        #expect(item.symbolName == "chart.line.uptrend.xyaxis")
+        #expect(item.symbolName == "gauge.load")
         #expect(item.supportedStyles == [.value, .labelValue, .graph, .histogram])
         #expect(String(localized: item.title) == "Load Average")
     }

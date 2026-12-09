@@ -19,7 +19,7 @@ extension DiskMonitor {
         return MenuBarItem(
             id: VolumeChoices.itemID(uuid), title: title, caption: title,
             summary: LocalizedStringResource("How full \(name) is.", bundle: .diskFeature),
-            symbolName: "externaldrive", tint: .gray, defaultEnabled: false, warningRule: Self.usedWarningRule,
+            symbolName: "gauge.disk.volume", tint: .gray, defaultEnabled: false, warningRule: Self.usedWarningRule,
             formatThreshold: { Formatters.percent($0) }, isPresent: model.volume(uuid: uuid) != nil,
             reading: { [model] in Self.volumeReading(model, uuid: uuid) })
     }

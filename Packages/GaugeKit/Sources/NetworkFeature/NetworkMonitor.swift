@@ -19,7 +19,7 @@ public final class NetworkMonitor: Feature {
     /// User-visible name.
     public static let displayName = LocalizedStringResource("Network", bundle: .networkFeature)
     /// SF Symbol shown in Settings, `"network"`.
-    public static let symbolName = "network"
+    public static let symbolName = "gauge.network"
 
     /// System Settings' Network pane. A local URL scheme handled by the system, not a request.
     static let networkSettingsURL = URL(string: "x-apple.systempreferences:com.apple.Network-Settings.extension")!

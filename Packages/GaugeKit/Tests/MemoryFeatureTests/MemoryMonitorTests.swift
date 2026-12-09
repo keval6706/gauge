@@ -36,7 +36,7 @@ import Testing
     @Test func contributesOneMemoryItemInEveryStyle() throws {
         let monitor = MemoryMonitor(reader: FakeMemoryReader([]))
         #expect(MemoryMonitor.id == "memory")
-        #expect(MemoryMonitor.symbolName == "memorychip")
+        #expect(MemoryMonitor.symbolName == "gauge.memory")
         // Resolved from the module's string catalog, not the app's.
         #expect(String(localized: MemoryMonitor.displayName) == "Memory")
         #expect(monitor.menuBarItems.map(\.id) == ["memory", "memory.pages", "memory.usedFree"])
