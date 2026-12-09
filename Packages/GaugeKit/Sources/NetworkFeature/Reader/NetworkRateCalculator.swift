@@ -8,12 +8,18 @@ public struct InterfaceRate: Sendable, Equatable {
     public let download: Double
     /// Bytes sent per second.
     public let upload: Double
+    /// Bytes received during the interval.
+    public let receivedBytes: UInt64
+    /// Bytes sent during the interval.
+    public let sentBytes: UInt64
 
     /// Creates a rate.
-    public init(name: String, download: Double, upload: Double) {
+    public init(name: String, download: Double, upload: Double, receivedBytes: UInt64 = 0, sentBytes: UInt64 = 0) {
         self.name = name
         self.download = download
         self.upload = upload
+        self.receivedBytes = receivedBytes
+        self.sentBytes = sentBytes
     }
 }
 
@@ -118,9 +124,21 @@ func networkUsage(from old: NetworkSnapshot, to new: NetworkSnapshot) -> Network
         received += inBytes
         sent += outBytes
         rates.append(
-            InterfaceRate(name: current.name, download: Double(inBytes) / seconds, upload: Double(outBytes) / seconds))
+            InterfaceRate(
+                name: current.name, download: Double(inBytes) / seconds, upload: Double(outBytes) / seconds,
+                receivedBytes: inBytes, sentBytes: outBytes))
     }
     return NetworkUsage(
         interfaces: rates, download: Double(received) / seconds, upload: Double(sent) / seconds,
         receivedBytes: received, sentBytes: sent)
+}
+
+/// `usage` counting only `interface`: its rates and bytes in place of the totals. Unchanged
+/// when `interface` is `nil` (add up every adapter) or isn't a counted adapter, such as a
+/// VPN tunnel, so the rates never go blank.
+func scopedUsage(_ usage: NetworkUsage, to interface: String?) -> NetworkUsage {
+    guard let interface, let rate = usage.interfaces.first(where: { $0.name == interface }) else { return usage }
+    return NetworkUsage(
+        interfaces: usage.interfaces, download: rate.download, upload: rate.upload, receivedBytes: rate.receivedBytes,
+        sentBytes: rate.sentBytes)
 }

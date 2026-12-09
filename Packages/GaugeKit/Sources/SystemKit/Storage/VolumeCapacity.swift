@@ -12,14 +12,23 @@ public struct VolumeCapacity: Sendable, Equatable {
     public let isInternal: Bool?
     /// Whether the volume's media is removable, if known.
     public let isRemovable: Bool?
+    /// Free bytes without purgeable space (the plain figure); within `0...availableBytes`.
+    public let availableExcludingPurgeableBytes: Int64
+    /// The volume's UUID, if the file system has one.
+    public let uuid: String?
 
-    /// Creates a capacity record.
-    public init(name: String, totalBytes: Int64, availableBytes: Int64, isInternal: Bool?, isRemovable: Bool?) {
+    /// Creates a capacity record. Without `availableExcludingPurgeableBytes`, no space is purgeable.
+    public init(
+        name: String, totalBytes: Int64, availableBytes: Int64, isInternal: Bool?, isRemovable: Bool?,
+        availableExcludingPurgeableBytes: Int64? = nil, uuid: String? = nil
+    ) {
         self.name = name
         self.totalBytes = totalBytes
         self.availableBytes = availableBytes
         self.isInternal = isInternal
         self.isRemovable = isRemovable
+        self.availableExcludingPurgeableBytes = availableExcludingPurgeableBytes ?? availableBytes
+        self.uuid = uuid
     }
 }
 
@@ -29,7 +38,7 @@ public struct VolumeCapacity: Sendable, Equatable {
 public enum VolumeCapacityReader {
     private static let keys: Set<URLResourceKey> = [
         .volumeLocalizedNameKey, .volumeTotalCapacityKey, .volumeAvailableCapacityForImportantUsageKey,
-        .volumeAvailableCapacityKey, .volumeIsInternalKey, .volumeIsRemovableKey,
+        .volumeAvailableCapacityKey, .volumeIsInternalKey, .volumeIsRemovableKey, .volumeUUIDStringKey,
     ]
 
     /// Reads the capacity of the volume mounted at `mountPoint`.
@@ -51,10 +60,20 @@ public enum VolumeCapacityReader {
             available(
                 important: values.volumeAvailableCapacityForImportantUsage, plain: values.volumeAvailableCapacity)
             ?? 0
+        let available = min(max(free, 0), totalBytes)
         return VolumeCapacity(
             name: values.volumeLocalizedName ?? url.lastPathComponent, totalBytes: totalBytes,
-            availableBytes: min(max(free, 0), totalBytes), isInternal: values.volumeIsInternal,
-            isRemovable: values.volumeIsRemovable)
+            availableBytes: available, isInternal: values.volumeIsInternal, isRemovable: values.volumeIsRemovable,
+            availableExcludingPurgeableBytes: excludingPurgeable(
+                plain: values.volumeAvailableCapacity.map(Int64.init), available: available),
+            uuid: values.volumeUUIDString)
+    }
+
+    /// The free space without purgeable space: the plain figure, kept within
+    /// `0...available`; `available` when the plain figure is missing.
+    public static func excludingPurgeable(plain: Int64?, available: Int64) -> Int64 {
+        guard let plain else { return available }
+        return min(max(plain, 0), available)
     }
 
     /// The free space to show: the "important usage" figure Finder uses (which counts

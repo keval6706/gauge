@@ -47,7 +47,25 @@ struct CPUCoreBar: Identifiable, Equatable {
     }
 }
 
-/// The Cores tile: one bar chart, performance cores then efficiency cores.
+/// A labelled group of the Cores tile's bars: its kind and the slots its bars span.
+struct CPUCoreGroup: Equatable {
+    let kind: CoreKind
+    /// From the left edge of the group's first slot to the right edge of its last.
+    let slots: ClosedRange<Double>
+
+    /// The performance and efficiency groups of `bars`; none when there is only one kind.
+    static func groups(of bars: [CPUCoreBar]) -> [CPUCoreGroup] {
+        let groups = [CoreKind.performance, .efficiency].compactMap { kind -> CPUCoreGroup? in
+            let members = bars.filter { $0.kind == kind }
+            guard let first = members.map(\.slot).min(), let last = members.map(\.slot).max() else { return nil }
+            return CPUCoreGroup(kind: kind, slots: first...(last + 1))
+        }
+        return groups.count > 1 ? groups : []
+    }
+}
+
+/// The Cores tile: one bar chart, performance cores then efficiency cores, optionally with
+/// each group named above its bars.
 struct CPUCoresTile: View {
     /// Per-core load in kernel order; `nil` while loading or when unavailable.
     let perCore: [Double]?
@@ -55,6 +73,8 @@ struct CPUCoresTile: View {
     /// `.loading` shows a spinner in the chart's place; only `.unavailable` dims the bars
     /// and reads "No data".
     let loadState: LoadState
+    /// Whether "Performance" and "Efficiency" name the two groups above their bars.
+    var groupsByKind = false
 
     /// The chart's height, which the spinner keeps so the popover doesn't jump.
     private static let chartHeight: CGFloat = 40
@@ -76,7 +96,10 @@ struct CPUCoresTile: View {
                 LoadingIndicator()
                     .frame(maxWidth: .infinity, minHeight: Self.chartHeight)
             } else {
-                chart
+                VStack(spacing: Self.groupLabelSpacing) {
+                    if groupsByKind { groupLabels }
+                    chart
+                }
             }
         }
     }
@@ -102,6 +125,37 @@ struct CPUCoresTile: View {
     }
 
     private static let cornerRadius: CGFloat = 2
+    private static let groupLabelSpacing: CGFloat = 4
+
+    /// "Performance" and "Efficiency", each centred over its group's bars.
+    @ViewBuilder private var groupLabels: some View {
+        let bars = CPUCoreBar.bars(perCore: perCore, topology: topology)
+        let groups = CPUCoreGroup.groups(of: bars)
+        if !groups.isEmpty {
+            let slotCount = CPUCoreBar.slotCount(for: bars)
+            GeometryReader { geometry in
+                let slotWidth = geometry.size.width / slotCount
+                ForEach(groups, id: \.kind) { group in
+                    groupName(group.kind)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .frame(width: (group.slots.upperBound - group.slots.lowerBound) * slotWidth)
+                        .position(
+                            x: (group.slots.lowerBound + group.slots.upperBound) / 2 * slotWidth,
+                            y: geometry.size.height / 2)
+                }
+            }
+            .frame(height: Self.groupLabelHeight)
+            .accessibilityHidden(true)
+        }
+    }
+
+    private static let groupLabelHeight: CGFloat = 12
+
+    private func groupName(_ kind: CoreKind) -> Text {
+        kind == .efficiency ? Text("Efficiency", bundle: .module) : Text("Performance", bundle: .module)
+    }
 
     /// Where `bar` is drawn in a chart of `size` that is `slotCount` slots wide: inset in
     /// its slot and standing on the bottom edge.

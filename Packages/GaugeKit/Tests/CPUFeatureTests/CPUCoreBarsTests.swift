@@ -39,3 +39,18 @@ import Testing
         #expect(bars.map(\.fraction) == [0, 1])
     }
 }
+
+@Suite struct CPUCoreGroupsTests {
+    @Test func twoLabelledGroupsSpanTheirBars() {
+        let topology = CPUTopology(chipName: "Test", performanceCores: 3, efficiencyCores: 2)
+        let groups = CPUCoreGroup.groups(of: CPUCoreBar.bars(perCore: nil, topology: topology))
+        #expect(groups.map(\.kind) == [.performance, .efficiency])
+        #expect(groups[0].slots == 0...3)
+        #expect(groups[1].slots == (3 + CPUCoreBar.groupGap)...(5 + CPUCoreBar.groupGap))
+    }
+
+    @Test func noGroupsWithoutEfficiencyCores() {
+        let topology = CPUTopology(chipName: "VM", performanceCores: 4, efficiencyCores: 0)
+        #expect(CPUCoreGroup.groups(of: CPUCoreBar.bars(perCore: nil, topology: topology)).isEmpty)
+    }
+}

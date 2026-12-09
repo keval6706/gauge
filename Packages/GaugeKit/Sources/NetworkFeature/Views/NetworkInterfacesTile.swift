@@ -6,6 +6,15 @@ import SwiftUI
 struct NetworkInterfacesTile: View {
     let rows: [InterfaceRow]
     let loadState: LoadState
+    var options: RateFormatOptions = .standard
+    /// Whether adapters are named with their BSD name, "Wi-Fi (en0)".
+    var showsBSDNames = false
+
+    /// The adapter's name as listed: "Wi-Fi", or "Wi-Fi (en0)" with BSD names on.
+    static func title(of row: InterfaceRow, showsBSDName: Bool) -> String {
+        guard showsBSDName, row.displayName != row.id else { return row.displayName }
+        return String(localized: "\(row.displayName) (\(row.id))", bundle: .module)
+    }
 
     /// The lines under a connected adapter: its address, then the Wi-Fi link details.
     ///
@@ -43,7 +52,7 @@ struct NetworkInterfacesTile: View {
     private func block(for row: InterfaceRow) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 8) {
-                Text(verbatim: row.displayName).lineLimit(1)
+                Text(verbatim: Self.title(of: row, showsBSDName: showsBSDNames)).lineLimit(1)
                 Spacer(minLength: 8)
                 trailing(for: row)
             }
@@ -74,6 +83,6 @@ struct NetworkInterfacesTile: View {
     }
 
     private func rateText(_ value: Double?) -> String {
-        value.map { RateFormat.rate($0) } ?? "—"
+        value.map { RateFormat.rate($0, options: options) } ?? "—"
     }
 }

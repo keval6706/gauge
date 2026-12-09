@@ -12,9 +12,14 @@ struct MemoryPressureTile: View {
     /// Recent pressure fractions, oldest first.
     let history: [Double]
     let loadState: LoadState
+    @Environment(\.dropdownPalette) private var palette
 
-    /// The whole series takes the current level's colour; green while the level is unknown.
-    private var color: Color { pressure?.color ?? GaugeColor.memoryPressure }
+    /// The whole series takes the current level's colour; the Pressure colour (green by
+    /// default) while normal or unknown.
+    private var color: Color {
+        guard let pressure, pressure != .normal else { return palette.color(MemoryDropdown.pressure) }
+        return pressure.color
+    }
 
     var body: some View {
         Tile(title: resource("Pressure"), qualifier: pressure.map { String(localized: $0.title) } ?? "—") {

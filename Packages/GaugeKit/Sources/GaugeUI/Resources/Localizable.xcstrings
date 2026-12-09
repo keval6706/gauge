@@ -1,6 +1,9 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ %@" : {
+
+    },
     "%@ %@, %@ %@" : {
 
     },
@@ -22,16 +25,25 @@
     "%@, %@" : {
 
     },
+    "%@ · %@" : {
+
+    },
     "%@: %@" : {
 
     },
     "%@: average %@, peak %@" : {
 
     },
+    "Apps" : {
+
+    },
     "Bar" : {
 
     },
     "Graph" : {
+
+    },
+    "Histogram" : {
 
     },
     "History" : {
@@ -55,10 +67,19 @@
     "No data" : {
 
     },
+    "Open" : {
+
+    },
     "Open Settings…" : {
 
     },
+    "Paused" : {
+
+    },
     "Ring" : {
+
+    },
+    "Section titles" : {
 
     },
     "Space" : {

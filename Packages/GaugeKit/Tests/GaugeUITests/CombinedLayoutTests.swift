@@ -1,0 +1,151 @@
+import GaugeCore
+import GaugeUI
+import SwiftUI
+import Testing
+
+/// A module with the given items, each reading `value`.
+@MainActor private final class CombinedFeature: Feature {
+    static let id: FeatureID = "first"
+    static let displayName: LocalizedStringResource = "First"
+    static let symbolName = "circle"
+    let itemIDs: [String]
+    let absent: Set<String>
+    var value = "5%"
+
+    init(_ itemIDs: [String], absent: Set<String> = []) {
+        self.itemIDs = itemIDs
+        self.absent = absent
+    }
+
+    var isAvailable: Bool { true }
+    var menuBarItems: [MenuBarItem] {
+        itemIDs.map { id in
+            MenuBarItem(
+                id: id, title: "\(id.uppercased())", caption: "C", symbolName: "circle", tint: .gray,
+                defaultEnabled: false, supportedStyles: [.value, .graph], isPresent: !absent.contains(id),
+                reading: { [value] in MenuBarReading(valueText: value, fraction: 0.05, warningValue: nil) })
+        }
+    }
+    var detailView: AnyView { AnyView(EmptyView()) }
+    var settingsView: AnyView? { nil }
+    func start(sampler: Sampler) {}
+    func stop() {}
+    func detailDidOpen() {}
+    func detailDidClose() {}
+}
+
+@MainActor private final class SecondFeature: Feature {
+    static let id: FeatureID = "second"
+    static let displayName: LocalizedStringResource = "Second"
+    static let symbolName = "square"
+    var isAvailable: Bool { true }
+    var menuBarItems: [MenuBarItem] {
+        let item = MenuBarItem(
+            id: "net", title: "NET", caption: "N", symbolName: "square", tint: .gray, defaultEnabled: true,
+            reading: { MenuBarReading(valueText: "1 KB/s", fraction: nil, warningValue: nil) })
+        return [item]
+    }
+    var detailView: AnyView { AnyView(EmptyView()) }
+    var settingsView: AnyView? { nil }
+    func start(sampler: Sampler) {}
+    func stop() {}
+    func detailDidOpen() {}
+    func detailDidClose() {}
+}
+
+@Suite @MainActor struct CombinedLayoutTests {
+    private let features: [any Feature] = [CombinedFeature(["a", "b"], absent: ["b"]), SecondFeature()]
+
+    @Test func choicesAreEveryStyleOfEveryItemOfModulesThatAreOn() throws {
+        let (d, name) = try testDefaults()
+        defer { d.removePersistentDomain(forName: name) }
+        let s = SettingsStore(defaults: d)
+        let all = CombinedLayout.choices(features: features, settings: s).map(\.entry.id)
+        #expect(all.prefix(4) == ["a:value", "a:graph", "b:value", "b:graph"])
+        #expect(all.contains("net:ring"))
+        s.setModuleEnabled(false, SecondFeature.id)
+        #expect(!CombinedLayout.choices(features: features, settings: s).contains { $0.entry.templateID == "net" })
+    }
+
+    @Test func labelShowsSavedEntriesOfModulesThatAreOnAndItemsThatArePresent() throws {
+        let (d, name) = try testDefaults()
+        defer { d.removePersistentDomain(forName: name) }
+        let s = SettingsStore(defaults: d)
+        s.isCombinedEnabled = true
+        s.combinedEntries = [
+            CombinedEntry(templateID: "net", style: .graph), CombinedEntry(templateID: "a", style: .ring),
+            CombinedEntry(templateID: "b", style: .value), CombinedEntry(templateID: "gone", style: .value),
+        ]
+        s.setCombinedShowValue(true, entryID: "net:graph")
+        let entries = CombinedLayout.labelEntries(features: features, settings: s)
+        #expect(entries.map(\.id) == ["net:graph", "a:ring"])
+        #expect(entries[0].options.style == .graph && entries[0].options.showValue)
+        // Ring isn't one of a's styles: its default is drawn.
+        #expect(entries[1].options.style == .value)
+        s.setModuleEnabled(false, SecondFeature.id)
+        #expect(CombinedLayout.labelEntries(features: features, settings: s).map(\.id) == ["a:ring"])
+    }
+
+    @Test func spokenValueJoinsEachEntry() throws {
+        let (d, name) = try testDefaults()
+        defer { d.removePersistentDomain(forName: name) }
+        let s = SettingsStore(defaults: d)
+        s.combinedEntries = [
+            CombinedEntry(templateID: "a", style: .value), CombinedEntry(templateID: "net", style: .value),
+        ]
+        let entries = CombinedLayout.labelEntries(features: features, settings: s)
+        #expect(CombinedLayout.accessibilityValue(entries) == "A 5%, NET 1 KB/s")
+    }
+
+    @Test func featuresRunForTheLabelAndTheDropdownOnlyWhileOn() throws {
+        let (d, name) = try testDefaults()
+        defer { d.removePersistentDomain(forName: name) }
+        let s = SettingsStore(defaults: d)
+        s.combinedEntries = [CombinedEntry(templateID: "a", style: .value)]
+        #expect(CombinedLayout.featureIDsToRun(features: features, settings: s).isEmpty)
+        s.isCombinedEnabled = true
+        #expect(CombinedLayout.featureIDsToRun(features: features, settings: s) == ["first"])
+        s.combinedDropdownModules = ["second"]
+        #expect(CombinedLayout.featureIDsToRun(features: features, settings: s) == ["first", "second"])
+        s.setModuleEnabled(false, CombinedFeature.id)
+        #expect(CombinedLayout.featureIDsToRun(features: features, settings: s) == ["second"])
+    }
+
+    @Test func dropdownDefaultsToTheModulesOfTheEntriesInOrder() throws {
+        let (d, name) = try testDefaults()
+        defer { d.removePersistentDomain(forName: name) }
+        let s = SettingsStore(defaults: d)
+        s.combinedEntries = [
+            CombinedEntry(templateID: "net", style: .value), CombinedEntry(templateID: "a", style: .value),
+            CombinedEntry(templateID: "net", style: .graph),
+        ]
+        #expect(CombinedLayout.dropdownModuleIDs(features: features, settings: s) == ["second", "first"])
+        s.combinedDropdownModules = ["first", "missing"]
+        #expect(CombinedLayout.dropdownFeatures(features: features, settings: s).map(\.featureID) == ["first"])
+        s.setModuleEnabled(false, CombinedFeature.id)
+        #expect(CombinedLayout.dropdownFeatures(features: features, settings: s).isEmpty)
+    }
+
+    @Test func theMenuBarListsCombinedOnlyWhileItIsOn() throws {
+        let (d, name) = try testDefaults()
+        defer { d.removePersistentDomain(forName: name) }
+        let s = SettingsStore(defaults: d)
+        #expect(!MenuBarLayout.instances(features: features, settings: s).contains { $0.isCombined })
+        s.isCombinedEnabled = true
+        s.menuBarOrder = ["combined", "net"]
+        var instances = MenuBarLayout.instances(features: features, settings: s)
+        #expect(instances.first?.id == "combined")
+        #expect(instances.first?.isCombined == true && instances.first?.isSpacer == false)
+        // Nothing to draw yet: listed, not shown.
+        #expect(instances.first?.isShown == false)
+        s.combinedEntries = [CombinedEntry(templateID: "a", style: .value)]
+        instances = MenuBarLayout.instances(features: features, settings: s)
+        #expect(instances.first?.isShown == true)
+    }
+
+    @Test func theSummaryIsTheFirstShownSection() {
+        #expect(DropdownSummary.tiles(["graph", "cores"], isSummary: true) == ["graph"])
+        #expect(DropdownSummary.tiles(["graph", "cores"], isSummary: false) == ["graph", "cores"])
+        #expect(DropdownSummary.tiles([String](), isSummary: true).isEmpty)
+    }
+}

@@ -17,11 +17,20 @@ public struct VMStatistics: Sendable, Equatable {
     public let purgeablePages: UInt64
     /// Pages occupied by the compressor.
     public let compressorPages: UInt64
+    /// Pages in active use, anonymous and file-backed.
+    public let activePages: UInt64
+    /// Pages not used recently, anonymous and file-backed; the first to be reclaimed.
+    public let inactivePages: UInt64
+    /// Cumulative pages read in from disk since boot (`pageins`).
+    public let pageins: UInt64
+    /// Cumulative pages written out to disk since boot (`pageouts`).
+    public let pageouts: UInt64
 
-    /// Creates a statistics record.
+    /// Creates a statistics record. The active, inactive and paging counts default to 0.
     public init(
         pageSize: UInt64, freePages: UInt64, wiredPages: UInt64, internalPages: UInt64, externalPages: UInt64,
-        purgeablePages: UInt64, compressorPages: UInt64
+        purgeablePages: UInt64, compressorPages: UInt64, activePages: UInt64 = 0, inactivePages: UInt64 = 0,
+        pageins: UInt64 = 0, pageouts: UInt64 = 0
     ) {
         self.pageSize = pageSize
         self.freePages = freePages
@@ -30,6 +39,10 @@ public struct VMStatistics: Sendable, Equatable {
         self.externalPages = externalPages
         self.purgeablePages = purgeablePages
         self.compressorPages = compressorPages
+        self.activePages = activePages
+        self.inactivePages = inactivePages
+        self.pageins = pageins
+        self.pageouts = pageouts
     }
 }
 
@@ -77,7 +90,9 @@ public enum HostMemory {
         return VMStatistics(
             pageSize: UInt64(pageSize), freePages: UInt64(info.free_count), wiredPages: UInt64(info.wire_count),
             internalPages: UInt64(info.internal_page_count), externalPages: UInt64(info.external_page_count),
-            purgeablePages: UInt64(info.purgeable_count), compressorPages: UInt64(info.compressor_page_count))
+            purgeablePages: UInt64(info.purgeable_count), compressorPages: UInt64(info.compressor_page_count),
+            activePages: UInt64(info.active_count), inactivePages: UInt64(info.inactive_count),
+            pageins: UInt64(info.pageins), pageouts: UInt64(info.pageouts))
     }
 
     /// Returns swap usage via `sysctl vm.swapusage`.

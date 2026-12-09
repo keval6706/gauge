@@ -24,6 +24,28 @@
         }
       }
     },
+    "%lld cores" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld core"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld cores"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld Performance · %lld Efficiency" : {
       "localizations" : {
         "en" : {
@@ -76,25 +98,42 @@
         }
       }
     },
+    "1 min" : {},
+    "1 · 5 · 15 min" : {},
+    "15 min" : {},
+    "5 min" : {},
     "CPU" : {},
     "CPU history" : {},
     "Core %lld" : {},
     "Cores" : {},
+    "Efficiency" : {},
     "Efficiency core %lld" : {},
+    "GPU" : {},
+    "GPU history" : {},
+    "Graph" : {},
+    "Group cores as Performance and Efficiency" : {},
+    "How busy the graphics processor is." : {},
     "Idle" : {},
+    "Load" : {},
+    "Load Average" : {},
+    "Load average history" : {},
     "No data" : {},
     "No processes to show" : {},
     "None" : {},
     "Open Activity Monitor…" : {},
+    "Performance" : {},
     "Performance core %lld" : {},
     "Processes of other users and the system aren't shown." : {},
+    "Runnable threads averaged over the last minute; the CPU is full at its core count." : {},
     "Show cores" : {},
     "System" : {},
     "Top Processes" : {},
     "Top processes" : {},
     "Total" : {},
     "Total processor load across all cores." : {},
-    "User" : {}
+    "Uptime" : {},
+    "User" : {},
+    "Utilization" : {}
   },
   "version" : "1.0"
 }

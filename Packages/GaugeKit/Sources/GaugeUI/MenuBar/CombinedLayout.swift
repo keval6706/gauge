@@ -1,0 +1,159 @@
+import GaugeCore
+import SwiftUI
+
+/// One reading of the Combined item, resolved: which item it shows, from which feature, and how.
+@MainActor
+public struct CombinedLabelEntry: Identifiable {
+    /// The entry's id, `"<template id>:<style>"`.
+    public let id: String
+    /// The saved entry.
+    public let entry: CombinedEntry
+    /// The item it is a reading of.
+    public let item: MenuBarItem
+    /// The feature the item belongs to.
+    public let feature: any Feature
+    /// The entry's style and look, with the item's shared warning.
+    public let options: MenuBarOptions
+
+    /// Creates a resolved entry.
+    public init(entry: CombinedEntry, item: MenuBarItem, feature: any Feature, options: MenuBarOptions) {
+        self.id = entry.id
+        self.entry = entry
+        self.item = item
+        self.feature = feature
+        self.options = options
+    }
+}
+
+/// Builds the Combined item (``MenuBarInstanceID/combinedID``) from the features and the saved
+/// settings: the readings it draws side by side, the modules its dropdown stacks and the
+/// features that must run for it. It is independent of the modules' own instances, but a
+/// module that is off takes no part in it.
+@MainActor
+public enum CombinedLayout {
+    /// Every reading the user can add: each style of each item with a Settings page, of the
+    /// available features whose module is on, in feature order.
+    public static func choices(features: [any Feature], settings: SettingsStore) -> [CombinedLabelEntry] {
+        modulesOn(features, settings).flatMap { feature in
+            feature.menuBarItems.filter(\.hasSettingsPage).flatMap { item in
+                item.supportedStyles.map { style in
+                    resolve(CombinedEntry(templateID: item.id, style: style), item: item, feature: feature, settings)
+                }
+            }
+        }
+    }
+
+    /// The saved readings to draw, left to right: those whose item exists, is present and
+    /// belongs to a module that is on. A style the item doesn't support draws its default.
+    public static func labelEntries(features: [any Feature], settings: SettingsStore) -> [CombinedLabelEntry] {
+        let items = itemsByID(modulesOn(features, settings))
+        return settings.combinedEntries.compactMap { entry in
+            guard let (item, feature) = items[entry.templateID], item.isPresent else { return nil }
+            return resolve(entry, item: item, feature: feature, settings)
+        }
+    }
+
+    /// The module ids the dropdown stacks: the saved ones, or the modules of the saved
+    /// readings in their order. Not filtered; see ``dropdownFeatures(features:settings:)``.
+    public static func dropdownModuleIDs(features: [any Feature], settings: SettingsStore) -> [FeatureID] {
+        if let saved = settings.combinedDropdownModules { return saved }
+        let items = itemsByID(features.filter(\.isAvailable))
+        var seen: Set<FeatureID> = []
+        return settings.combinedEntries.compactMap { items[$0.templateID]?.feature.featureID }
+            .filter { seen.insert($0).inserted }
+    }
+
+    /// The features the dropdown stacks, top to bottom: available, with their module on.
+    public static func dropdownFeatures(features: [any Feature], settings: SettingsStore) -> [any Feature] {
+        let available = modulesOn(features, settings)
+        return dropdownModuleIDs(features: features, settings: settings).compactMap { id in
+            available.first { $0.featureID == id }
+        }
+    }
+
+    /// The features the Combined item needs running, whether or not they have instances of
+    /// their own: those of its readings and of its dropdown. Empty while it is off.
+    public static func featureIDsToRun(features: [any Feature], settings: SettingsStore) -> Set<FeatureID> {
+        guard settings.isCombinedEnabled else { return [] }
+        let label = labelEntries(features: features, settings: settings).map(\.feature.featureID)
+        let dropdown = dropdownFeatures(features: features, settings: settings).map(\.featureID)
+        return Set(label + dropdown)
+    }
+
+    /// What VoiceOver reads as the item's value: each reading's item title and spoken value,
+    /// for example "CPU 38%, Memory 61%".
+    public static func accessibilityValue(_ entries: [CombinedLabelEntry]) -> String {
+        entries.map { entry in
+            let title = String(localized: entry.item.title)
+            let value = MenuBarLabel.accessibilityValueText(for: entry.item.reading())
+            return String(localized: "\(title) \(value)", bundle: .module)
+        }
+        .joined(separator: ", ")
+    }
+
+    private static func modulesOn(_ features: [any Feature], _ settings: SettingsStore) -> [any Feature] {
+        features.filter { $0.isAvailable && settings.isModuleEnabled($0.featureID) }
+    }
+
+    private static func itemsByID(_ features: [any Feature]) -> [String: (item: MenuBarItem, feature: any Feature)] {
+        var items: [String: (item: MenuBarItem, feature: any Feature)] = [:]
+        for feature in features {
+            for item in feature.menuBarItems where items[item.id] == nil {
+                items[item.id] = (item, feature)
+            }
+        }
+        return items
+    }
+
+    private static func resolve(
+        _ entry: CombinedEntry, item: MenuBarItem, feature: any Feature, _ settings: SettingsStore
+    ) -> CombinedLabelEntry {
+        CombinedLabelEntry(
+            entry: entry, item: item, feature: feature, options: item.combinedOptions(entry, in: settings))
+    }
+}
+
+extension MenuBarItem {
+    /// The options of the Combined reading `entry` of this item: its own style, value and
+    /// look, and the warning every instance of the item shares.
+    public func combinedOptions(_ entry: CombinedEntry, in settings: SettingsStore) -> MenuBarOptions {
+        var options = options(in: settings)
+        options.style = resolvedStyle(entry.style)
+        options.showValue = settings.combinedShowValue(entryID: entry.id)
+        options.appearance = settings.combinedAppearance(entryID: entry.id)
+        return options
+    }
+}
+
+/// The Combined item's label: each reading's live ``MenuBarLabel`` side by side, 6 pt apart,
+/// each red past its own warning.
+public struct CombinedMenuBarLabel: View {
+    private let entries: [CombinedLabelEntry]
+    private let followsStyleOverride: Bool
+    private let onValueChange: (@MainActor (String) -> Void)?
+
+    /// The gap between readings.
+    public static let spacing: CGFloat = 6
+
+    /// Creates the label. `onValueChange` gets the spoken value (``CombinedLayout/accessibilityValue(_:)``)
+    /// first and whenever it changes; `followsStyleOverride` as in ``LiveMenuBarLabel``.
+    public init(
+        entries: [CombinedLabelEntry], followsStyleOverride: Bool = false,
+        onValueChange: (@MainActor (String) -> Void)? = nil
+    ) {
+        self.entries = entries
+        self.followsStyleOverride = followsStyleOverride
+        self.onValueChange = onValueChange
+    }
+
+    /// The readings, side by side.
+    public var body: some View {
+        let value = onValueChange == nil ? "" : CombinedLayout.accessibilityValue(entries)
+        HStack(spacing: Self.spacing) {
+            ForEach(entries) { entry in
+                LiveMenuBarLabel(item: entry.item, options: entry.options, followsStyleOverride: followsStyleOverride)
+            }
+        }
+        .onChange(of: value, initial: true) { _, new in onValueChange?(new) }
+    }
+}

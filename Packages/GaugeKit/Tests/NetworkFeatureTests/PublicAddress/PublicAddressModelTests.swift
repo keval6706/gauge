@@ -308,4 +308,11 @@ extension PublicAddressInfo {
             family: family, address: address, countryCode: countryCode, countryName: countryName,
             regionName: regionName, asn: asn, organization: organization)
     }
+
+    /// A copy with a different country code.
+    func with(countryCode: String?) -> PublicAddressInfo {
+        PublicAddressInfo(
+            family: family, address: address, countryCode: countryCode, countryName: countryName,
+            regionName: regionName, asn: asn, organization: organization)
+    }
 }

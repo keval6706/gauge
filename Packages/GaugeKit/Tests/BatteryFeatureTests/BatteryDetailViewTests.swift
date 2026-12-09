@@ -41,6 +41,23 @@ import Testing
         #expect(view.devices.map(\.level) == [0.5])
     }
 
+    @Test func defaultSectionsAreTodaysTilesInTodaysOrder() {
+        #expect(BatteryDropdown.sections.map(\.id) == ["graph", "health", "power", "devices", "apps"])
+        let order = BatteryDropdown.sections.map(\.id)
+        #expect(
+            BatteryDetailView.visibleTiles(hasDevices: true, hasApps: true, order: order)
+                == [.history, .health, .power, .devices, .apps])
+        #expect(
+            BatteryDetailView.visibleTiles(hasDevices: false, hasApps: false, order: order)
+                == [.history, .health, .power])
+    }
+
+    @Test func hiddenSectionsAreLeftOutAndOrderIsKept() {
+        #expect(
+            BatteryDetailView.visibleTiles(hasDevices: true, hasApps: false, order: ["devices", "power", "apps"])
+                == [.devices, .power])
+    }
+
     @Test func devicesTileHiddenWithoutDevices() {
         #expect(view(BatteryModel(reader: FakeBatteryReader([]))).devices.isEmpty)
     }

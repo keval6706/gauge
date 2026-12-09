@@ -1,0 +1,184 @@
+import GaugeCore
+import GaugeUI
+import HotkeyKit
+import SwiftUI
+
+/// The Combined page: a live preview of the Combined item, the readings it shows (checkbox,
+/// drag to reorder, options), the modules its dropdown stacks, and its hotkey.
+struct CombinedSettingsPane: View {
+    let model: SettingsModel
+    @Environment(DropdownHotkeys.self) private var hotkeys
+    /// The Edit Hotkey sheet's draft while the sheet is open.
+    @State private var hotkeyEdit: HotkeyEditModel?
+    /// The reading whose options popover is open.
+    @State private var optionsEntryID: String?
+
+    private var combined: CombinedSettingsModel { model.combined }
+
+    var body: some View {
+        Form {
+            Section {
+                SettingsPageHeader(appearance: .combined)
+            }
+            preview
+            menuBarSection
+            dropdownSection
+            hotkeySection
+        }
+        .formStyle(.grouped)
+    }
+
+    // MARK: - Preview
+
+    private var preview: some View {
+        Section {
+            let entries = combined.labelEntries
+            HStack {
+                Spacer()
+                if entries.isEmpty {
+                    Text("Choose readings below.")
+                        .foregroundStyle(.secondary)
+                } else {
+                    CombinedMenuBarLabel(entries: entries)
+                        .fixedSize()
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .menuBarSurface()
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Text("Combined"))
+                        .accessibilityValue(Text(verbatim: CombinedLayout.accessibilityValue(entries)))
+                }
+                Spacer()
+            }
+        } header: {
+            Text("Preview")
+        } footer: {
+            if !combined.isEnabled {
+                Text("Combined is off. Turn it on in the sidebar to show it in the menu bar.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    // MARK: - In the Menu Bar
+
+    private var menuBarSection: some View {
+        Section {
+            ForEach(combined.rows) { row in
+                readingRow(row)
+            }
+            .onMove { combined.moveRows(fromOffsets: $0, toOffset: $1) }
+        } header: {
+            Text("In the Menu Bar")
+        } footer: {
+            Text("Tick the readings to show, left to right; drag to reorder. Modules that are off are left out.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private func readingRow(_ row: CombinedLabelEntry) -> some View {
+        let isIncluded = combined.isIncluded(row.id)
+        let name = Text("\(Text(row.item.title)), \(Text(row.entry.style.displayName))")
+        return HStack {
+            Toggle(isOn: Binding(get: { isIncluded }, set: { combined.setIncluded($0, entry: row.entry) })) {
+                name
+            }
+            .toggleStyle(.checkbox)
+            Spacer()
+            if isIncluded {
+                Button("Options…") { optionsEntryID = row.id }
+                    .controlSize(.small)
+                    .accessibilityLabel(Text("\(name) Options"))
+                    .popover(isPresented: optionsBinding(row.id), arrowEdge: .trailing) {
+                        InstanceOptionsView(model: model, combinedEntryID: row.id)
+                    }
+            }
+        }
+        .accessibilityActions {
+            if isIncluded, let index = combined.includedIDs.firstIndex(of: row.id) {
+                if index > 0 {
+                    Button("Move Up") { combined.moveEntry(row.id, by: -1) }
+                }
+                if index < combined.includedIDs.count - 1 {
+                    Button("Move Down") { combined.moveEntry(row.id, by: 1) }
+                }
+            }
+        }
+    }
+
+    private func optionsBinding(_ id: String) -> Binding<Bool> {
+        Binding(get: { optionsEntryID == id }, set: { if !$0, optionsEntryID == id { optionsEntryID = nil } })
+    }
+
+    // MARK: - In the Dropdown
+
+    private var dropdownSection: some View {
+        Section {
+            ForEach(Array(combined.dropdownRows.enumerated()), id: \.offset) { _, feature in
+                dropdownRow(feature)
+            }
+            .onMove { combined.moveDropdownRows(fromOffsets: $0, toOffset: $1) }
+        } header: {
+            Text("In the Dropdown")
+        } footer: {
+            Text("Each module shows its first dropdown section. Click a module's name there for its full dropdown.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private func dropdownRow(_ feature: any Feature) -> some View {
+        let id = feature.featureID
+        let isIncluded = combined.dropdownIDs.contains(id)
+        let binding = Binding(get: { isIncluded }, set: { combined.setDropdownIncluded($0, featureID: id) })
+        return Toggle(isOn: binding) {
+            Label {
+                Text(type(of: feature).displayName)
+            } icon: {
+                Image(systemName: type(of: feature).symbolName)
+            }
+        }
+        .toggleStyle(.checkbox)
+        .accessibilityActions {
+            if isIncluded, let index = combined.dropdownIDs.firstIndex(of: id) {
+                if index > 0 {
+                    Button("Move Up") { combined.moveDropdownModule(id, by: -1) }
+                }
+                if index < combined.dropdownIDs.count - 1 {
+                    Button("Move Down") { combined.moveDropdownModule(id, by: 1) }
+                }
+            }
+        }
+    }
+
+    // MARK: - Hotkey
+
+    private var hotkeySection: some View {
+        Section("Hotkey") {
+            LabeledContent {
+                HStack {
+                    Group {
+                        if let shortcut = hotkeys.combinedHotkey {
+                            Text(verbatim: shortcut.displayText)
+                        } else {
+                            Text("None")
+                        }
+                    }
+                    .foregroundStyle(.secondary)
+                    Button("Edit…") { hotkeyEdit = hotkeys.combinedEditModel() }
+                        .accessibilityLabel(Text("Edit Combined Hotkey"))
+                }
+            } label: {
+                Text("Shortcut")
+            }
+            .accessibilityElement(children: .contain)
+        }
+        .sheet(item: $hotkeyEdit) { edit in
+            EditHotkeySheet(
+                moduleName: HotkeysSettingsSection.combinedName, model: edit,
+                moduleNameForHotkey: model.moduleName(forHotkey:))
+        }
+    }
+}

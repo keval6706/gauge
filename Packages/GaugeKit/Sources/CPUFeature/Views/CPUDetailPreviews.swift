@@ -43,6 +43,22 @@ private final class PreviewCPUReader: CPUReading {
     }
 }
 
+/// A GPU reader for previews whose utilisation rises and falls between reads.
+private final class PreviewGPUReader: GPUReading {
+    private let reads = OSAllocatedUnfairLock(initialState: 0)
+
+    func read() -> GPUStatistics? {
+        let tick = reads.withLock { count in
+            defer { count += 1 }
+            return count
+        }
+        let utilization = min(max(0.35 + 0.3 * sin(Double(tick) / 5), 0), 1)
+        return GPUStatistics(
+            deviceUtilization: utilization, rendererUtilization: nil, tilerUtilization: nil, model: "Apple M4 Max",
+            coreCount: 32)
+    }
+}
+
 /// The CPU dropdown fed by a ``PreviewCPUReader`` until it has some history.
 private struct CPUDetailPreview: View {
     let model: CPUModel
@@ -53,12 +69,14 @@ private struct CPUDetailPreview: View {
     /// - Parameter sampleCount: How many samples to take; 0 leaves the dropdown in its loading state.
     init(topology: CPUTopology, fails: Bool = false, sampleCount: Int = 60) {
         self.sampleCount = sampleCount
-        model = CPUModel(reader: PreviewCPUReader(coreCount: topology.coreCount, fails: fails), topology: topology)
+        model = CPUModel(
+            reader: PreviewCPUReader(coreCount: topology.coreCount, fails: fails), gpuReader: PreviewGPUReader(),
+            topology: topology)
         model.includeProcesses = true
     }
 
     var body: some View {
-        CPUDetailView(model: model, preferences: preferences)
+        CPUDetailView(model: model, preferences: preferences, showsGPU: true)
             .task {
                 for _ in 0..<sampleCount {
                     await model.sample()

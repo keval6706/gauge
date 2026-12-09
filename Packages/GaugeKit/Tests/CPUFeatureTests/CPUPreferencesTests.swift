@@ -55,3 +55,18 @@ import Testing
         #expect(CPUPreferences.topProcessCountChoices == [0, 3, 5, 10])
     }
 }
+
+@Suite @MainActor struct CPUGroupCoresPreferenceTests {
+    @Test func coresAreNotGroupedUntilTurnedOn() throws {
+        let (defaults, name) = try testDefaults()
+        defer { defaults.removePersistentDomain(forName: name) }
+        let preferences = CPUPreferences(defaults: defaults)
+        #expect(!preferences.groupsCoresByKind)
+        var changes = 0
+        preferences.onChange = { changes += 1 }
+        preferences.groupsCoresByKind = true
+        #expect(changes == 1)
+        #expect(defaults.object(forKey: "cpu.groupCores") as? Bool == true)
+        #expect(CPUPreferences(defaults: defaults).groupsCoresByKind)
+    }
+}

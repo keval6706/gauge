@@ -1,0 +1,77 @@
+import GaugeCore
+import SwiftUI
+
+/// One entry of the menu bar: an instance of a feature's menu bar item, with its own style
+/// and options, or a spacer. See ``MenuBarInstanceID``.
+@MainActor
+public struct MenuBarInstance: Identifiable {
+    /// What the instance shows.
+    public enum Content {
+        /// A copy of `item`, contributed by `feature`.
+        case item(MenuBarItem, feature: any Feature)
+        /// A blank gap.
+        case spacer
+        /// The Combined item, drawing several readings side by side (see ``CombinedLayout``).
+        case combined
+    }
+
+    /// The instance's id, also the key of its own settings.
+    public let id: String
+    public let content: Content
+    /// Whether it is in the menu bar now: its module is on and what it shows is present.
+    public let isShown: Bool
+
+    /// The id of the item this is a copy of (`"spacer"` for a spacer).
+    public var templateID: String { MenuBarInstanceID.templateID(of: id) }
+
+    /// The item this is a copy of; nil for a spacer.
+    public var item: MenuBarItem? {
+        if case .item(let item, _) = content { item } else { nil }
+    }
+
+    /// The feature the item belongs to; nil for a spacer.
+    public var feature: (any Feature)? {
+        if case .item(_, let feature) = content { feature } else { nil }
+    }
+
+    /// Whether this is a spacer.
+    public var isSpacer: Bool {
+        if case .spacer = content { true } else { false }
+    }
+
+    /// Whether this is the Combined item.
+    public var isCombined: Bool {
+        if case .combined = content { true } else { false }
+    }
+}
+
+/// Builds the menu bar's instances from the features and the saved settings, so the menu
+/// bar and Settings agree on what is shown and in which order.
+@MainActor
+public enum MenuBarLayout {
+    /// Every instance of every item of the available features (including those of modules
+    /// that are off and of devices that are away, which are not shown), then the spacers and,
+    /// while it is on, the Combined item (shown when it has a reading to draw), in
+    /// the saved menu bar order. Without a saved order they follow feature order, each
+    /// item's instances in the order they were added.
+    public static func instances(features: [any Feature], settings: SettingsStore) -> [MenuBarInstance] {
+        var instances: [MenuBarInstance] = []
+        for feature in features where feature.isAvailable {
+            let isModuleOn = settings.isModuleEnabled(feature.featureID)
+            for item in feature.menuBarItems {
+                for id in settings.instanceIDs(templateID: item.id, default: item.defaultEnabled) {
+                    instances.append(
+                        MenuBarInstance(
+                            id: id, content: .item(item, feature: feature), isShown: isModuleOn && item.isPresent))
+                }
+            }
+        }
+        instances += settings.spacerIDs.map { MenuBarInstance(id: $0, content: .spacer, isShown: true) }
+        if settings.isCombinedEnabled {
+            let hasReadings = !CombinedLayout.labelEntries(features: features, settings: settings).isEmpty
+            instances.append(
+                MenuBarInstance(id: MenuBarInstanceID.combinedID, content: .combined, isShown: hasReadings))
+        }
+        return MenuBarOrder.arrange(instances, id: \.id, savedOrder: settings.menuBarOrder)
+    }
+}

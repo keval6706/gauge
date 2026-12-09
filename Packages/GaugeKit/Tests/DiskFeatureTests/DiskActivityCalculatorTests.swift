@@ -39,3 +39,21 @@ import Testing
         #expect(diskRates(from: b, to: activity([drive(1, read: 200, written: 200)], at: 0)) == nil)
     }
 }
+
+@Suite struct DriveRatesTests {
+    @Test func ratesPerDriveSkipDiskImagesAndNewDrives() {
+        let rates = driveRates(
+            from: activity(
+                [drive(1, read: 0, written: 0), drive(3, read: 0, written: 0, location: .file)], at: 0),
+            to: activity(
+                [
+                    drive(1, read: 4_000_000, written: 2_000_000, bsdName: "disk0"),
+                    drive(2, read: 9, written: 9), drive(3, read: 9, written: 9, location: .file),
+                ], at: 2))
+        let expected = DriveRates(
+            id: 1, bsdName: "disk0", rates: DiskRates(readBytesPerSecond: 2_000_000, writeBytesPerSecond: 1_000_000))
+        #expect(rates == [expected])
+        let none = activity([drive(1, read: 0, written: 0)], at: 1)
+        #expect(driveRates(from: none, to: none).isEmpty)
+    }
+}

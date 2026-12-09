@@ -50,10 +50,26 @@ public protocol Feature: AnyObject, HistorySource {
     /// A Settings page of the feature's own, listed under Menu Bar Items when none of its
     /// items has a page (``MenuBarItem/hasSettingsPage``).
     var settingsPage: FeatureSettingsPage? { get }
+    /// The feature's dropdown layout, colours and apps row, shared by its dropdowns and
+    /// Edit Dropdown; nil when the dropdown can't be edited.
+    var dropdownCustomization: DropdownCustomization? { get }
+    /// The feature's block in the Combined dropdown, under the module's name. Defaults to
+    /// ``detailView`` drawn as a summary (`\.isDropdownSummary`): its first shown section, by
+    /// the user's Edit Dropdown layout, without its header.
+    var combinedSummary: AnyView { get }
     /// Begins sampling by subscribing to the shared sampler.
     func start(sampler: Sampler)
     /// Stops sampling and releases subscriptions.
     func stop()
+    /// Called when monitoring is paused (`true`) or resumed (`false`) while the feature runs.
+    /// Paused, the feature does nothing in the background beyond the shared sampler (which
+    /// the app stops): no timers, no lookups, no watchers. Resumed, it picks them up again
+    /// without forgetting what it knew. The app never starts a feature while paused.
+    func setPaused(_ paused: Bool)
+    /// Drops the previous sample that rates and deltas are measured from, so the first
+    /// sample after a pause starts afresh instead of averaging over the pause. Values shown
+    /// are kept.
+    func resetBaseline()
     /// Called when the detail view becomes visible.
     func detailDidOpen()
     /// Called when the detail view is dismissed.
@@ -82,6 +98,12 @@ extension Feature {
     /// Every item's Settings page shows the feature's dropdown rows.
     public func settingsView(for itemID: String) -> AnyView? { settingsView }
 
+    /// Nothing runs in the background beyond the shared sampler.
+    public func setPaused(_ paused: Bool) {}
+
+    /// No baseline to drop.
+    public func resetBaseline() {}
+
     /// The items never change on their own.
     public func observeMenuBarItems(_ onChange: @escaping @MainActor () -> Void) {}
 
@@ -90,6 +112,20 @@ extension Feature {
 
     /// No page of the feature's own.
     public var settingsPage: FeatureSettingsPage? { nil }
+
+    /// The detail view's first shown section; see ``DropdownSummary``.
+    public var combinedSummary: AnyView {
+        AnyView(detailView.environment(\.isDropdownSummary, true))
+    }
+
+    /// The dropdown can't be edited.
+    public var dropdownCustomization: DropdownCustomization? { nil }
+
+    /// The sections Edit Dropdown lists, in their default order; empty for no Edit Dropdown.
+    public var dropdownSections: [DropdownSection] { dropdownCustomization?.sections ?? [] }
+
+    /// The colours Edit Dropdown offers.
+    public var dropdownColors: [DropdownColorWell] { dropdownCustomization?.colorWells ?? [] }
 
     /// History is keyed by the feature's own id.
     public var historySourceID: FeatureID { Self.id }

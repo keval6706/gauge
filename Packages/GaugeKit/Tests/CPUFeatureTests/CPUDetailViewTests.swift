@@ -1,4 +1,5 @@
 import CoreGraphics
+import GaugeCore
 import GaugeUI
 import SystemKit
 import Testing
@@ -14,10 +15,46 @@ import Testing
     }
 
     @Test func visibleTilesFollowThePreferences() {
-        #expect(CPUDetailView.visibleTiles(showCores: true, topProcessCount: 5) == [.history, .cores, .processes])
-        #expect(CPUDetailView.visibleTiles(showCores: false, topProcessCount: 3) == [.history, .processes])
-        #expect(CPUDetailView.visibleTiles(showCores: true, topProcessCount: 0) == [.history, .cores])
-        #expect(CPUDetailView.visibleTiles(showCores: false, topProcessCount: 0) == [.history])
+        #expect(
+            CPUDetailView.visibleTiles(showCores: true, topProcessCount: 5) == [
+                .history, .loadAverage, .cores, .processes,
+            ])
+        #expect(
+            CPUDetailView.visibleTiles(showCores: false, topProcessCount: 3) == [.history, .loadAverage, .processes])
+        #expect(CPUDetailView.visibleTiles(showCores: true, topProcessCount: 0) == [.history, .loadAverage, .cores])
+        #expect(CPUDetailView.visibleTiles(showCores: false, topProcessCount: 0) == [.history, .loadAverage])
+    }
+
+    @Test func defaultSectionsAreTodaysTilesInTodaysOrder() {
+        #expect(CPUDropdown.sections.map(\.id) == ["graph", "gpu", "loadAverage", "cores", "processes", "apps"])
+        let order = DropdownLayout.visibleIDs(
+            DropdownLayout.merge(order: nil, hidden: [], sections: CPUDropdown.sections.map(\.layoutDefault)))
+        #expect(
+            CPUDetailView.visibleTiles(showCores: true, topProcessCount: 5, showsGPU: true, hasApps: true, order: order)
+                == [.history, .gpu, .loadAverage, .cores, .processes, .apps])
+    }
+
+    /// The Combined dropdown's block is the first section shown by the user's layout, skipping
+    /// one hidden or not on this Mac.
+    @Test func theCombinedSummaryIsTheFirstShownSection() {
+        let tiles = CPUDetailView.visibleTiles(
+            showCores: true, topProcessCount: 5, showsGPU: false, order: ["gpu", "cores", "graph"])
+        #expect(DropdownSummary.tiles(tiles, isSummary: true) == [.cores])
+        #expect(DropdownSummary.tiles(tiles, isSummary: false) == [.cores, .history])
+    }
+
+    @Test func hiddenSectionsAreLeftOutAndOrderIsKept() {
+        let tiles = CPUDetailView.visibleTiles(
+            showCores: true, topProcessCount: 5, showsGPU: true, hasApps: true,
+            order: ["processes", "graph", "apps", "loadAverage"])
+        #expect(tiles == [.processes, .history, .apps, .loadAverage])
+    }
+
+    @Test func conditionallyAbsentTilesStayAbsentWhateverTheLayout() {
+        let tiles = CPUDetailView.visibleTiles(
+            showCores: false, topProcessCount: 0, showsGPU: false, hasApps: false,
+            order: CPUDropdown.sections.map(\.id))
+        #expect(tiles == [.history, .loadAverage])
     }
 
     @Test func coresQualifierCountsEachGroup() {

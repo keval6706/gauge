@@ -1,6 +1,7 @@
 import GaugeCore
 import GaugeUI
 import SwiftUI
+import SystemKit
 
 /// Overall and per-core CPU load, plus the busiest processes.
 ///
@@ -25,32 +26,104 @@ public final class CPUMonitor: Feature {
     let model: CPUModel
     /// The dropdown's options, shared by the detail and settings views.
     let preferences: CPUPreferences
+    /// The dropdown's sections, colours and apps row, edited in Edit Dropdown.
+    public let dropdownCustomization: DropdownCustomization?
     private var subscription: SamplerSubscription?
     private var isDetailOpen = false
     private var freshness = HistoryFreshness()
+    /// Reads GPU utilisation; `nil` for no GPU.
+    let gpuReader: (any GPUReading)?
+    /// Whether the GPU has reported statistics; see ``hasGPU``.
+    private var foundGPU = false
+    /// When the GPU was last asked whether it reports statistics, while it hadn't.
+    private var gpuCheckedAt: ContinuousClock.Instant?
+    /// Where the menu bar's items and the Combined item are saved, to know whether one shows
+    /// the GPU.
+    private let settings: SettingsStore
+    /// The current time, for ``gpuRecheckInterval``; tests move it by hand.
+    private let now: @MainActor () -> ContinuousClock.Instant
+    /// Called when the items change on their own (the GPU found late).
+    private var onItemsChange: (@MainActor () -> Void)?
+    /// How long after a GPU that didn't answer it is asked again.
+    static let gpuRecheckInterval: Duration = .seconds(60)
 
-    /// Creates the feature. Pass a custom `reader` only in tests or previews.
-    public convenience init(reader: any CPUReading = SystemCPUReader()) {
-        self.init(reader: reader, preferences: CPUPreferences())
+    /// Creates the feature, reading the CPU and the GPU from the system.
+    public convenience init() {
+        self.init(reader: SystemCPUReader(), gpuReader: SystemGPUReader())
+    }
+
+    /// Creates the feature with custom readers, for tests and previews. Without a
+    /// `gpuReader` the GPU item, tile and chart don't appear.
+    public convenience init(reader: any CPUReading, gpuReader: (any GPUReading)? = nil) {
+        self.init(reader: reader, gpuReader: gpuReader, preferences: CPUPreferences())
     }
 
     /// Creates the feature with its options read from `preferences`.
-    init(reader: any CPUReading, preferences: CPUPreferences) {
-        self.model = CPUModel(reader: reader)
+    init(
+        reader: any CPUReading, gpuReader: (any GPUReading)? = nil, preferences: CPUPreferences,
+        settings: SettingsStore = SettingsStore(), now: @escaping @MainActor () -> ContinuousClock.Instant = { .now }
+    ) {
+        self.model = CPUModel(reader: reader, gpuReader: gpuReader)
+        self.gpuReader = gpuReader
+        self.settings = settings
+        self.now = now
         self.preferences = preferences
+        self.dropdownCustomization = CPUDropdown.customization(settings: settings)
         applyPreferences()
         // The pattern for Plan 2 features: the monitor owns the preferences and reacts to
         // changes that affect sampling through `onChange`; views observe them directly.
         preferences.onChange = { [weak self] in
             self?.preferencesDidChange()
         }
+        model.readsGPU = { [weak self] in self?.showsGPU ?? false }
     }
 
     /// CPU counters exist on every supported Mac.
     public var isAvailable: Bool { true }
 
-    /// A single "CPU" item showing total load, available in every menu bar style.
+    /// The "CPU" item showing total load in every menu bar style, the "Load Average" item
+    /// (off by default) showing the 1-minute load average, and on a Mac whose GPU reports
+    /// statistics the "GPU" item (off by default).
     public var menuBarItems: [MenuBarItem] {
+        [totalItem, loadItem] + (hasGPU ? [gpuItem] : [])
+    }
+
+    /// Whether the GPU reports statistics. Once it has, the answer stays, so the items don't
+    /// come and go; until then it is asked again at most every ``gpuRecheckInterval``, so a
+    /// first read that failed for a moment doesn't hide the GPU for the whole session.
+    var hasGPU: Bool {
+        if foundGPU { return true }
+        guard let gpuReader else { return false }
+        let current = now()
+        if let checked = gpuCheckedAt, current - checked < Self.gpuRecheckInterval { return false }
+        gpuCheckedAt = current
+        foundGPU = gpuReader.read() != nil
+        return foundGPU
+    }
+
+    /// Whether anything shows the GPU now: one of its items in the menu bar, a GPU reading
+    /// in the Combined item, or the open dropdown. Only then is it read (and recorded).
+    private var showsGPU: Bool {
+        let inMenuBar = !settings.instanceIDs(templateID: Self.gpuItemID, default: false).isEmpty
+        let inCombined =
+            settings.isCombinedEnabled && settings.combinedEntries.contains { $0.templateID == Self.gpuItemID }
+        return (isDetailOpen || inMenuBar || inCombined) && hasGPU
+    }
+
+    /// Reloads the items when a GPU missing so far answers.
+    public func observeMenuBarItems(_ onChange: @escaping @MainActor () -> Void) {
+        onItemsChange = onChange
+    }
+
+    /// Asks a GPU missing so far again (at most every ``gpuRecheckInterval``), reporting the
+    /// items changed when it answers.
+    private func recheckGPU() {
+        guard !foundGPU, gpuReader != nil, hasGPU else { return }
+        onItemsChange?()
+    }
+
+    /// The total-load item, shown by default.
+    private var totalItem: MenuBarItem {
         let item = MenuBarItem(
             id: "cpu", title: Self.displayName, caption: Self.displayName,
             summary: LocalizedStringResource("Total processor load across all cores.", bundle: .cpuFeature),
@@ -59,7 +132,55 @@ public final class CPUMonitor: Feature {
                 comparison: .above, range: 0.5...1, step: 0.05, defaultThreshold: 0.9, defaultEnabled: false),
             formatThreshold: { Formatters.percent($0) },
             reading: { [model] in Self.menuBarReading(model) })
-        return [item]
+        return item
+    }
+
+    /// The 1-minute load average item, off by default.
+    private var loadItem: MenuBarItem {
+        let title = LocalizedStringResource("Load Average", bundle: .cpuFeature)
+        return MenuBarItem(
+            id: Self.loadItemID, title: title, caption: LocalizedStringResource("Load", bundle: .cpuFeature),
+            summary: LocalizedStringResource(
+                "Runnable threads averaged over the last minute; the CPU is full at its core count.",
+                bundle: .cpuFeature),
+            symbolName: "chart.line.uptrend.xyaxis", tint: .indigo, defaultEnabled: false,
+            supportedStyles: [.value, .labelValue, .graph, .histogram],
+            warningRule: Self.loadWarningRule(coreCount: model.topology.coreCount),
+            formatThreshold: { $0.formatted(.number.precision(.fractionLength(1))) },
+            reading: { [model] in Self.loadReading(model) })
+    }
+
+    /// The Load Average item's id.
+    static let loadItemID = "cpu.load"
+
+    /// Red above a load the user picks between 1 and twice the core count, 1.5 × the core
+    /// count by default; off until turned on.
+    nonisolated static func loadWarningRule(coreCount: Int) -> WarningRule {
+        let cores = Double(max(coreCount, 1))
+        return WarningRule(
+            comparison: .above, range: 1...(2 * cores), step: 0.5, defaultThreshold: 1.5 * cores,
+            defaultEnabled: false)
+    }
+
+    /// The Load Average reading: the 1-minute load with two decimals, its history plotted
+    /// from 0 to the core count (or the recent peak, if higher).
+    static func loadReading(_ model: CPUModel) -> MenuBarReading {
+        let load = model.displayedLoadAverage?.oneMinute
+        let history = model.loadAverageHistory.elements.map(\.oneMinute)
+        let top = loadScaleTop(coreCount: model.topology.coreCount, history: history + (load.map { [$0] } ?? []))
+        return MenuBarReading(
+            valueText: load.map { formatLoad($0) }, fraction: load.map { min($0 / top, 1) },
+            history: history, historyRange: 0...top, warningValue: load)
+    }
+
+    /// The top of a load graph's scale: the core count, or the highest of `history` above it.
+    nonisolated static func loadScaleTop(coreCount: Int, history: [Double]) -> Double {
+        max(Double(max(coreCount, 1)), history.filter(\.isFinite).max() ?? 0)
+    }
+
+    /// A load average with two decimals, for example "2.41".
+    nonisolated static func formatLoad(_ load: Double) -> String {
+        load.formatted(.number.precision(.fractionLength(2)))
     }
 
     /// The menu bar reading for `model`: total load, its history, and the load fraction
@@ -73,11 +194,18 @@ public final class CPUMonitor: Feature {
 
     /// The popover detail view.
     public var detailView: AnyView {
-        AnyView(CPUDetailView(model: model, preferences: preferences))
+        AnyView(
+            CPUDetailView(
+                model: model, preferences: preferences, showsGPU: hasGPU, customization: dropdownCustomization))
     }
 
     /// The dropdown options: whether to show cores and how many top processes.
     public var settingsView: AnyView? { AnyView(CPUSettingsView(preferences: preferences)) }
+
+    /// The dropdown options appear once, under the total-load item.
+    public func settingsView(for itemID: String) -> AnyView? {
+        itemID == Self.loadItemID || itemID == Self.gpuItemID ? nil : settingsView
+    }
 
     /// "Open Activity Monitor…".
     public var menuItems: [DropdownMenuItem] {
@@ -95,23 +223,34 @@ public final class CPUMonitor: Feature {
         let chart = HistoryChartSpec(
             id: "cpu", title: Self.displayName, layout: .lines([total]), scale: .fixed(0...1),
             format: { Formatters.percent($0) })
-        return [chart]
+        let load = HistoryLine(
+            seriesKey: "cpu.load1", label: LocalizedStringResource("1 min", bundle: .cpuFeature),
+            color: GaugeColor.userLoad)
+        let loadChart = HistoryChartSpec(
+            id: Self.loadItemID, title: LocalizedStringResource("Load Average", bundle: .cpuFeature),
+            layout: .lines([load]), scale: .peak(floor: Double(max(model.topology.coreCount, 1))),
+            format: { Self.formatLoad($0) })
+        return [chart, loadChart] + (hasGPU ? [gpuChart] : [])
     }
 
-    /// The total load once per sample; nothing while stopped, stale, unavailable or still on the baseline.
+    /// The total load, the 1-minute load average and GPU utilisation once per sample; nothing while stopped,
+    /// stale, unavailable or still on the baseline.
     public func historyValues() -> [HistoryValue] {
         guard subscription != nil, model.status == .ok, let total = model.load?.total,
             freshness.isFresh(model.sampleStamp)
         else { return [] }
-        return [HistoryValue("cpu.total", total)]
+        let load = model.loadAverage.map { [HistoryValue("cpu.load1", $0.oneMinute)] } ?? []
+        let gpu = model.gpu.map { [HistoryValue(Self.gpuItemID, $0.deviceUtilization)] } ?? []
+        return [HistoryValue("cpu.total", total)] + load + gpu
     }
 
     /// Samples on every tick of `sampler`, starting right away from a fresh baseline.
     /// Calling it again replaces the previous subscription.
     public func start(sampler: Sampler) {
         model.reset()
-        subscription = sampler.subscribe { [weak model] in
+        subscription = sampler.subscribe { [weak self, weak model] in
             await model?.sample()
+            self?.recheckGPU()
         }
         sampleNow()
     }
@@ -120,6 +259,11 @@ public final class CPUMonitor: Feature {
     public func stop() {
         subscription?.cancel()
         subscription = nil
+    }
+
+    /// Measures the next load from the next sample, not from the one before a pause.
+    public func resetBaseline() {
+        model.reset()
     }
 
     /// Starts collecting per-process times while the detail view is visible, unless the

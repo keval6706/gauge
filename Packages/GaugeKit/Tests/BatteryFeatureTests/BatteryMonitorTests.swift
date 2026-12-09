@@ -93,6 +93,8 @@ private func deviceDefaults() -> UserDefaults {
         #expect(item.id == "battery.device.\(BluetoothReportFixture.budsAddress)")
         #expect(item.isPresent)
         #expect(item.hasSettingsPage == false)
+        // The device's own name, never looked up in a string catalog.
+        #expect(item.title.table == LocalizedStringResource.verbatimTable)
         #expect(item.supportedStyles == [.value])
         #expect(item.defaultEnabled == false)
         #expect(item.reading().valueText == Formatters.percent(0.67))
@@ -152,7 +154,8 @@ private func deviceDefaults() -> UserDefaults {
                 == "x-apple.systempreferences:com.apple.Battery-Settings.extension")
         #expect(monitor.menuItems.map(\.id) == ["batterySettings"])
         #expect(String(localized: monitor.menuItems[0].title) == "Open Battery Settings…")
-        #expect(monitor.settingsView == nil)
+        #expect(monitor.settingsView != nil)
+        #expect(monitor.settingsView(for: "battery.device.00:11:22:33:44:55") == nil)
     }
 
     @Test func startSamplesImmediatelyAndStopCancels() async {

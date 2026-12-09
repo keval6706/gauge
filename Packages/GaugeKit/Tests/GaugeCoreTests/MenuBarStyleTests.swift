@@ -5,9 +5,9 @@ import Testing
 @Suite struct MenuBarStyleTests {
     @Test func rawValuesStayStable() {
         #expect(
-            MenuBarStyle.allCases.map(\.rawValue) == ["value", "labelValue", "graph", "ring", "bar"]
+            MenuBarStyle.allCases.map(\.rawValue) == ["value", "labelValue", "graph", "ring", "bar", "histogram"]
         )
         #expect(MenuBarStyle(rawValue: "value") == .value)
-        #expect(MenuBarStyle.allCases.filter(\.showsOptionalValue) == [.graph, .ring, .bar])
+        #expect(MenuBarStyle.allCases.filter(\.showsOptionalValue) == [.graph, .ring, .bar, .histogram])
     }
 }

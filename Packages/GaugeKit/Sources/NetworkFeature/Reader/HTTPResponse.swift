@@ -1,6 +1,6 @@
 import Foundation
 
-/// A minimal HTTP/1.1 response parser and request builder for ``FreeIPAPIClient``.
+/// A minimal HTTP/1.1 response parser and request builder for the public-address clients.
 ///
 /// It reads one response from a connection the server closes: the status line, the
 /// headers, and a body sized by `Content-Length`, sent in chunks, or running to the end.
@@ -18,11 +18,11 @@ struct HTTPResponse: Equatable {
     private static let maxHeadBytes = 16_384
 
     /// A GET for `path` on `host` that asks the server to close the connection afterwards.
-    static func request(host: String, path: String, userAgent: String) -> Data {
-        let lines = [
-            "GET \(path) HTTP/1.1", "Host: \(host)", "Connection: close", "Accept: application/json",
-            "User-Agent: \(userAgent)",
-        ]
+    ///
+    /// It carries nothing that identifies the Mac, the user or the app: no cookies, no
+    /// User-Agent, no other headers beyond `Accept`.
+    static func request(host: String, path: String) -> Data {
+        let lines = ["GET \(path) HTTP/1.1", "Host: \(host)", "Connection: close", "Accept: application/json"]
         return Data((lines.joined(separator: "\r\n") + "\r\n\r\n").utf8)
     }
 

@@ -57,6 +57,36 @@ The public `IOHIDEventSystemClientCreateSimpleClient` was tried as a replacement
 
 **If it changes.** A missing property skips that accessory. A report that fails, times out or doesn't parse is dropped: accessories stay, with their remembered names, and AirPods disappear until a report works. Nothing crashes.
 
+## GPU utilisation (undocumented registry keys)
+
+**What.** The `PerformanceStatistics` dictionary property of `IOAccelerator` services in the IOKit registry, read with the public `IOServiceGetMatchingServices`, `IOServiceMatching("IOAccelerator")` and `IORegistryEntryCreateCFProperty`. Gauge reads its `Device Utilization %` value (required) and `Renderer Utilization %` and `Tiler Utilization %` (when present), plus the accelerator's `model` (for example "Apple M4 Max") and `gpu-core-count` properties. No private symbol and no permission are involved. On an M4 Max (December 2026, macOS 27.2) all of them sit on the one `AGXAcceleratorG16X` entry; `Device Utilization %` read 0 at idle and 98–99 under a Metal compute load (renderer 88–89, tiler 7–9), and fell back to 0 when it ended.
+
+**Why.** No public API reports how busy the GPU is. Metal exposes per-command-buffer timings of the app's own work, not system-wide utilisation.
+
+**Where.** `Packages/GaugeKit/Sources/SystemKit/GPU/GPUStatistics.swift` (`GPURegistry.read()`), called by `SystemGPUReader` in `CPUFeature`. Parsing is a pure function (`GPURegistry.statistics(from:)`) that ignores values of the wrong type, rejects non-finite numbers, clamps percentages to 0…100, and, if several accelerators report statistics, takes the busiest (the first of equally busy ones).
+
+**If it changes.** If no accelerator has a numeric `Device Utilization %`, `GPURegistry.read()` returns `nil`: the GPU item, the CPU dropdown's GPU tile and the GPU history chart are not offered (the CPU feature asks once, when its items are first built). A missing model or core count only shortens the tile's context line. Nothing crashes.
+
+## Per-process network traffic (nettop output)
+
+**What.** The CSV printed by `/usr/bin/nettop -P -L 2 -J bytes_in,bytes_out -x -t external -d -s 1`. The flags are documented in `man nettop`; the CSV layout is not: a header line `,bytes_in,bytes_out,` before each sample, then one `name.pid,bytes_in,bytes_out,` row per process, the name cut to 15 characters by the kernel. With `-d` the second sample holds the change over one second. It needs no privilege and lists every user's processes (checked December 2026, macOS 27.2).
+
+**Why.** No public API reports network traffic per process; the kernel's socket statistics behind nettop are reached through a private framework, which Gauge doesn't use.
+
+**Where.** `Packages/GaugeKit/Sources/SystemKit/Network/NetworkProcessReport.swift` runs it with `BluetoothReport`'s runner (5 s timeout, then terminate and, a second later, SIGKILL), only while the Network dropdown is open, never on the main actor. `Packages/GaugeKit/Sources/NetworkFeature/Reader/NetworkProcessReading.swift` (`NettopParser`) reads the last sample, taking the two numbers from the right and the pid after the last dot, so names with commas or dots survive.
+
+**If it changes.** Rows that don't parse are skipped; output that doesn't parse gives an empty list ("No network activity"). A run that fails or times out keeps the last list, dimmed, then shows "—". Nothing crashes.
+
+## APFS volume roles (undocumented registry key)
+
+**What.** The `Role` property of an APFS volume's `IOMedia` entry in the IOKit registry, an array of strings such as `("System")`, `("Data")`, `("Preboot")`, `("Recovery")`, `("VM")`, `("Update")`, `("xART")` or `("Hardware")`, read with the public `DADiskCopyIOMedia` and `IORegistryEntryCreateCFProperty`. Volumes the user creates have none. No private symbol and no permission are involved (checked December 2026, macOS 27.2, M4 Max).
+
+**Why.** Disk Arbitration lists the system's own APFS volumes (the sealed System volume, Recovery, Update…) as mountable but unmounted. The Disk dropdown's Not Mounted section would otherwise list them; no public API says which volumes macOS keeps unmounted on purpose.
+
+**Where.** `Packages/GaugeKit/Sources/SystemKit/Storage/DiskArbitrationInventory.swift` reads it in the Disk Arbitration callbacks into `DiskDescription.apfsRoles`; `VolumeList.unmounted(_:)` in `DiskFeature` leaves out volumes with any role.
+
+**If it changes.** A missing or unreadable property reads as no role, so system volumes would show under Not Mounted (off by default). Nothing crashes.
+
 ## Probing
 
 `swift run --package-path Packages/GaugeKit sensor-probe` lists SMC keys with their type and value, and `--hid` lists the HID temperature sensors.

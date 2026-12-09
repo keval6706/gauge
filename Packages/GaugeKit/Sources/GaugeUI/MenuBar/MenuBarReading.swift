@@ -24,6 +24,20 @@ public struct MenuBarReading: Sendable, Equatable {
     /// A short state VoiceOver reads after the value, for example "charging"; `nil` reads
     /// the value alone. Already localized.
     public var spokenStatus: String?
+    /// Two on/off indicators drawn as stacked dots in place of the value text (memory
+    /// paging in and out); `nil` for items with a value. ``valueText`` is then only what
+    /// VoiceOver reads, for example "Paging in, not paging out".
+    public var activity: MenuBarActivity?
+    /// Which of the symbol and the value text Symbol & Value draws: both by default; the
+    /// symbol alone (the value text is then only spoken) or the text alone.
+    public var valueLayout: MenuBarValueLayout
+    /// Whether to dim the symbol and text although there is a value, for an "off" state
+    /// such as a VPN that isn't connected.
+    public var isDimmed: Bool
+    /// What VoiceOver reads in place of ``valueText`` when the shown text doesn't speak
+    /// well, such as a flag emoji read as its country's name; `nil` reads ``valueText``.
+    /// Already localized.
+    public var spokenValue: String?
 
     /// Creates a reading.
     public init(
@@ -35,7 +49,11 @@ public struct MenuBarReading: Sendable, Equatable {
         pair: MenuBarPair? = nil,
         symbolName: String? = nil,
         symbolOverlay: MenuBarSymbolOverlay? = nil,
-        spokenStatus: String? = nil
+        spokenStatus: String? = nil,
+        activity: MenuBarActivity? = nil,
+        valueLayout: MenuBarValueLayout = .symbolAndText,
+        isDimmed: Bool = false,
+        spokenValue: String? = nil
     ) {
         self.valueText = valueText
         self.fraction = fraction
@@ -46,6 +64,10 @@ public struct MenuBarReading: Sendable, Equatable {
         self.symbolName = symbolName
         self.symbolOverlay = symbolOverlay
         self.spokenStatus = spokenStatus
+        self.activity = activity
+        self.valueLayout = valueLayout
+        self.isDimmed = isDimmed
+        self.spokenValue = spokenValue
     }
 
     /// Whether there is a live value.
@@ -90,4 +112,28 @@ public struct MenuBarPair: Sendable, Equatable {
         self.bottom = bottom
         self.reservedValueTexts = reservedValueTexts
     }
+}
+
+/// Two on/off indicators, such as memory paging in (top) and out (bottom).
+public struct MenuBarActivity: Sendable, Equatable {
+    /// Whether the upper indicator is on (filled).
+    public var top: Bool
+    /// Whether the lower indicator is on (filled).
+    public var bottom: Bool
+
+    /// Creates an activity pair.
+    public init(top: Bool, bottom: Bool) {
+        self.top = top
+        self.bottom = bottom
+    }
+}
+
+/// What the Symbol & Value style draws of an item.
+public enum MenuBarValueLayout: Sendable, Equatable {
+    /// The symbol, then the value text.
+    case symbolAndText
+    /// The symbol alone; the value text is only spoken.
+    case symbolOnly
+    /// The value text alone, without the item's symbol.
+    case textOnly
 }

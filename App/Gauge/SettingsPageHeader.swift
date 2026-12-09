@@ -14,6 +14,10 @@ struct SettingsPageAppearance {
         title: Text("General"), symbolName: "gearshape", tint: .gray,
         description: Text("Startup, menu bar order, refresh rate, units and updates."))
 
+    static let combined = SettingsPageAppearance(
+        title: Text("Combined"), symbolName: "rectangle.split.3x1", tint: .indigo,
+        description: Text("One menu bar item that shows several readings side by side. Saves room next to the notch."))
+
     static let about = SettingsPageAppearance(
         title: Text("About"), symbolName: "info.circle", tint: .gray,
         description: Text("Version, licence, source code and updates."))
@@ -26,6 +30,18 @@ struct SettingsPageAppearance {
             title: Text(item.title), symbolName: item.symbolName,
             tint: tint(itemID: item.id) ?? item.tint,
             description: description(itemID: item.id) ?? Text(item.summary))
+    }
+
+    /// A module's page: the feature's name and symbol, with the app's colour and
+    /// description for it.
+    static func module(_ feature: any Feature) -> SettingsPageAppearance {
+        let id = feature.featureID.rawValue
+        return SettingsPageAppearance(
+            title: Text(type(of: feature).displayName), symbolName: type(of: feature).symbolName,
+            tint: moduleTint(featureID: id) ?? feature.settingsPage?.tint ?? .gray,
+            description: moduleDescription(featureID: id)
+                ?? feature.settingsPage.map { Text($0.summary) }
+                ?? Text(verbatim: ""))
     }
 
     /// A feature's own page, drawn from what the feature gives.
@@ -43,6 +59,29 @@ struct SettingsPageAppearance {
         case "temperature", "fans": .orange
         case "network": .purple
         case "disk": .gray
+        default: nil
+        }
+    }
+
+    private static func moduleTint(featureID: String) -> Color? {
+        switch featureID {
+        case "cpu": .blue
+        case "memory", "battery": .green
+        case "sensors": .orange
+        case "network": .purple
+        case "disk": .gray
+        default: nil
+        }
+    }
+
+    private static func moduleDescription(featureID: String) -> Text? {
+        switch featureID {
+        case "cpu": Text("Processor load, cores and the busiest processes.")
+        case "memory": Text("Memory use, pressure and the busiest processes.")
+        case "sensors": Text("Temperatures, fan speeds and when they turn red.")
+        case "network": Text("Upload and download speeds.")
+        case "disk": Text("Startup disk space and mounted volumes.")
+        case "battery": Text("Charge level, health, time remaining and Bluetooth devices.")
         default: nil
         }
     }

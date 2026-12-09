@@ -2,15 +2,17 @@ import AppKit
 import GaugeCore
 import GaugeUI
 import SwiftUI
+import SystemKit
 import os
 
 /// Network download and upload rates across Wi-Fi and Ethernet, plus each adapter's
 /// address and the totals for this session.
 ///
 /// Everything is read locally (`getifaddrs`, SystemConfiguration, CoreWLAN). The one
-/// exception is opt-in: with "Show public IP address" on, opening the dropdown asks
-/// freeipapi.com for the public IPv4 and IPv6 addresses, and api64.ipify.org for the IPv6
-/// address only when freeipapi.com can't answer (see ``PublicAddressModel``).
+/// exception is opt-in: with "Show public IP address" on, the chosen service (freeipapi.com
+/// by default, see ``PublicAddressService``) is asked for the public IPv4 and IPv6
+/// addresses every 10 minutes and after a network change while the feature runs, and when
+/// the dropdown opens (see ``PublicAddressRefresher`` and ``PublicAddressModel``).
 public final class NetworkMonitor: Feature {
     /// Stable identifier, `"network"`.
     public static let id: FeatureID = "network"
@@ -28,24 +30,38 @@ public final class NetworkMonitor: Feature {
     let model: NetworkModel
     /// The dropdown's options, shared by the detail and settings views.
     let preferences: NetworkPreferences
+    /// The dropdown's sections, colours and apps row, edited in Edit Dropdown.
+    public let dropdownCustomization: DropdownCustomization?
     private let locationAccess: any LocationAccess
-    /// The public-address lookups, made only while the dropdown is open and the option is on.
+    /// The public-address lookups, made only while the option is on.
     let publicAddresses: PublicAddressModel
+    /// Keeps the public address current while the feature runs with the option on.
+    let refresher: PublicAddressRefresher
+    /// Makes the client for a service; tests answer with a fake.
+    let makeProvider: @MainActor (PublicAddressService) -> any PublicAddressProviding
+    /// The service as last seen, so switching services is noticed.
+    var usedService: PublicAddressService
+    /// The routing state and its changes, watched while the feature runs.
+    let localNetwork: LocalNetworkModel
+    /// The busiest processes, sampled only while the dropdown is open.
+    let processes: NetworkProcessModel
     /// Whether the dropdown is open.
-    private var isDetailOpen = false
+    var isDetailOpen = false
+    /// Whether monitoring is paused: nothing is looked up or watched until it resumes.
+    var isPaused = false
     /// The public address option as last seen.
-    private var showedPublicAddress: Bool
-    private var subscription: SamplerSubscription?
+    var showedPublicAddress: Bool
+    var subscription: SamplerSubscription?
     /// Lets history take each sample once.
     private var historyFreshness = HistoryFreshness()
     /// The Wi-Fi name option as last seen, so a change to it (not to another option) is noticed.
     private var showedWiFiName: Bool
     private let logger = Log.logger(category: "network")
 
-    /// Creates the feature. Pass a custom `reader` or `publicAddress` only in tests or previews.
+    /// Creates the feature. Pass a custom `reader` or `publicAddress` (answering for every
+    /// service) only in tests or previews; `nil` asks the service chosen in Settings.
     public convenience init(
-        reader: any NetworkReading = SystemNetworkReader(),
-        publicAddress: any PublicAddressProviding = FallbackPublicAddress.standard
+        reader: any NetworkReading = SystemNetworkReader(), publicAddress: (any PublicAddressProviding)? = nil
     ) {
         self.init(
             reader: reader, preferences: NetworkPreferences(), locationAccess: SystemLocationAccess(),
@@ -55,12 +71,29 @@ public final class NetworkMonitor: Feature {
     /// Creates the feature with its options, Location access and public-address seam injected.
     init(
         reader: any NetworkReading, preferences: NetworkPreferences, locationAccess: any LocationAccess,
-        publicAddress: any PublicAddressProviding
+        publicAddress: (any PublicAddressProviding)?,
+        changeWatcher: any NetworkChangeWatching = NetworkChangeWatcher(),
+        configurationReader: any NetworkConfigurationReading = SystemNetworkConfigurationReader(),
+        scheduler: any RefreshScheduling = TaskRefreshScheduler(),
+        processReader: any NetworkProcessReading = SystemNetworkProcessReader(),
+        settings: SettingsStore = SettingsStore()
     ) {
         self.model = NetworkModel(reader: reader)
+        self.dropdownCustomization = NetworkDropdown.customization(settings: settings)
+        self.processes = NetworkProcessModel(reader: processReader)
+        let events = NetworkEvents()
+        self.localNetwork = LocalNetworkModel(watcher: changeWatcher, reader: configurationReader, events: events)
         self.preferences = preferences
         self.locationAccess = locationAccess
-        self.publicAddresses = PublicAddressModel(provider: publicAddress)
+        let makeProvider: @MainActor (PublicAddressService) -> any PublicAddressProviding = { service in
+            publicAddress ?? service.makeProvider()
+        }
+        self.makeProvider = makeProvider
+        self.usedService = preferences.publicAddressService
+        let publicAddresses = PublicAddressModel(
+            provider: makeProvider(preferences.publicAddressService), now: { [scheduler] in scheduler.now })
+        self.publicAddresses = publicAddresses
+        self.refresher = PublicAddressRefresher(model: publicAddresses, scheduler: scheduler, events: events)
         self.showedWiFiName = preferences.showWiFiName
         self.showedPublicAddress = preferences.showPublicAddress
         preferences.onChange = { [weak self] in
@@ -69,57 +102,40 @@ public final class NetworkMonitor: Feature {
         model.onSnapshot = { [weak self] snapshot in
             self?.snapshotDidArrive(snapshot)
         }
+        model.countedInterface = { [preferences, localNetwork] in
+            guard !preferences.addsAllInterfaces else { return nil }
+            return preferences.rateInterface ?? localNetwork.configuration?.primaryInterface
+        }
+        // Location is asked about only while the Wi-Fi name is on.
+        localNetwork.isWiFiNameReadable = { [preferences, locationAccess] in
+            preferences.showWiFiName && locationAccess.isAuthorized
+        }
     }
 
     /// Interface counters exist on every supported Mac.
     public var isAvailable: Bool { true }
 
-    /// A single "Network" item showing ↓/↑ rates, available in every menu bar style.
-    public var menuBarItems: [MenuBarItem] {
-        let item = MenuBarItem(
-            id: "network", title: Self.displayName, caption: Self.displayName,
-            summary: LocalizedStringResource(
-                "Download and upload rates across Wi-Fi and Ethernet.", bundle: .networkFeature),
-            symbolName: Self.symbolName, tint: .blue, defaultEnabled: true,
-            warningRule: nil,
-            formatThreshold: { RateFormat.rate($0) },
-            reading: { [model] in Self.menuBarReading(model) })
-        return [item]
-    }
-
-    /// The menu bar reading for `model`: ↓ download over ↑ upload, each as a fraction of
-    /// the chart's peak. The single value, meter and graph use the larger direction
-    /// (native-ui spec: a single value shows the larger rate). Never a warning.
-    static func menuBarReading(_ model: NetworkModel) -> MenuBarReading {
-        let usage = model.displayedUsage
-        let peak = model.chartPeak
-        let pair = MenuBarPair(
-            top: half(symbol: "arrow.down", label: "Download", rate: usage?.download, peak: peak),
-            bottom: half(symbol: "arrow.up", label: "Upload", rate: usage?.upload, peak: peak),
-            reservedValueTexts: RateFormat.steadyWidthTexts())
-        let history = zip(model.downloadHistory.elements, model.uploadHistory.elements).map { max($0, $1) }
-        return MenuBarReading(
-            valueText: usage.map { RateFormat.rate(max($0.download, $0.upload)) },
-            fraction: usage.map { max($0.download, $0.upload) / peak },
-            history: history, historyRange: 0...peak, warningValue: nil, pair: pair)
-    }
-
-    private static func half(
-        symbol: String, label: String.LocalizationValue, rate: Double?, peak: Double
-    ) -> MenuBarPair.Half {
-        MenuBarPair.Half(
-            symbol: symbol, label: LocalizedStringResource(label, bundle: .networkFeature),
-            valueText: rate.map { RateFormat.rate($0) }, fraction: rate.map { $0 / peak })
-    }
-
     /// The popover detail view.
     public var detailView: AnyView {
-        AnyView(NetworkDetailView(model: model, preferences: preferences, publicAddresses: publicAddresses))
+        AnyView(
+            NetworkDetailView(
+                model: model, preferences: preferences, publicAddresses: publicAddresses, localNetwork: localNetwork,
+                processes: processes, customization: dropdownCustomization))
     }
 
-    /// The dropdown options: inactive adapters and the Wi-Fi name, with a note when Location is off.
+    /// The options: how rates are counted and written, the adapters listed, the Wi-Fi name
+    /// (with a note when Location is off), and the public address and its service.
     public var settingsView: AnyView? {
-        AnyView(NetworkSettingsView(preferences: preferences, locationAccess: locationAccess))
+        AnyView(
+            Group {
+                NetworkRateSettingsView(preferences: preferences, ports: model.latest?.ports ?? [])
+                NetworkSettingsView(preferences: preferences, locationAccess: locationAccess)
+            })
+    }
+
+    /// The options appear once, under the Network item.
+    public func settingsView(for itemID: String) -> AnyView? {
+        itemID == "network" ? settingsView : nil
     }
 
     /// "Open Network Settings…".
@@ -171,60 +187,68 @@ public final class NetworkMonitor: Feature {
         subscription = sampler.subscribe { [weak model] in
             await model?.sample()
         }
+        localNetwork.start()
+        updateRefresher()
         sampleNow()
     }
 
-    /// Stops sampling.
+    /// Stops sampling and watching for network changes.
     public func stop() {
         subscription?.cancel()
         subscription = nil
+        localNetwork.stop()
+        refresher.setActive(false)
     }
 
-    /// Reads Wi-Fi state while the detail view is visible, samples at once and, with the
-    /// option on, looks up the public addresses not yet cached for this network.
+    /// Paused, stops the public-address refresher, the routing watcher and an open
+    /// dropdown's process sampling; resumed, starts them again, keeping the public address,
+    /// its country and the routing state from before.
+    public func setPaused(_ paused: Bool) {
+        isPaused = paused
+        refresher.setPaused(paused)
+        localNetwork.setPaused(paused)
+        if paused {
+            processes.close()
+        } else if isDetailOpen {
+            processes.open()
+        }
+    }
+
+    /// Measures the next rates from the next sample, not from the one before the pause.
+    public func resetBaseline() {
+        model.reset()
+    }
+
+    /// Reads Wi-Fi state and the busiest processes while the detail view is visible, samples
+    /// at once and, with the option on, looks up the public addresses not yet cached for
+    /// this network.
     public func detailDidOpen() {
         model.includeWiFi = true
         isDetailOpen = true
+        processes.open()
         sampleNow()
         if preferences.showPublicAddress {
             publicAddresses.open(network: model.latest.map(NetworkIdentity.init))
         }
     }
 
-    /// Stops reading Wi-Fi state, which is only shown in the detail view, and cancels
-    /// public-address lookups in flight.
+    /// Stops reading Wi-Fi state and processes, which are only shown in the detail view.
     public func detailDidClose() {
         model.includeWiFi = false
         isDetailOpen = false
+        processes.close()
         publicAddresses.close()
-    }
-
-    /// Lets the public addresses notice a network change; they refetch only while open.
-    private func snapshotDidArrive(_ snapshot: NetworkSnapshot) {
-        guard preferences.showPublicAddress else { return }
-        publicAddresses.observe(network: NetworkIdentity(snapshot), isOpen: isDetailOpen)
     }
 
     /// Asks for Location permission, the only path that does, when the user has just
     /// turned on the Wi-Fi name and the app isn't yet allowed to read it.
     private func preferencesDidChange() {
         publicAddressOptionDidChange()
+        publicAddressServiceDidChange()
         let turnedOn = preferences.showWiFiName && !showedWiFiName
         showedWiFiName = preferences.showWiFiName
         guard turnedOn, !locationAccess.isAuthorized else { return }
         locationAccess.requestAccess()
-    }
-
-    /// Looks up the public addresses when the option is turned on with the dropdown open,
-    /// and forgets them when it is turned off.
-    private func publicAddressOptionDidChange() {
-        guard preferences.showPublicAddress != showedPublicAddress else { return }
-        showedPublicAddress = preferences.showPublicAddress
-        if !showedPublicAddress {
-            publicAddresses.reset()
-        } else if isDetailOpen {
-            publicAddresses.open(network: model.latest.map(NetworkIdentity.init))
-        }
     }
 
     /// Opens the Network pane, or System Settings itself when the pane URL is refused.

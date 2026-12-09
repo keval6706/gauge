@@ -9,6 +9,10 @@ struct CPUSettingsView: View {
         Toggle(isOn: $preferences.showCores) {
             Text("Show cores", bundle: .module)
         }
+        Toggle(isOn: $preferences.groupsCoresByKind) {
+            Text("Group cores as Performance and Efficiency", bundle: .module)
+        }
+        .disabled(!preferences.showCores)
         SettingsPicker(selection: $preferences.topProcessCount) {
             ForEach(CPUPreferences.topProcessCountChoices, id: \.self) { count in
                 choiceLabel(count).tag(count)

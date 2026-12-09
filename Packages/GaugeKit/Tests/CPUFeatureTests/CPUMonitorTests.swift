@@ -39,13 +39,13 @@ import Testing
         #expect(monitor.model.includeProcesses == false)
     }
 
-    @Test func contributesOneCPUItemInEveryStyle() {
+    @Test func contributesACPUItemInEveryStyleAndALoadItem() {
         let monitor = CPUMonitor(reader: FakeCPUReader([]))
         #expect(CPUMonitor.id == "cpu")
         #expect(CPUMonitor.symbolName == "cpu")
         // Resolved from the module's string catalog, not the app's.
         #expect(String(localized: CPUMonitor.displayName) == "CPU")
-        #expect(monitor.menuBarItems.map(\.id) == ["cpu"])
+        #expect(monitor.menuBarItems.map(\.id) == ["cpu", "cpu.load"])
         let item = monitor.menuBarItems.first
         #expect(item?.supportedStyles == MenuBarStyle.allCases)
         #expect(
@@ -118,6 +118,21 @@ import Testing
         #expect(!monitor.model.hasBaseline)
         #expect(await waitUntil { reader.readCount == 2 })
         monitor.stop()
+    }
+
+    /// After a pause the next load is measured afresh, not over the pause; the last load stays.
+    @Test func resetBaselineDropsTheBaselineKeepingTheLoad() async {
+        let reader = FakeCPUReader([
+            .success(snapshot(busy: 0, idle: 0, at: 0)), .success(snapshot(busy: 50, idle: 50, at: 1)),
+        ])
+        let monitor = CPUMonitor(reader: reader)
+        await monitor.model.sample()
+        await monitor.model.sample()
+        let load = monitor.model.load
+        #expect(load != nil)
+        monitor.resetBaseline()
+        #expect(!monitor.model.hasBaseline)
+        #expect(monitor.model.load == load)
     }
 
     @Test func openingTheDetailSamplesProcessesImmediately() async {

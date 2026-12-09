@@ -85,6 +85,7 @@ Work through it in this order:
 | `var detailView: AnyView` | Popover content: a `DropdownContainer`. |
 | `var settingsView: AnyView?` | Optional rows for the feature's "Dropdown" settings group; `nil` if none. Return bare rows: `Toggle`s, `SettingsPicker`s (not bare `Picker`s) and `LabeledContent`s. Each top-level view, including each view a `ForEach` expands into, becomes one row of the page's "Dropdown" `Section` in a grouped `Form`, so do not wrap them in a `Form`, `Section` or stack: the Settings page owns the section and its header. |
 | `var menuItems: [DropdownMenuItem]` | Commands under the tiles, such as "Open Activity Monitor…". Defaults to none. The app appends its own "Gauge Settings…". |
+| `var dropdownCustomization: DropdownCustomization?` | The dropdown's sections, colours and apps row for Edit Dropdown (see [Edit Dropdown](#edit-dropdown)). Defaults to `nil`: no Edit Dropdown button. `dropdownSections` and `dropdownColors` read from it. |
 | `var historyCharts: [HistoryChartSpec]` | Optional. The charts the history window shows for this feature. Defaults to none. |
 | `func historyValues() -> [HistoryValue]` | Optional. The values to record this tick. Defaults to none. |
 | `func start(sampler:)` / `stop()` | Begin and end sampling. |
@@ -150,6 +151,10 @@ Every popover is a `DropdownContainer` (320 pt wide, as tall as its content, cap
 5. **Menu items.** Return `DropdownMenuItem`s from `menuItems`; the app renders them as `MenuItemRow`s. The optional `shortcut: KeyboardShortcut?` is shown on the right and bound while the dropdown is open. End a title with "…" if it opens another window or app.
 
 Tiles must not add their own shadows, borders or backgrounds; `Tile` supplies the quaternary fill, corner radius and padding.
+
+### Edit Dropdown
+
+To let users show, hide and reorder tiles and change colours, describe them in a `<Name>Dropdown` enum (see `CPUDropdown`): one `DropdownSection` per tile, in today's order, ending with `DropdownSection.apps`; one `DropdownColorWell` per graph colour drawn from `GaugeColor`, plus `.sectionTitles`; and the default apps row. Create the `DropdownCustomization` in the monitor's `init` and return it from `dropdownCustomization`. In the detail view, give `TileKind` the section ids as raw values, filter `customization.visibleSectionIDs` through a `visibleTiles` helper that still leaves out tiles with nothing to show, render `.apps` as `DropdownAppsTile`, set `.environment(\.dropdownPalette, ...)` on the container, and read colours with `palette.color(well)`. Section ids and well ids are saved, so never change them once shipped. A feature without a customization gets no Edit Dropdown button.
 
 ### Colour per meaning
 

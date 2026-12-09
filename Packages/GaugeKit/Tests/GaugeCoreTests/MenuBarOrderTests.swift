@@ -90,3 +90,36 @@ import Testing
         #expect(MenuBarOrder.moving("cpu", onto: "battery", in: items) == items)
     }
 }
+
+@Suite struct MenuBarOrderGroupTests {
+    private let order = ["cpu", "spacer", "memory", "cpu#2", "spacer#2", "spacer#3", "network"]
+
+    @Test func groupIsTheMembersEachWithTheSpacersRightAfterIt() {
+        let group = MenuBarOrder.group(["cpu", "cpu#2"], in: order, isSpacer: MenuBarInstanceID.isSpacer)
+        #expect(group == ["cpu", "spacer", "cpu#2", "spacer#2", "spacer#3"])
+        #expect(MenuBarOrder.group(["network"], in: order, isSpacer: MenuBarInstanceID.isSpacer) == ["network"])
+        #expect(MenuBarOrder.group([], in: order, isSpacer: MenuBarInstanceID.isSpacer).isEmpty)
+    }
+
+    @Test func placingBeforeASibling() {
+        let placed = MenuBarOrder.placing("new", at: 1, among: ["cpu", "cpu#2"], in: ["cpu", "memory", "cpu#2"])
+        #expect(placed == ["cpu", "memory", "new", "cpu#2"])
+    }
+
+    @Test func placingPastTheEndGoesRightAfterTheLastSibling() {
+        let placed = MenuBarOrder.placing("new", at: 9, among: ["cpu", "cpu#2"], in: ["cpu", "cpu#2", "memory"])
+        #expect(placed == ["cpu", "cpu#2", "new", "memory"])
+    }
+
+    @Test func placingInAnEmptyGroupGoesAtTheEnd() {
+        #expect(MenuBarOrder.placing("new", at: 0, among: [], in: ["cpu", "memory"]) == ["cpu", "memory", "new"])
+    }
+
+    @Test func placingAnExistingSiblingMovesIt() {
+        let order = ["cpu", "memory", "cpu#2", "cpu#3"]
+        let siblings = ["cpu", "cpu#2", "cpu#3"]
+        #expect(MenuBarOrder.placing("cpu", at: 2, among: siblings, in: order) == ["memory", "cpu#2", "cpu#3", "cpu"])
+        #expect(
+            MenuBarOrder.placing("cpu#3", at: 0, among: siblings, in: order) == ["cpu#3", "cpu", "memory", "cpu#2"])
+    }
+}

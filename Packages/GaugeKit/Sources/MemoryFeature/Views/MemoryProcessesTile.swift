@@ -3,10 +3,13 @@ import GaugeUI
 import SwiftUI
 import SystemKit
 
-/// The Top Processes tile: the processes with the largest memory footprint, with their app icons.
+/// The Top Processes tile: the processes using the most memory (footprint or real memory),
+/// with their app icons.
 struct MemoryProcessesTile: View {
     /// The processes to list, largest first.
     let processes: [ProcessMemoryFootprint]
+    /// Which memory the rows show.
+    let processMemory: ProcessMemory
     /// `.loading` shows a spinner, `.unavailable` shows "—", and `.ready` with no rows says so.
     let loadState: LoadState
 
@@ -17,13 +20,18 @@ struct MemoryProcessesTile: View {
         CGFloat(loadingRowCount) * ProcessRow.rowHeight + CGFloat(loadingRowCount - 1) * 8
     }
 
-    /// The unit of the rows' values, shown beside the title.
-    static var qualifier: String { String(localized: "Memory", bundle: .module) }
+    /// The measure of the rows' values, shown beside the title, as Activity Monitor names it.
+    static func qualifier(for processMemory: ProcessMemory) -> String {
+        switch processMemory {
+        case .footprint: String(localized: "Memory", bundle: .module)
+        case .resident: String(localized: "Real Memory", bundle: .module)
+        }
+    }
 
     var body: some View {
         Tile(
             title: LocalizedStringResource("Top Processes", bundle: .memoryFeature),
-            qualifier: Self.qualifier
+            qualifier: Self.qualifier(for: processMemory)
         ) {
             switch loadState {
             case .loading:
@@ -40,7 +48,7 @@ struct MemoryProcessesTile: View {
                 ForEach(processes) { process in
                     ProcessRow(
                         pid: process.pid, name: process.name,
-                        value: Formatters.bytes(Int64(clamping: process.bytes), style: .memory))
+                        value: Formatters.bytes(Int64(clamping: processMemory.bytes(of: process)), style: .memory))
                 }
             }
             // Without privileges, proc_pid_rusage fails for other users' and system processes.
