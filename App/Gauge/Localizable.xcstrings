@@ -1,6 +1,9 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ Dropdown" : {
+
+    },
     "%@, %@" : {
 
     },
@@ -13,6 +16,9 @@
     "Add" : {
 
     },
+    "Add App" : {
+
+    },
     "Add Spacer" : {
 
     },
@@ -20,6 +26,12 @@
 
     },
     "Approve Gauge in System Settings → General → Login Items." : {
+
+    },
+    "Apps Row" : {
+
+    },
+    "Apps shown at the bottom of the dropdown; click one there to open it." : {
 
     },
     "Automatically check for updates" : {
@@ -46,6 +58,12 @@
     "Check for Updates…" : {
 
     },
+    "Choose the dropdown's sections, colours and apps." : {
+
+    },
+    "Choose what the dropdown shows, in what order and in which colours." : {
+
+    },
     "Clear History" : {
 
     },
@@ -56,6 +74,9 @@
 
     },
     "Colour" : {
+
+    },
+    "Colours" : {
 
     },
     "Custom" : {
@@ -71,6 +92,12 @@
 
     },
     "Drag an item to move it. Items of a module that is off are dimmed and keep their place." : {
+
+    },
+    "Drag sections to reorder them." : {
+
+    },
+    "Edit Dropdown…" : {
 
     },
     "Every 5 s · 3 s · 2 s · 1 s" : {
@@ -98,6 +125,9 @@
 
     },
     "General" : {
+
+    },
+    "Go back to the standard sections, colours and apps. Nothing changes until you save." : {
 
     },
     "Graph width" : {
@@ -142,13 +172,22 @@
     "Modules" : {
 
     },
+    "Move Down" : {
+
+    },
     "Move Left" : {
 
     },
     "Move Right" : {
 
     },
+    "Move Up" : {
+
+    },
     "Narrow" : {
+
+    },
+    "No apps" : {
 
     },
     "Not Connected" : {
@@ -193,6 +232,9 @@
     "Remove" : {
 
     },
+    "Remove App" : {
+
+    },
     "Remove Spacer" : {
 
     },
@@ -203,6 +245,12 @@
 
     },
     "Resume Monitoring" : {
+
+    },
+    "Save" : {
+
+    },
+    "Sections" : {
 
     },
     "Semibold" : {

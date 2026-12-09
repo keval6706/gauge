@@ -8,6 +8,9 @@ struct ModuleSettingsPane: View {
     let model: SettingsModel
     let module: SettingsModel.Module
 
+    /// The Edit Dropdown sheet's draft while the sheet is open.
+    @State private var dropdownEdit: EditDropdownModel?
+
     private var templates: [SettingsModel.Entry] { module.templates }
     private var isModuleOn: Bool { model.isModuleEnabled(module.id) }
 
@@ -31,10 +34,21 @@ struct ModuleSettingsPane: View {
         .formStyle(.grouped)
     }
 
-    /// Buttons acting on the whole module, below its items. Empty for now: later versions
-    /// put Edit Hotkey and Edit Dropdown here.
+    /// Buttons acting on the whole module, below its items: Edit Dropdown, when the
+    /// module's dropdown has sections. Edit Hotkey joins it later.
     @ViewBuilder private var moduleActions: some View {
-        EmptyView()
+        if let customization = module.feature.dropdownCustomization, !customization.sections.isEmpty {
+            HStack {
+                Spacer()
+                Button("Edit Dropdown…") {
+                    dropdownEdit = EditDropdownModel(customization: customization)
+                }
+                .help(Text("Choose the dropdown's sections, colours and apps."))
+            }
+            .sheet(item: $dropdownEdit) { edit in
+                EditDropdownSheet(moduleName: type(of: module.feature).displayName, model: edit)
+            }
+        }
     }
 
     @ViewBuilder private var itemsFooter: some View {
