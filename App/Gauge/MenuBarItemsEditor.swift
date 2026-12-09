@@ -7,16 +7,21 @@ import SwiftUI
 /// menu bar order, and the "Available" strip with every style each of its items can take,
 /// then a spacer.
 ///
-/// Drag a tile from Available to Shown to add it (a style can be added more than once), drag
-/// within Shown to reorder, and drag out of Shown to remove. Tiles follow the pointer and the
+/// Click a style in Available to add it to the end of Shown, or drag it to a place in Shown
+/// (a style can be added more than once). Hover a Shown tile and click its × to remove it,
+/// press Delete while it has focus, or drag it back to Available, which turns into a remove
+/// target during the drag. Drag within Shown to reorder: tiles follow the pointer and the
 /// Shown tiles make room where the dragged one will land, as in Menu Bar Order. Click a Shown
 /// tile for its options. VoiceOver gets Add, Remove, Move Left and Move Right actions.
+///
+/// The editor tracks every drag itself (``MenuBarItemsDrag``): a gesture on the dragged tile
+/// would be cancelled when the tile is hidden from Shown, leaving the drag stuck.
 struct MenuBarItemsEditor: View {
     let model: SettingsModel
     let module: SettingsModel.Module
 
     /// What is being dragged.
-    private enum Payload: Equatable {
+    enum Payload: Equatable {
         case instance(String)
         case style(templateID: String, style: MenuBarStyle)
         case spacer
@@ -24,28 +29,34 @@ struct MenuBarItemsEditor: View {
 
     /// A drag in progress: what, where the pointer is, the tile's size, and the Shown tiles'
     /// frames when it began, so the drop place doesn't shift as the tiles make room.
-    private struct Drag {
+    struct Drag {
         let payload: Payload
         var location: CGPoint
         let size: CGSize
         let shownFrames: [(id: String, frame: CGRect)]
     }
 
-    @State private var drag: Drag?
-    @State private var shownFrames: [String: CGRect] = [:]
-    @State private var availableFrames: [String: CGRect] = [:]
-    @State private var shownStripFrame: CGRect = .zero
+    @State var drag: Drag?
+    /// True while the editor's drag gesture is active; it resets even when the system cancels
+    /// the gesture without ending it, which clears a drag left behind.
+    @GestureState var isGestureActive = false
+    @State var shownFrames: [String: CGRect] = [:]
+    @State var availableFrames: [String: CGRect] = [:]
+    @State var shownStripFrame: CGRect = .zero
     /// The Shown tile whose options popover is open.
-    @State private var selectedID: String?
+    @State var selectedID: String?
+    /// The tile under the pointer, which shows its × (Shown) or + (Available).
+    @State var hoveredKey: String?
+    @FocusState private var focusedID: String?
 
-    private nonisolated static let space = "menuBarItemsEditor"
+    nonisolated static let space = "menuBarItemsEditor"
     static let tileHeight: CGFloat = 32
-    private static let tilePadding: CGFloat = 10
+    static let tilePadding: CGFloat = 10
     private static let tileSpacing: CGFloat = 8
     /// How far outside the Shown strip a drop still counts as on it.
-    private static let dropSlop: CGFloat = 10
+    static let dropSlop: CGFloat = 10
 
-    private var strip: [MenuBarInstance] { model.strip(of: module) }
+    var strip: [MenuBarInstance] { model.strip(of: module) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -54,9 +65,14 @@ struct MenuBarItemsEditor: View {
             stripTitle(Text("Available"))
                 .padding(.top, 4)
             availableStrips
+                .overlay { removeZone }
         }
         .padding(.vertical, 6)
         .coordinateSpace(.named(Self.space))
+        .simultaneousGesture(dragGesture)
+        .onChange(of: isGestureActive) { _, isActive in
+            if !isActive, drag != nil { endDrag() }
+        }
         .overlay(alignment: .topLeading) { floatingTile }
         .opacity(model.isModuleEnabled(module.id) ? 1 : Self.offOpacity)
     }
@@ -107,7 +123,7 @@ struct MenuBarItemsEditor: View {
         }
         .overlay {
             if strip.isEmpty && drag == nil {
-                Text("Drag a style here to show it in the menu bar.")
+                Text("Click a style below to show it in the menu bar.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
@@ -120,6 +136,8 @@ struct MenuBarItemsEditor: View {
 
     private func shownTile(_ instance: MenuBarInstance) -> some View {
         let index = strip.firstIndex { $0.id == instance.id } ?? 0
+        let key = shownKey(instance.id)
+        let showsRemove = drag == nil && (hoveredKey == key || focusedID == instance.id)
         return tile(for: instance)
             .onGeometryChange(
                 for: CGRect.self, of: { $0.frame(in: .named(Self.space)) },
@@ -129,14 +147,23 @@ struct MenuBarItemsEditor: View {
             )
             .contentShape(.rect)
             .onTapGesture { selectedID = instance.id }
-            .gesture(dragGesture(.instance(instance.id), frame: shownFrames[instance.id]))
-            .onContinuousHover(perform: updateCursor)
+            // Inside the hover area, so moving onto the × keeps it shown.
+            .overlay(alignment: .topLeading) {
+                if showsRemove { removeButton(instance) }
+            }
+            .onContinuousHover { phase in
+                hover(phase, key: key)
+                updateCursor(phase)
+            }
+            .focusable()
+            .focused($focusedID, equals: instance.id)
+            .onDeleteCommand { remove(instance.id) }
             .popover(isPresented: popoverBinding(instance.id), arrowEdge: .bottom) {
                 InstanceOptionsView(model: model, instanceID: instance.id)
             }
             .contextMenu {
                 Button("Options…") { selectedID = instance.id }
-                Button("Remove") { model.removeInstance(instance.id) }
+                Button("Remove") { remove(instance.id) }
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(label(for: instance))
@@ -144,7 +171,7 @@ struct MenuBarItemsEditor: View {
             .accessibilityHint(Text("Shows its options."))
             .accessibilityAction { selectedID = instance.id }
             .accessibilityActions {
-                Button("Remove") { model.removeInstance(instance.id) }
+                Button("Remove") { remove(instance.id) }
                 if index > 0 {
                     Button("Move Left") { model.moveInstance(instance.id, to: index - 1, in: module) }
                 }
@@ -152,6 +179,34 @@ struct MenuBarItemsEditor: View {
                     Button("Move Right") { model.moveInstance(instance.id, to: index + 1, in: module) }
                 }
             }
+    }
+
+    /// The small × on a hovered or focused Shown tile. VoiceOver uses the tile's Remove action.
+    private func removeButton(_ instance: MenuBarInstance) -> some View {
+        Button {
+            remove(instance.id)
+        } label: {
+            TileBadge(systemName: "xmark", fill: .secondary)
+        }
+        .buttonStyle(.plain)
+        .offset(x: -TileBadge.size / 2.5, y: -TileBadge.size / 2.5)
+        .help(Text("Remove"))
+        .accessibilityHidden(true)
+    }
+
+    func remove(_ id: String) {
+        if selectedID == id { selectedID = nil }
+        if hoveredKey == shownKey(id) { hoveredKey = nil }
+        withAnimation(.snappy(duration: 0.2)) { model.removeInstance(id) }
+    }
+
+    func shownKey(_ id: String) -> String { "shown:\(id)" }
+
+    private func hover(_ phase: HoverPhase, key: String) {
+        switch phase {
+        case .active: hoveredKey = key
+        case .ended: if hoveredKey == key { hoveredKey = nil }
+        }
     }
 
     private func popoverBinding(_ id: String) -> Binding<Bool> {
@@ -197,21 +252,38 @@ extension MenuBarItemsEditor {
     private func availableTile(_ payload: Payload, entry: SettingsModel.Entry?, name: () -> Text) -> some View {
         let key = availableKey(payload)
         let name = name()
+        let isShown = isInShown(payload)
+        let showsAdd = drag == nil && hoveredKey == key
         return VStack(spacing: 4) {
             previewTile(payload, entry: entry)
-            name
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
+                .overlay(alignment: .topTrailing) {
+                    if showsAdd { TileBadge(systemName: "plus", fill: .accentColor).allowsHitTesting(false) }
+                }
+            HStack(spacing: 3) {
+                if isShown {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 8, weight: .bold))
+                        .foregroundStyle(.green)
+                }
+                name
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
         }
         .onGeometryChange(
             for: CGRect.self, of: { $0.frame(in: .named(Self.space)) }, action: { availableFrames[key] = $0 }
         )
         .contentShape(.rect)
-        .gesture(dragGesture(payload, frame: availableFrames[key]))
-        .onContinuousHover(perform: updateCursor)
+        .onTapGesture { add(payload, at: .max) }
+        .onContinuousHover { phase in
+            hover(phase, key: key)
+            updateCursor(phase)
+        }
+        .help(Text("Click to add it to the menu bar, or drag it to a place in Shown."))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(entry.map { Text("\(Text($0.item.title)), \(name)") } ?? name)
+        .accessibilityValue(isShown ? Text("In the menu bar") : Text(verbatim: ""))
         .accessibilityAddTraits(.isButton)
         .accessibilityHint(Text("Adds it to the menu bar."))
         .accessibilityAction { add(payload, at: .max) }
@@ -220,64 +292,32 @@ extension MenuBarItemsEditor {
         }
     }
 
-    private func availableKey(_ payload: Payload) -> String {
+    /// Whether a copy of this style is in Shown (a spacer never counts).
+    private func isInShown(_ payload: Payload) -> Bool {
+        guard case .style(let templateID, let style) = payload else { return false }
+        return strip.contains { instance in
+            instance.templateID == templateID && model.options(instanceID: instance.id)?.style == style
+        }
+    }
+
+    /// Every Available tile's payload, by its key.
+    var availablePayloads: [String: Payload] {
+        var payloads = [availableKey(.spacer): Payload.spacer]
+        for entry in module.templates {
+            for style in entry.item.supportedStyles {
+                let payload = Payload.style(templateID: entry.id, style: style)
+                payloads[availableKey(payload)] = payload
+            }
+        }
+        return payloads
+    }
+
+    func availableKey(_ payload: Payload) -> String {
         switch payload {
         case .instance(let id): id
         case .style(let templateID, let style): "\(templateID).\(style.rawValue)"
         case .spacer: MenuBarInstanceID.spacerTemplateID
         }
-    }
-
-    // MARK: - Tiles
-
-    /// A Shown instance, live in its own options.
-    @ViewBuilder private func tile(for instance: MenuBarInstance) -> some View {
-        if let item = instance.item, let options = model.options(instanceID: instance.id) {
-            labelTile(item: item, options: options)
-        } else {
-            spacerTile(width: model.spacerWidth(id: instance.id))
-        }
-    }
-
-    /// What an Available tile adds: the item in that style with the default options.
-    @ViewBuilder private func previewTile(_ payload: Payload, entry: SettingsModel.Entry?) -> some View {
-        switch payload {
-        case .style(_, let style):
-            if let item = entry?.item {
-                labelTile(item: item, options: newInstanceOptions(item, style: style))
-            }
-        case .spacer:
-            spacerTile(width: .regular)
-        case .instance(let id):
-            if let instance = model.instance(id: id) { tile(for: instance) }
-        }
-    }
-
-    /// A new instance's options in `style`: no value, the standard look, the shared warning.
-    private func newInstanceOptions(_ item: MenuBarItem, style: MenuBarStyle) -> MenuBarOptions {
-        var options = model.options(item)
-        options.style = style
-        options.showValue = false
-        options.appearance = .standard
-        return options
-    }
-
-    private func labelTile(item: MenuBarItem, options: MenuBarOptions) -> some View {
-        LiveMenuBarLabel(item: item, options: options)
-            .fixedSize()
-            .font(.system(size: MenuBarPreview.fontSize))
-            .padding(.horizontal, Self.tilePadding)
-            .frame(height: Self.tileHeight)
-            .menuBarSurface()
-    }
-
-    private func spacerTile(width: MenuBarSpacerWidth) -> some View {
-        RoundedRectangle(cornerRadius: 2)
-            .strokeBorder(.secondary, style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
-            .frame(width: width.points, height: Self.tileHeight / 2)
-            .padding(.horizontal, Self.tilePadding)
-            .frame(height: Self.tileHeight)
-            .menuBarSurface()
     }
 
     @ViewBuilder private var floatingTile: some View {
@@ -295,72 +335,6 @@ extension MenuBarItemsEditor {
         return module.templates.first { $0.id == templateID }
     }
 
-    // MARK: - Dragging
-
-    private func isOverShown(_ location: CGPoint) -> Bool {
-        shownStripFrame.insetBy(dx: -Self.dropSlop, dy: -Self.dropSlop).contains(location)
-    }
-
-    private func dropIndex(_ drag: Drag) -> Int {
-        StripDrop.index(at: drag.location, frames: drag.shownFrames.map(\.frame))
-    }
-
-    private func dragGesture(_ payload: Payload, frame: CGRect?) -> some Gesture {
-        DragGesture(minimumDistance: 3, coordinateSpace: .named(Self.space))
-            .onChanged { value in
-                if drag == nil {
-                    selectedID = nil
-                    let dragged: String? = if case .instance(let id) = payload { id } else { nil }
-                    let others = strip.map(\.id).filter { $0 != dragged }
-                    drag = Drag(
-                        payload: payload, location: value.location,
-                        size: frame?.size ?? CGSize(width: 60, height: Self.tileHeight),
-                        shownFrames: others.compactMap { id in shownFrames[id].map { (id, $0) } })
-                }
-                NSCursor.closedHand.set()
-                drag?.location = value.location
-            }
-            .onEnded { value in
-                guard var finished = drag else { return }
-                finished.location = value.location
-                NSCursor.openHand.set()
-                withAnimation(.snappy(duration: 0.2)) {
-                    drop(finished)
-                    drag = nil
-                }
-            }
-    }
-
-    private func drop(_ drag: Drag) {
-        guard isOverShown(drag.location) else {
-            if case .instance(let id) = drag.payload { model.removeInstance(id) }
-            return
-        }
-        let index = dropIndex(drag)
-        switch drag.payload {
-        case .instance(let id): model.moveInstance(id, to: index, in: module)
-        default: add(drag.payload, at: index)
-        }
-    }
-
-    private func add(_ payload: Payload, at index: Int) {
-        switch payload {
-        case .style(let templateID, let style):
-            guard let item = module.templates.first(where: { $0.id == templateID })?.item else { return }
-            model.addInstance(of: item, style: style, at: index, in: module)
-        case .spacer:
-            model.addSpacer(at: index, in: module)
-        case .instance:
-            break
-        }
-    }
-
-    private func updateCursor(_ phase: HoverPhase) {
-        switch phase {
-        case .active: (drag == nil ? NSCursor.openHand : NSCursor.closedHand).set()
-        case .ended: if drag == nil { NSCursor.arrow.set() }
-        }
-    }
 }
 
 /// One place in the Shown strip: an instance, or the gap where the dragged tile will land.

@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- Menu Bar Items is easier to use. Click a style under Available to add it to the end of Shown; a + shows on hover, and styles already in the menu bar have a check. Hover an item in Shown and click its × to remove it, or select it and press Delete. Dragging still works both ways, and while you drag an item out of Shown, Available turns into a "Drop here to remove" zone.
+
+### Fixed
+
+- Dragging an item in Shown no longer gets stuck. The dragged tile used to stay on screen and the item couldn't be moved or removed.
+
 ## [1.0.0-beta.5] - 2026-12-10
 
 ### Added
