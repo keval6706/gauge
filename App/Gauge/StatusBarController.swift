@@ -5,14 +5,16 @@ import HistoryKit
 import OSLog
 import SwiftUI
 
-/// Shows one `NSStatusItem` per enabled menu bar item of every available feature,
-/// each opening its own dropdown (its feature's detail view for that item) in a transient popover.
+/// Shows one `NSStatusItem` per shown menu bar item instance (see ``MenuBarLayout``), each
+/// opening its own dropdown (its feature's detail view for the item it is a copy of) in a
+/// transient popover, and one blank fixed-width status item per spacer.
 @MainActor
 final class StatusBarController: NSObject, NSPopoverDelegate {
     /// A live status item and the feature it belongs to.
     private struct Entry {
         let feature: any Feature
-        /// The menu bar item's id; it picks the item's dropdown and history charts.
+        /// The template item's id; it picks the item's dropdown and history charts. Every
+        /// instance of an item opens the same dropdown.
         let itemID: String
         let statusItem: NSStatusItem
         let hostingView: StatusItemHostingView
@@ -24,9 +26,11 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
     private let features: [any Feature]
     private let settings: SettingsStore
     private let sampler: Sampler
-    /// Entries keyed by menu bar item id.
+    /// Entries keyed by instance id.
     private var entries: [String: Entry] = [:]
-    /// Ids of the shown items, left to right.
+    /// Spacers' status items, keyed by spacer id.
+    private var spacers: [String: NSStatusItem] = [:]
+    /// Ids of the shown instances and spacers, left to right.
     private(set) var displayedItemIDs: [String] = []
     /// Ids of the status items created most recently, oldest first, so tests can check the
     /// order. Capped: the menu bar is rebuilt whenever a device connects or goes away.
@@ -76,10 +80,11 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         settingsOpener.request()
     }
 
-    /// Re-reads settings: shows the enabled items that are present in the order saved in
-    /// Settings (feature order until the user moves one), restyles them, and starts or stops
-    /// each feature depending on whether any of its items is enabled. A feature keeps
-    /// running while its enabled items are away, so it notices them come back.
+    /// Re-reads settings: shows the instances of the modules that are on whose items are
+    /// present, and the spacers, in the order saved in Settings (feature order until the user
+    /// moves one), restyles them, and starts or stops each feature depending on whether its
+    /// module is on with any instance. A feature keeps running while its instances' items are
+    /// away, so it notices them come back.
     ///
     /// macOS puts each new status item to the left of the existing ones, so when the shown
     /// items or their order change, every item is removed and created again right to left.
@@ -88,26 +93,23 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         #if DEBUG
             defer { runHistoryHoverDemoIfAsked() }
         #endif
-        var shown: [(item: MenuBarItem, feature: any Feature)] = []
+        let instances = MenuBarLayout.instances(features: features, settings: settings)
         for feature in features where feature.isAvailable {
-            let items = feature.menuBarItems.filter {
-                settings.isEnabled(itemID: $0.id, default: $0.defaultEnabled)
-            }
-            shown += items.filter(\.isPresent).map { ($0, feature) }
-            setRunning(!items.isEmpty, feature)
+            let hasInstance = instances.contains { $0.feature === feature }
+            setRunning(hasInstance && settings.isModuleEnabled(feature.featureID), feature)
         }
-        let wanted = MenuBarOrder.arrange(shown, id: \.item.id, savedOrder: settings.menuBarOrder)
-        let wantedIDs = wanted.map(\.item.id)
+        let wanted = instances.filter(\.isShown)
+        let wantedIDs = wanted.map(\.id)
         // Rebuilding closes every dropdown, so while one is open the new items wait for it
         // to close (`popoverDidClose`), and the shown ones are only restyled.
         let isDropdownOpen = entries.values.contains { $0.popover.isShown }
         isRebuildPending = wantedIDs != displayedItemIDs && isDropdownOpen
         if wantedIDs == displayedItemIDs || isDropdownOpen {
-            for (item, _) in wanted { restyle(item) }
+            wanted.forEach(restyle)
             entries.values.forEach(refreshHistoryHover)
         } else {
             removeAllItems()
-            for (item, feature) in wanted.reversed() { create(item, of: feature) }
+            for instance in wanted.reversed() { create(instance) }
             displayedItemIDs = wantedIDs
         }
         updateFallback()
@@ -119,15 +121,23 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
 
     // MARK: - Status items
 
-    /// Refreshes a shown item's label for its current options.
-    private func restyle(_ item: MenuBarItem) {
-        guard let entry = entries[item.id] else { return }
-        entry.hostingView.rootView = label(for: item, options: item.options(in: settings), in: entry.statusItem)
+    /// Refreshes a shown instance's label for its current options, or a spacer's width.
+    private func restyle(_ instance: MenuBarInstance) {
+        if let spacer = spacers[instance.id] {
+            spacer.length = settings.spacerWidth(id: instance.id).points
+        }
+        guard let entry = entries[instance.id], let item = instance.item else { return }
+        entry.hostingView.rootView = label(
+            for: item, options: item.options(in: settings, instanceID: instance.id), in: entry.statusItem)
     }
 
-    /// Adds a status item for `item` to the left of the existing ones.
-    private func create(_ item: MenuBarItem, of feature: any Feature) {
-        let options = item.options(in: settings)
+    /// Adds a status item for `instance` to the left of the existing ones.
+    private func create(_ instance: MenuBarInstance) {
+        guard let item = instance.item, let feature = instance.feature else {
+            createSpacer(instance.id)
+            return
+        }
+        let options = item.options(in: settings, instanceID: instance.id)
         let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         let hostingView = StatusItemHostingView(
             rootView: label(for: item, options: options, in: statusItem))
@@ -140,17 +150,24 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
             button.addSubview(hostingView)
         }
         let (popover, popoverContent) = makePopover(for: feature, itemID: item.id)
-        entries[item.id] = Entry(
+        entries[instance.id] = Entry(
             feature: feature, itemID: item.id, statusItem: statusItem, hostingView: hostingView,
             popover: popover, popoverContent: popoverContent)
-        creationLog = Array((creationLog + [item.id]).suffix(Self.creationLogLimit))
+        logCreation(instance.id)
     }
 
-    /// Removes every feature status item.
+    /// Removes every feature status item and spacer.
     private func removeAllItems() {
         let removed = entries.values
         entries = [:]
         removed.forEach(remove)
+        spacers.values.forEach(NSStatusBar.system.removeStatusItem)
+        spacers = [:]
+    }
+
+    /// The spacer status item with `id`, while it is shown; for tests.
+    func spacerItem(id: String) -> NSStatusItem? {
+        spacers[id]
     }
 
     /// Tears down a status item that is no longer shown. The entry must already be out of
@@ -247,7 +264,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         displayedItemIDs.filter { entries[$0]?.popover.isShown == true }
     }
 
-    /// Opens or closes the dropdown of the item with `itemID`, as a click on it does.
+    /// Opens or closes the dropdown of the instance with `itemID`, as a click on it does.
     func toggleDropdown(itemID: String) {
         guard let button = entries[itemID]?.statusItem.button else { return }
         togglePopover(button)
@@ -282,23 +299,6 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
 
     // MARK: - History
 
-    /// What resting the pointer on `feature`'s dropdown graph does: show its history beside the
-    /// dropdown, or nil (the graph stays a plain graph) while history is off, the store isn't
-    /// open, or the feature has no history charts. With `itemID`, only the charts of that
-    /// item's dropdown are shown.
-    func historyHoverAction(for feature: any Feature, itemID: String? = nil) -> ShowHistoryOnHoverAction? {
-        let charts = itemID.map(feature.historyCharts(for:)) ?? feature.historyCharts
-        guard let historyRecorder, historyRecorder.isEnabled, historyRecorder.isAvailable, !charts.isEmpty else {
-            return nil
-        }
-        return ShowHistoryOnHoverAction(
-            feature: type(of: feature).id, charts: charts, selection: historySelection,
-            load: HistoryHoverLoading.loader(recorder: historyRecorder)
-        ) { [weak self] in
-            self?.openSettings()
-        }
-    }
-
     #if DEBUG
         private var didRunHistoryHoverDemo = false
 
@@ -321,13 +321,6 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
             }
         }
     #endif
-
-    /// Re-reads whether `entry`'s graph shows history, after history was turned on or off.
-    private func refreshHistoryHover(_ entry: Entry) {
-        entry.popoverContent.setRootView(
-            entry.popoverContent.content.rootView.showingHistory(
-                historyHoverAction(for: entry.feature, itemID: entry.itemID)))
-    }
 
     private func feature(for popover: NSPopover) -> (any Feature)? {
         entries.values.first { $0.popover === popover }?.feature
@@ -354,4 +347,52 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
 /// Hosts a SwiftUI label inside a status item button without swallowing its clicks.
 final class StatusItemHostingView: NSHostingView<AnyView> {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
+}
+
+// MARK: - Spacers
+
+extension StatusBarController {
+    /// Adds a blank status item for the spacer `id`: fixed width, no dropdown.
+    private func createSpacer(_ id: String) {
+        let statusItem = NSStatusBar.system.statusItem(withLength: settings.spacerWidth(id: id).points)
+        if let button = statusItem.button {
+            button.setAccessibilityLabel(String(localized: "Spacer"))
+            // Clicking it does nothing, and shows nothing.
+            (button.cell as? NSButtonCell)?.highlightsBy = []
+        }
+        spacers[id] = statusItem
+        logCreation(id)
+    }
+
+    private func logCreation(_ id: String) {
+        creationLog = Array((creationLog + [id]).suffix(Self.creationLogLimit))
+    }
+}
+
+// MARK: - History
+
+extension StatusBarController {
+    /// What resting the pointer on `feature`'s dropdown graph does: show its history beside the
+    /// dropdown, or nil (the graph stays a plain graph) while history is off, the store isn't
+    /// open, or the feature has no history charts. With `itemID`, only the charts of that
+    /// item's dropdown are shown.
+    func historyHoverAction(for feature: any Feature, itemID: String? = nil) -> ShowHistoryOnHoverAction? {
+        let charts = itemID.map(feature.historyCharts(for:)) ?? feature.historyCharts
+        guard let historyRecorder, historyRecorder.isEnabled, historyRecorder.isAvailable, !charts.isEmpty else {
+            return nil
+        }
+        return ShowHistoryOnHoverAction(
+            feature: type(of: feature).id, charts: charts, selection: historySelection,
+            load: HistoryHoverLoading.loader(recorder: historyRecorder)
+        ) { [weak self] in
+            self?.openSettings()
+        }
+    }
+
+    /// Re-reads whether `entry`'s graph shows history, after history was turned on or off.
+    private func refreshHistoryHover(_ entry: Entry) {
+        entry.popoverContent.setRootView(
+            entry.popoverContent.content.rootView.showingHistory(
+                historyHoverAction(for: entry.feature, itemID: entry.itemID)))
+    }
 }

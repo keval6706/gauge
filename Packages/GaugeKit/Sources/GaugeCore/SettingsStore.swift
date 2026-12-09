@@ -26,6 +26,7 @@ public final class SettingsStore {
     private static let hasSeenWelcomeKey = "hasSeenWelcome"
     private static let menuBarOrderKey = "menuBar.order"
     private static let knownDevicesKey = "devices.known"
+    private static let spacersKey = "menuBar.spacers"
 
     private let defaults: UserDefaults
     /// The last decoded ``knownDevices`` and the data they came from, so reading them on
@@ -123,6 +124,102 @@ public final class SettingsStore {
         set { defaults.set(newValue, forKey: Self.menuBarOrderKey) }
     }
 
+    /// The instances of the menu bar item `templateID` (see ``MenuBarInstanceID``), in the
+    /// order they were added: none while the item is off (``isEnabled(itemID:default:)``),
+    /// otherwise the saved list, or just the template's own id when none is saved, as for
+    /// settings saved before instances existed. Saved ids of other templates and repeats
+    /// are ignored.
+    public func instanceIDs(templateID: String, default fallback: Bool) -> [String] {
+        guard isEnabled(itemID: templateID, default: fallback) else { return [] }
+        var seen: Set<String> = []
+        let stored = (defaults.stringArray(forKey: Self.instancesKey(templateID)) ?? []).filter {
+            MenuBarInstanceID.templateID(of: $0) == templateID && seen.insert($0).inserted
+        }
+        return stored.isEmpty ? [templateID] : stored
+    }
+
+    /// Persists the instances of `templateID`, turning the item on, or off when `ids` is
+    /// empty. An item turned off this way comes back as one instance when turned on again.
+    public func setInstanceIDs(_ ids: [String], templateID: String) {
+        setEnabled(!ids.isEmpty, itemID: templateID)
+        if ids.isEmpty {
+            defaults.removeObject(forKey: Self.instancesKey(templateID))
+        } else {
+            defaults.set(ids, forKey: Self.instancesKey(templateID))
+        }
+    }
+
+    /// Whether the module (feature) `id` is on. A module that is off shows none of its
+    /// items and doesn't run, but keeps its instances for when it is turned on. Defaults to on.
+    public func isModuleEnabled(_ id: FeatureID) -> Bool {
+        defaults.flag(forKey: Self.moduleEnabledKey(id), default: true)
+    }
+
+    /// Persists whether the module `id` is on.
+    public func setModuleEnabled(_ isOn: Bool, _ id: FeatureID) {
+        defaults.set(isOn, forKey: Self.moduleEnabledKey(id))
+    }
+
+    /// The ids of the menu bar spacers, in the order they were added. Ids that aren't
+    /// spacers' are ignored.
+    public var spacerIDs: [String] {
+        get { (defaults.stringArray(forKey: Self.spacersKey) ?? []).filter(MenuBarInstanceID.isSpacer) }
+        set { defaults.set(newValue, forKey: Self.spacersKey) }
+    }
+
+    /// How wide the spacer `id` is. Defaults to regular, also for an unrecognised value.
+    public func spacerWidth(id: String) -> MenuBarSpacerWidth {
+        defaults.string(forKey: Self.spacerWidthKey(id)).flatMap(MenuBarSpacerWidth.init(rawValue:)) ?? .regular
+    }
+
+    /// Persists how wide the spacer `id` is.
+    public func setSpacerWidth(_ width: MenuBarSpacerWidth, id: String) {
+        defaults.set(width.rawValue, forKey: Self.spacerWidthKey(id))
+    }
+
+    /// The colour, graph width and text of the instance `itemID`; ``MenuBarAppearance/standard``
+    /// for anything never set or unrecognised.
+    public func appearance(itemID: String) -> MenuBarAppearance {
+        func value<Value: RawRepresentable<String>>(_ key: String) -> Value? {
+            defaults.string(forKey: key).flatMap(Value.init(rawValue:))
+        }
+        return MenuBarAppearance(
+            color: defaults.string(forKey: Self.colorKey(itemID)).flatMap(RGBAColor.init(hex:)),
+            graphWidth: value(Self.graphWidthKey(itemID)) ?? .regular,
+            textSize: value(Self.textSizeKey(itemID)) ?? .regular,
+            textWeight: value(Self.textWeightKey(itemID)))
+    }
+
+    /// Persists the instance's appearance. Standard values are removed rather than stored.
+    public func setAppearance(_ appearance: MenuBarAppearance, itemID: String) {
+        store(appearance.color?.hex, forKey: Self.colorKey(itemID))
+        store(
+            appearance.graphWidth == .regular ? nil : appearance.graphWidth.rawValue, forKey: Self.graphWidthKey(itemID)
+        )
+        store(appearance.textSize == .regular ? nil : appearance.textSize.rawValue, forKey: Self.textSizeKey(itemID))
+        store(appearance.textWeight?.rawValue, forKey: Self.textWeightKey(itemID))
+    }
+
+    /// Removes the settings of the instance `itemID` alone (its style, value, appearance or
+    /// spacer width), after it was removed from the menu bar. Warning settings are the
+    /// template's and stay.
+    public func removeInstanceSettings(itemID: String) {
+        for key in [
+            Self.styleKey(itemID), Self.showValueKey(itemID), Self.colorKey(itemID), Self.graphWidthKey(itemID),
+            Self.textSizeKey(itemID), Self.textWeightKey(itemID), Self.spacerWidthKey(itemID),
+        ] {
+            defaults.removeObject(forKey: key)
+        }
+    }
+
+    private func store(_ value: String?, forKey key: String) {
+        if let value {
+            defaults.set(value, forKey: key)
+        } else {
+            defaults.removeObject(forKey: key)
+        }
+    }
+
     /// Bluetooth devices seen with a battery, by address, so one that is chosen but not
     /// connected can still be named. Empty when unset or unreadable.
     public var knownDevices: [String: KnownDevice] {
@@ -171,6 +268,20 @@ public final class SettingsStore {
     }
 
     private static func styleKey(_ itemID: String) -> String { "item.\(itemID).style" }
+
+    private static func instancesKey(_ templateID: String) -> String { "item.\(templateID).instances" }
+
+    private static func moduleEnabledKey(_ id: FeatureID) -> String { "module.\(id.rawValue).enabled" }
+
+    private static func spacerWidthKey(_ id: String) -> String { "item.\(id).spacerWidth" }
+
+    private static func colorKey(_ itemID: String) -> String { "item.\(itemID).color" }
+
+    private static func graphWidthKey(_ itemID: String) -> String { "item.\(itemID).graphWidth" }
+
+    private static func textSizeKey(_ itemID: String) -> String { "item.\(itemID).textSize" }
+
+    private static func textWeightKey(_ itemID: String) -> String { "item.\(itemID).textWeight" }
 
     private static func enabledKey(_ itemID: String) -> String { "item.\(itemID).enabled" }
 

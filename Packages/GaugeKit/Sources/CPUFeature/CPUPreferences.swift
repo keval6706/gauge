@@ -4,7 +4,7 @@ import Observation
 
 /// The CPU dropdown's options, stored in `UserDefaults`.
 ///
-/// Keys never change once shipped: `cpu.showCores` and `cpu.topProcessCount`.
+/// Keys never change once shipped: `cpu.showCores`, `cpu.topProcessCount` and `cpu.groupCores`.
 ///
 /// This is the pattern Plan 2 features copy: a `@MainActor @Observable` class with
 /// injected `UserDefaults`, owned by the monitor, passed to the detail and settings views.
@@ -18,6 +18,7 @@ final class CPUPreferences {
     private enum Key {
         static let showCores = "cpu.showCores"
         static let topProcessCount = "cpu.topProcessCount"
+        static let groupCores = "cpu.groupCores"
     }
 
     private static let defaultTopProcessCount = 5
@@ -26,6 +27,14 @@ final class CPUPreferences {
     var showCores: Bool {
         didSet {
             defaults.set(showCores, forKey: Key.showCores)
+            onChange?()
+        }
+    }
+
+    /// Whether the Cores tile labels its performance and efficiency cores as two groups.
+    var groupsCoresByKind: Bool {
+        didSet {
+            defaults.set(groupsCoresByKind, forKey: Key.groupCores)
             onChange?()
         }
     }
@@ -54,6 +63,7 @@ final class CPUPreferences {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         self.showCores = defaults.flag(forKey: Key.showCores, default: true)
+        self.groupsCoresByKind = defaults.flag(forKey: Key.groupCores, default: false)
         let storedCount = defaults.object(forKey: Key.topProcessCount) as? Int
         self.storedTopProcessCount =
             storedCount.flatMap { Self.topProcessCountChoices.contains($0) ? $0 : nil }

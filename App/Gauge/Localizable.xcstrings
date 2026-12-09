@@ -1,13 +1,31 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@, %@" : {
+
+    },
+    "A blank gap between items." : {
+
+    },
     "About" : {
+
+    },
+    "Add" : {
+
+    },
+    "Add Spacer" : {
+
+    },
+    "Adds it to the menu bar." : {
 
     },
     "Approve Gauge in System Settings → General → Login Items." : {
 
     },
     "Automatically check for updates" : {
+
+    },
+    "Available" : {
 
     },
     "Cancel" : {
@@ -17,6 +35,9 @@
 
     },
     "Charge level, health and time remaining." : {
+
+    },
+    "Charge level, health, time remaining and Bluetooth devices." : {
 
     },
     "Check Now" : {
@@ -34,10 +55,22 @@
     "Clear all recorded history?" : {
 
     },
-    "Drag an item to move it. Items that are off are dimmed and keep their place." : {
+    "Colour" : {
 
     },
-    "Dropdown" : {
+    "Custom" : {
+
+    },
+    "Custom colour" : {
+
+    },
+    "Drag a style here to show it in the menu bar." : {
+
+    },
+    "Drag a style to Shown to add it. Drag an item out of Shown to remove it; click it for options." : {
+
+    },
+    "Drag an item to move it. Items of a module that is off are dimmed and keep their place." : {
 
     },
     "Fahrenheit (°F)" : {
@@ -61,6 +94,9 @@
     "General" : {
 
     },
+    "Graph width" : {
+
+    },
     "Highlight in red" : {
 
     },
@@ -82,6 +118,9 @@
     "MIT License" : {
 
     },
+    "Medium" : {
+
+    },
     "Memory use, pressure and the busiest processes." : {
 
     },
@@ -91,16 +130,19 @@
     "Menu Bar Order" : {
 
     },
-    "Menu Bar Style" : {
+    "Menu bar text" : {
 
     },
-    "Menu bar preview" : {
+    "Modules" : {
 
     },
     "Move Left" : {
 
     },
     "Move Right" : {
+
+    },
+    "Narrow" : {
 
     },
     "Not Connected" : {
@@ -112,6 +154,12 @@
     "Open Login Items…" : {
 
     },
+    "Options" : {
+
+    },
+    "Options…" : {
+
+    },
     "Processor load, cores and the busiest processes." : {
 
     },
@@ -121,19 +169,40 @@
     "Quitting removes Gauge from the menu bar." : {
 
     },
-    "Show in Menu Bar" : {
+    "Regular" : {
 
     },
-    "Show value next to bar" : {
+    "Remove" : {
 
     },
-    "Show value next to graph" : {
+    "Remove Spacer" : {
 
     },
-    "Show value next to ring" : {
+    "Reset" : {
+
+    },
+    "Semibold" : {
+
+    },
+    "Show value" : {
+
+    },
+    "Shown" : {
+
+    },
+    "Shows its options." : {
+
+    },
+    "Size" : {
+
+    },
+    "Small" : {
 
     },
     "Source code on GitHub" : {
+
+    },
+    "Spacer" : {
 
     },
     "Startup disk space and mounted volumes." : {
@@ -148,10 +217,16 @@
     "Temperature unit" : {
 
     },
+    "Temperatures, fan speeds and when they turn red." : {
+
+    },
     "The hottest sensor and when it turns red." : {
 
     },
     "This can't be undone." : {
+
+    },
+    "This module is off. Turn it on in the sidebar to show its items." : {
 
     },
     "Update interval" : {
@@ -170,6 +245,15 @@
 
     },
     "Version, licence, source code and updates." : {
+
+    },
+    "Weight" : {
+
+    },
+    "Wide" : {
+
+    },
+    "Width" : {
 
     },
     "today at %@" : {

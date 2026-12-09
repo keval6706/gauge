@@ -9,6 +9,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - A Histogram menu bar style: the item's symbol, then its recent history as a row of thin bars in a small frame, newest on the right. Like Graph, it can show the value too, and it turns red when the item's warning triggers.
+- Settings has one page per module (CPU, Memory, Sensors, Network, Disk, Battery), each with a switch in the sidebar. Turning a module off takes all its items out of the menu bar and stops it; turning it on again brings them back as they were.
+- Several menu bar items per module. On a module's page, Menu Bar Items shows the items in the menu bar (Shown) and every style each one can take (Available). Drag a style to Shown to add it, as often as you like; drag within Shown to reorder, and out of Shown to remove. VoiceOver users have Add, Remove, Move Left and Move Right actions.
+- Click an item in Shown for its own options: show the value, a custom colour (red still wins when it warns) and a narrow, regular or wide graph; or, for text styles, a custom colour, a smaller size and a heavier weight. Reset puts them back.
+- Spacers: a blank gap of 8, 16 or 24 points between menu bar items. Add one from Menu Bar Order in General, or drag it from a module's Available items.
+- CPU: "Group cores as Performance and Efficiency" names the two groups above the Cores tile's bars.
+
+### Changed
+
+- A module's warning, dropdown and device settings now sit under Options on its page. Menu Bar Order lists every item with its style, and items of a module that is off stay in it, dimmed.
 
 ## [1.0.0-beta.4] - 2026-12-08
 

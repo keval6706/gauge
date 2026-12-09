@@ -11,19 +11,21 @@ private func clampedFraction(_ fraction: Double) -> Double {
 public struct MeterRing: View {
     private let fraction: Double
     private let isWarning: Bool
+    private let tint: Color?
 
     /// Creates a ring showing `fraction` (clamped to 0...1; non-finite reads as 0),
-    /// drawn in the foreground colour, or red when `isWarning`.
-    public init(fraction: Double, isWarning: Bool = false) {
+    /// drawn in the foreground colour (or `tint`), or red when `isWarning`.
+    public init(fraction: Double, isWarning: Bool = false, tint: Color? = nil) {
         self.fraction = Self.clamped(fraction)
         self.isWarning = isWarning
+        self.tint = tint
     }
 
     static func clamped(_ fraction: Double) -> Double { clampedFraction(fraction) }
 
     /// The ring gauge: a faint full track with the filled arc on top, starting at 12 o'clock.
     public var body: some View {
-        let color = menuBarColor(isWarning: isWarning)
+        let color = menuBarColor(isWarning: isWarning, custom: tint)
         ZStack {
             Circle().stroke(color.opacity(Self.trackOpacity), lineWidth: Self.lineWidth)
             Circle()
@@ -49,19 +51,21 @@ public struct MeterRing: View {
 public struct MeterBar: View {
     private let fraction: Double
     private let isWarning: Bool
+    private let tint: Color?
 
     /// Creates a bar showing `fraction` (clamped to 0...1; non-finite reads as 0),
-    /// drawn in the foreground colour, or red when `isWarning`.
-    public init(fraction: Double, isWarning: Bool = false) {
+    /// drawn in the foreground colour (or `tint`), or red when `isWarning`.
+    public init(fraction: Double, isWarning: Bool = false, tint: Color? = nil) {
         self.fraction = Self.clamped(fraction)
         self.isWarning = isWarning
+        self.tint = tint
     }
 
     static func clamped(_ fraction: Double) -> Double { clampedFraction(fraction) }
 
     /// The bar gauge.
     public var body: some View {
-        let color = menuBarColor(isWarning: isWarning)
+        let color = menuBarColor(isWarning: isWarning, custom: tint)
         ZStack(alignment: .bottom) {
             Rectangle().fill(color.opacity(0.25))
             Rectangle().fill(color).scaleEffect(x: 1, y: fraction, anchor: .bottom)

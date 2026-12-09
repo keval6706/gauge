@@ -10,13 +10,20 @@ public struct MenuBarOptions: Sendable, Equatable {
     public var warningEnabled: Bool
     /// The threshold passed to the item's `WarningRule`.
     public var warningThreshold: Double
+    /// Colour, graph width and text size and weight; ``MenuBarAppearance/standard`` draws
+    /// the item as the menu bar's own text.
+    public var appearance: MenuBarAppearance
 
     /// Creates options.
-    public init(style: MenuBarStyle, showValue: Bool, warningEnabled: Bool, warningThreshold: Double) {
+    public init(
+        style: MenuBarStyle, showValue: Bool, warningEnabled: Bool, warningThreshold: Double,
+        appearance: MenuBarAppearance = .standard
+    ) {
         self.style = style
         self.showValue = showValue
         self.warningEnabled = warningEnabled
         self.warningThreshold = warningThreshold
+        self.appearance = appearance
     }
 }
 
@@ -25,12 +32,19 @@ extension MenuBarItem {
     /// never set. The style is resolved with `resolvedStyle(_:)`; an item without a
     /// `warningRule` never warns.
     public func options(in settings: SettingsStore) -> MenuBarOptions {
+        options(in: settings, instanceID: id)
+    }
+
+    /// The options of this item's instance `instanceID` (see ``MenuBarInstanceID``): its own
+    /// style, value and appearance, and the warning every instance of the item shares.
+    public func options(in settings: SettingsStore, instanceID: String) -> MenuBarOptions {
         MenuBarOptions(
-            style: resolvedStyle(settings.style(itemID: id, default: defaultStyle)),
-            showValue: settings.showValue(itemID: id),
+            style: resolvedStyle(settings.style(itemID: instanceID, default: defaultStyle)),
+            showValue: settings.showValue(itemID: instanceID),
             warningEnabled: warningRule.map {
                 settings.warningEnabled(itemID: warningSettingsID, default: $0.defaultEnabled)
             } ?? false,
-            warningThreshold: warningRule.map { settings.warningThreshold(itemID: warningSettingsID, rule: $0) } ?? 0)
+            warningThreshold: warningRule.map { settings.warningThreshold(itemID: warningSettingsID, rule: $0) } ?? 0,
+            appearance: settings.appearance(itemID: instanceID))
     }
 }

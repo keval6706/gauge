@@ -3,8 +3,8 @@ import GaugeUI
 import SwiftUI
 
 /// The Settings window, laid out like System Settings and drawn by macOS: a
-/// `NavigationSplitView` whose sidebar lists General, one row per menu bar item and
-/// About, and the selected page as a grouped `Form`.
+/// `NavigationSplitView` whose sidebar lists General, one row per module (with its on/off
+/// switch) and About, and the selected page as a grouped `Form`.
 ///
 /// The window, the sidebar, its selection and the toolbar are the system's own on every
 /// supported macOS; this view draws none of them. The sidebar list takes keyboard focus
@@ -14,10 +14,8 @@ struct SettingsView: View {
     /// A sidebar destination.
     enum Pane: Hashable {
         case general
-        /// A menu bar item, by id.
-        case item(String)
-        /// A feature's own page, for features whose items have none.
-        case featurePage(FeatureID)
+        /// A module's page, by feature id.
+        case module(FeatureID)
         case about
     }
 
@@ -61,15 +59,10 @@ struct SettingsView: View {
         List(selection: sidebarSelection) {
             row(.general)
                 .tag(Pane.general)
-            Section("Menu Bar Items") {
-                ForEach(model.entries.filter(\.item.hasSettingsPage)) { entry in
-                    row(.item(entry.item))
-                        .badge(model.isEnabled(entry.item) ? nil : Text("Off"))
-                        .tag(Pane.item(entry.id))
-                }
-                ForEach(model.featurePages, id: \.feature.featureID) { feature, page in
-                    row(.page(page))
-                        .tag(Pane.featurePage(feature.featureID))
+            Section("Modules") {
+                ForEach(model.modules) { module in
+                    moduleRow(module)
+                        .tag(Pane.module(module.id))
                 }
             }
             Section("Gauge") {
@@ -100,6 +93,25 @@ struct SettingsView: View {
             })
     }
 
+    /// A module's row: its icon and name, and a small switch that turns the module on or off.
+    private func moduleRow(_ module: SettingsModel.Module) -> some View {
+        let appearance = SettingsPageAppearance.module(module.feature)
+        return HStack(spacing: 4) {
+            row(appearance)
+                .layoutPriority(1)
+            Spacer(minLength: 0)
+            Toggle(isOn: moduleBinding(module.id)) { appearance.title }
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+                .labelsHidden()
+                .fixedSize()
+        }
+    }
+
+    private func moduleBinding(_ id: FeatureID) -> Binding<Bool> {
+        Binding(get: { model.isModuleEnabled(id) }, set: { model.setModuleEnabled($0, id) })
+    }
+
     private func row(_ page: SettingsPageAppearance) -> some View {
         Label {
             page.title
@@ -110,24 +122,12 @@ struct SettingsView: View {
 
     @ViewBuilder private var detail: some View {
         switch selection {
-        case .item(let id):
-            if let entry = model.entry(id: id) {
-                ItemSettingsPane(model: model, entry: entry)
-                    .navigationTitle(Text(entry.item.title))
-                    // A fresh form per item, so one page's scroll position isn't reused.
+        case .module(let id):
+            if let module = model.modules.first(where: { $0.id == id }) {
+                ModuleSettingsPane(model: model, module: module)
+                    .navigationTitle(SettingsPageAppearance.module(module.feature).title)
+                    // A fresh form per module, so one page's scroll position isn't reused.
                     .id(id)
-            }
-        case .featurePage(let id):
-            if let page = model.featurePages.first(where: { $0.feature.featureID == id })?.page {
-                Form {
-                    Section {
-                        SettingsPageHeader(appearance: .page(page))
-                    }
-                    page.content
-                }
-                .formStyle(.grouped)
-                .navigationTitle(Text(page.title))
-                .id(id)
             }
         case .about:
             AboutPane()

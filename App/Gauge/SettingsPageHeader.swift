@@ -28,6 +28,18 @@ struct SettingsPageAppearance {
             description: description(itemID: item.id) ?? Text(item.summary))
     }
 
+    /// A module's page: the feature's name and symbol, with the app's colour and
+    /// description for it.
+    static func module(_ feature: any Feature) -> SettingsPageAppearance {
+        let id = feature.featureID.rawValue
+        return SettingsPageAppearance(
+            title: Text(type(of: feature).displayName), symbolName: type(of: feature).symbolName,
+            tint: moduleTint(featureID: id) ?? feature.settingsPage?.tint ?? .gray,
+            description: moduleDescription(featureID: id)
+                ?? feature.settingsPage.map { Text($0.summary) }
+                ?? Text(verbatim: ""))
+    }
+
     /// A feature's own page, drawn from what the feature gives.
     static func page(_ page: FeatureSettingsPage) -> SettingsPageAppearance {
         SettingsPageAppearance(
@@ -43,6 +55,29 @@ struct SettingsPageAppearance {
         case "temperature", "fans": .orange
         case "network": .purple
         case "disk": .gray
+        default: nil
+        }
+    }
+
+    private static func moduleTint(featureID: String) -> Color? {
+        switch featureID {
+        case "cpu": .blue
+        case "memory", "battery": .green
+        case "sensors": .orange
+        case "network": .purple
+        case "disk": .gray
+        default: nil
+        }
+    }
+
+    private static func moduleDescription(featureID: String) -> Text? {
+        switch featureID {
+        case "cpu": Text("Processor load, cores and the busiest processes.")
+        case "memory": Text("Memory use, pressure and the busiest processes.")
+        case "sensors": Text("Temperatures, fan speeds and when they turn red.")
+        case "network": Text("Upload and download speeds.")
+        case "disk": Text("Startup disk space and mounted volumes.")
+        case "battery": Text("Charge level, health, time remaining and Bluetooth devices.")
         default: nil
         }
     }

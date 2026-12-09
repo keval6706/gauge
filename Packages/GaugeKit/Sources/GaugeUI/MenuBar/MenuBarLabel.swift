@@ -67,13 +67,16 @@ public struct MenuBarLabel: View {
     }
 
     private var style: MenuBarStyle { item.resolvedStyle(options.style) }
-    private var color: Color { menuBarColor(isWarning: isWarning) }
+    private var appearance: MenuBarAppearance { options.appearance }
+    /// The instance's own colour, or nil for the menu bar's.
+    private var customColor: Color? { appearance.color?.color }
+    private var color: Color { menuBarColor(isWarning: isWarning, custom: customColor) }
 
     /// The label.
     public var body: some View {
         content
             .menuBarTextCentre(isEnabled: isOneLineOfText)
-            .foregroundStyle(.primary)
+            .foregroundStyle(customColor.map(AnyShapeStyle.init) ?? AnyShapeStyle(.primary))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(item.title))
             .accessibilityValue(Text(verbatim: Self.accessibilityValueText(for: reading)))
@@ -101,13 +104,18 @@ public struct MenuBarLabel: View {
         switch style {
         case .value:
             HStack(alignment: .firstTextBaseline, spacing: Self.symbolSpacing) {
-                Self.symbol(reading.symbolName ?? item.symbolName, overlay: reading.symbolOverlay)
-                valueText(reading.valueText).font(Self.valueFont)
+                Self.symbol(
+                    reading.symbolName ?? item.symbolName, overlay: reading.symbolOverlay,
+                    size: appearance.textSize == .small ? Self.smallTextFontSize : 0)
+                valueText(reading.valueText)
+                    .font(Self.valueFont(size: appearance.textSize, weight: appearance.textWeight))
             }
         case .labelValue:
+            let size = Self.labelFontSize(appearance.textSize)
             VStack(alignment: .leading, spacing: 0) {
-                Text(item.caption).font(.system(size: Self.smallFontSize, weight: .medium))
-                valueText(reading.valueText).font(.system(size: Self.smallFontSize, weight: .semibold))
+                Text(item.caption).font(.system(size: size, weight: .medium))
+                valueText(reading.valueText)
+                    .font(.system(size: size, weight: Self.fontWeight(appearance.textWeight ?? .semibold)))
             }
         case .histogram:
             meterContent(leadingSymbol: true) { graphic }
@@ -142,8 +150,8 @@ public struct MenuBarLabel: View {
         if style == .bar {
             meterContent {
                 HStack(spacing: Self.pairBarSpacing) {
-                    MeterBar(fraction: pair.top.fraction ?? 0, isWarning: isWarning)
-                    MeterBar(fraction: pair.bottom.fraction ?? 0, isWarning: isWarning)
+                    MeterBar(fraction: pair.top.fraction ?? 0, isWarning: isWarning, tint: customColor)
+                    MeterBar(fraction: pair.bottom.fraction ?? 0, isWarning: isWarning, tint: customColor)
                 }
             }
         } else {
@@ -174,15 +182,17 @@ public struct MenuBarLabel: View {
     @ViewBuilder private var graphic: some View {
         switch style {
         case .ring:
-            MeterRing(fraction: reading.fraction ?? 0, isWarning: isWarning)
+            MeterRing(fraction: reading.fraction ?? 0, isWarning: isWarning, tint: customColor)
         case .bar:
-            MeterBar(fraction: reading.fraction ?? 0, isWarning: isWarning)
+            MeterBar(fraction: reading.fraction ?? 0, isWarning: isWarning, tint: customColor)
         case .histogram:
-            HistoryBars(values: reading.history, range: reading.historyRange, isWarning: isWarning)
+            HistoryBars(
+                values: reading.history, range: reading.historyRange, isWarning: isWarning, tint: customColor,
+                barCount: HistoryBars.barCount(for: appearance.graphWidth))
         default:
             Sparkline(values: reading.history, range: reading.historyRange)
                 .tint(color)
-                .frame(width: 34, height: 16)
+                .frame(width: Self.sparklineWidth(appearance.graphWidth), height: 16)
         }
     }
 
@@ -204,6 +214,41 @@ public struct MenuBarLabel: View {
     static var capHeight: CGFloat { NSFont.menuBarFont(ofSize: 0).capHeight }
     /// The value font: the menu bar font with monospaced digits.
     static var valueFont: Font { Font(NSFont.menuBarFont(ofSize: 0) as CTFont).monospacedDigit() }
+
+    /// The Symbol & Value font at `size`, in `weight` or the menu bar font's own; the
+    /// regular size and no weight is ``valueFont``.
+    static func valueFont(size: MenuBarTextSize, weight: MenuBarTextWeight?) -> Font {
+        guard size != .regular || weight != nil else { return valueFont }
+        let font = Font(NSFont.menuBarFont(ofSize: textFontSize(size)) as CTFont)
+        return (weight.map { font.weight(fontWeight($0)) } ?? font).monospacedDigit()
+    }
+
+    /// The Symbol & Value text size: the menu bar font's, or 11 pt when small.
+    static func textFontSize(_ size: MenuBarTextSize) -> CGFloat {
+        size == .small ? smallTextFontSize : fontSize
+    }
+
+    /// The Label & Value text size: 9 pt, or 8 pt when small.
+    static func labelFontSize(_ size: MenuBarTextSize) -> CGFloat {
+        size == .small ? smallFontSize - 1 : smallFontSize
+    }
+
+    static func fontWeight(_ weight: MenuBarTextWeight) -> Font.Weight {
+        switch weight {
+        case .regular: .regular
+        case .medium: .medium
+        case .semibold: .semibold
+        }
+    }
+
+    /// The width of the Graph style's sparkline: 24, 34 or 50 pt.
+    static func sparklineWidth(_ width: MenuBarGraphWidth) -> CGFloat {
+        switch width {
+        case .narrow: 24
+        case .regular: 34
+        case .wide: 50
+        }
+    }
     /// The font of the small two-line styles (Label & Value, pairs).
     static var pairFont: Font { .system(size: smallFontSize, weight: .semibold).monospacedDigit() }
 
@@ -212,9 +257,9 @@ public struct MenuBarLabel: View {
     /// An `overlay` is drawn on the symbol and knocked out of it (see ``MenuBarSymbolOverlay``);
     /// it changes neither the symbol's size nor its baseline.
     @ViewBuilder
-    static func symbol(_ name: String, overlay: MenuBarSymbolOverlay? = nil) -> some View {
+    static func symbol(_ name: String, overlay: MenuBarSymbolOverlay? = nil, size: CGFloat = 0) -> some View {
         let image = Image(systemName: name)
-            .font(Font(NSFont.menuBarFont(ofSize: 0) as CTFont))
+            .font(Font(NSFont.menuBarFont(ofSize: size) as CTFont))
             .imageScale(.medium)
         if let overlay {
             image.overlay { MenuBarSymbolOverlayView(overlay: overlay) }.compositingGroup()
@@ -238,6 +283,7 @@ public struct MenuBarLabel: View {
     /// is: 1 pt above the bar's middle (measured against the clock).
     static let textDrop: CGFloat = 1
     private static let smallFontSize: CGFloat = 9
+    private static let smallTextFontSize: CGFloat = 11
     /// Layout space between a pair line's arrow and its rate.
     static let pairSymbolSpacing: CGFloat = 1
     private static let pairBarSpacing: CGFloat = 2

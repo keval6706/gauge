@@ -1,3 +1,4 @@
+import GaugeCore
 import SwiftUI
 
 /// The Histogram menu bar meter: recent history as a row of thin bars, newest on the right,
@@ -7,12 +8,29 @@ public struct HistoryBars: View {
     private let values: [Double]
     private let range: ClosedRange<Double>
     private let isWarning: Bool
+    private let tint: Color?
+    private let barCount: Int
 
-    /// Creates the meter for `values` plotted in `range`.
-    public init(values: [Double], range: ClosedRange<Double>, isWarning: Bool = false) {
+    /// Creates the meter for the newest `barCount` of `values` plotted in `range`, in the
+    /// foreground colour (or `tint`), or red when `isWarning`.
+    public init(
+        values: [Double], range: ClosedRange<Double>, isWarning: Bool = false, tint: Color? = nil,
+        barCount: Int = HistoryBars.barCount
+    ) {
         self.values = values
         self.range = range
         self.isWarning = isWarning
+        self.tint = tint
+        self.barCount = max(barCount, 1)
+    }
+
+    /// How many bars a histogram of `width` shows: 10, 16 or 24.
+    public nonisolated static func barCount(for width: MenuBarGraphWidth) -> Int {
+        switch width {
+        case .narrow: 10
+        case .regular: Self.barCount
+        case .wide: 24
+        }
     }
 
     /// The newest `count` samples (or fewer) as fractions of `range`, clamped to 0...1;
@@ -27,10 +45,10 @@ public struct HistoryBars: View {
 
     /// The meter.
     public var body: some View {
-        let color = menuBarColor(isWarning: isWarning)
-        BarsShape(heights: Self.heights(values: values, range: range, count: Self.barCount))
+        let color = menuBarColor(isWarning: isWarning, custom: tint)
+        BarsShape(heights: Self.heights(values: values, range: range, count: barCount))
             .fill(color)
-            .frame(width: Self.plotWidth, height: Self.height - 2 * Self.inset)
+            .frame(width: Self.plotWidth(barCount), height: Self.height - 2 * Self.inset)
             .padding(Self.inset)
             .overlay {
                 RoundedRectangle(cornerRadius: Self.cornerRadius)
@@ -40,7 +58,8 @@ public struct HistoryBars: View {
             .accessibilityLabel(Text("Trend", bundle: .module))
     }
 
-    static let barCount = 16
+    /// Bars in a regular-width histogram.
+    public static let barCount = 16
     static let barWidth: CGFloat = 1.5
     static let barGap: CGFloat = 0.5
     private static let height: CGFloat = 16
@@ -48,7 +67,7 @@ public struct HistoryBars: View {
     private static let cornerRadius: CGFloat = 2.5
     private static let frameWidth: CGFloat = 1
     private static let frameOpacity: Double = 0.4
-    private static var plotWidth: CGFloat { CGFloat(barCount) * (barWidth + barGap) - barGap }
+    private static func plotWidth(_ count: Int) -> CGFloat { CGFloat(count) * (barWidth + barGap) - barGap }
 }
 
 /// Bars of `heights` (fractions), right-aligned so the newest sample is at the trailing edge.
