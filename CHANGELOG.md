@@ -30,6 +30,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The Network dropdown has a Processes tile: the five apps and processes moving the most data right now, with their download and upload rates. It is measured only while the dropdown is open.
 - The Disk dropdown lists volumes in sections: Disks, Network Disks, Removable, and Not Mounted (attached volumes that aren't mounted, by name and size). Disk Options can hide removable and network disks and show those not mounted (hidden by default).
 - Disk options: "Count purgeable space as free" (on, as before) can be turned off to count space macOS could clear as used; and Activity can show the read and write rates of each physical disk, named after its volumes, under the graph.
+- Disk: Disks in the Menu Bar, on the Disk page, lists the startup disk and your other volumes with a switch each. Turn one on to give it its own menu bar item showing how full it is, in any style. A chosen disk that isn't connected keeps its name and its place, and comes back when it mounts.
 - Pause monitoring: in Settings → General, or Pause Monitoring at the bottom of any dropdown. Values stop updating and no history is recorded; menu bar items keep their last values, dimmed, and dropdowns say "Paused". Resume the same way. Gauge always starts monitoring when it opens.
 
 ### Changed

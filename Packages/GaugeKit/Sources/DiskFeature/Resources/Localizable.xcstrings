@@ -11,7 +11,9 @@
     "Disk Image" : {},
     "Disk activity" : {},
     "Disks" : {},
+    "Disks in the Menu Bar" : {},
     "External" : {},
+    "How full %@ is." : {},
     "How full the startup disk is." : {},
     "Network" : {},
     "Network Disks" : {},
@@ -25,7 +27,9 @@
     "Show network disks" : {},
     "Show removable disks" : {},
     "Space macOS can clear when it's needed, such as caches, counts as free, as in Finder." : {},
+    "Startup Disk" : {},
     "Total" : {},
+    "Turn a disk on to show how full it is in the menu bar." : {},
     "Write" : {}
   },
   "version" : "1.0"

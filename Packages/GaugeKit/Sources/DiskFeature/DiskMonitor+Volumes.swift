@@ -1,0 +1,66 @@
+import GaugeCore
+import GaugeUI
+import SwiftUI
+
+extension DiskMonitor {
+    /// The warning rule of the startup item and of every volume item.
+    static let usedWarningRule = WarningRule(
+        comparison: .above, range: 0.5...1, step: 0.05, defaultThreshold: 0.9, defaultEnabled: false)
+
+    /// One item per chosen volume, in name order, present while the volume is mounted.
+    var volumeItems: [MenuBarItem] {
+        choices.chosenIDs.map { uuid in
+            volumeItem(uuid: uuid, name: model.volume(uuid: uuid)?.name ?? choices.name(uuid) ?? uuid)
+        }
+    }
+
+    private func volumeItem(uuid: String, name: String) -> MenuBarItem {
+        let title = LocalizedStringResource("\(name)")
+        return MenuBarItem(
+            id: VolumeChoices.itemID(uuid), title: title, caption: title,
+            summary: LocalizedStringResource("How full \(name) is.", bundle: .diskFeature),
+            symbolName: "externaldrive", tint: .gray, defaultEnabled: false, warningRule: Self.usedWarningRule,
+            formatThreshold: { Formatters.percent($0) }, isPresent: model.volume(uuid: uuid) != nil,
+            reading: { [model] in Self.volumeReading(model, uuid: uuid) })
+    }
+
+    /// The reading of the volume with `uuid`: its used fraction and history.
+    static func volumeReading(_ model: DiskModel, uuid: String) -> MenuBarReading {
+        let used = model.volume(uuid: uuid)?.usedFraction
+        return MenuBarReading(
+            valueText: used.map { Formatters.percent($0) }, fraction: used, history: model.volumeHistory(uuid: uuid),
+            historyRange: 0...1, warningValue: used)
+    }
+
+    /// "Disks in the Menu Bar", below the Disk item's options.
+    public func settingsSections(for itemID: String) -> AnyView? {
+        guard itemID == VolumeChoices.startupItemID else { return nil }
+        return AnyView(DiskVolumesSettingsSection(model: model, choices: choices))
+    }
+
+    /// The names of the chosen volumes that are mounted, by UUID.
+    func presentChosenVolumes() -> [String: String] {
+        var present: [String: String] = [:]
+        for uuid in choices.chosenIDs {
+            if let volume = model.volume(uuid: uuid) { present[uuid] = volume.name }
+        }
+        return present
+    }
+
+    /// Tracks the chosen volumes and tells the app its items changed.
+    func choicesDidChange() {
+        model.trackedVolumeIDs = Set(choices.chosenIDs)
+        presentVolumes = presentChosenVolumes()
+        onItemsChange?()
+    }
+
+    /// Remembers the listed volumes' names, and tells the app when a chosen volume mounted,
+    /// unmounted or was renamed.
+    func volumesListed(_ volumes: [Volume]) {
+        choices.remember(volumes)
+        let present = presentChosenVolumes()
+        guard present != presentVolumes else { return }
+        presentVolumes = present
+        onItemsChange?()
+    }
+}

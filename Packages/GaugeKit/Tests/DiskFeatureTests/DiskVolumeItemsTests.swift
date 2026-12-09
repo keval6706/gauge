@@ -1,0 +1,52 @@
+import Foundation
+import GaugeCore
+import GaugeUI
+import Testing
+
+@testable import DiskFeature
+
+@Suite @MainActor struct DiskVolumeItemsTests {
+    @Test func aChosenVolumeHasItsOwnItemPresentWhileMounted() async throws {
+        let backup = volume("Backup", kind: .external, total: 100, free: 25, uuid: "U-1")
+        let reader = FakeDiskReader(volumes: [
+            .success(volumes([startup(), backup], at: 0)), .success(volumes([startup()], at: 31)),
+        ])
+        let m = try diskMonitor(reader: reader)
+        var changes = 0
+        m.observeMenuBarItems { changes += 1 }
+        m.choices.remember([backup])
+        m.choices.setChosen(true, "U-1")
+        #expect(changes == 1 && m.model.trackedVolumeIDs == ["U-1"])
+        var item = try #require(m.menuBarItems.first { $0.id == "disk.volume.U-1" })
+        #expect(String(localized: item.title) == "Backup" && !item.isPresent && item.hasSettingsPage)
+        #expect(item.supportedStyles == MenuBarStyle.allCases && !item.defaultEnabled)
+        #expect(item.symbolName == "externaldrive")
+
+        await m.model.sample()
+        #expect(changes == 2)
+        item = try #require(m.menuBarItems.first { $0.id == "disk.volume.U-1" })
+        #expect(item.isPresent)
+        #expect(
+            item.reading()
+                == MenuBarReading(
+                    valueText: Formatters.percent(0.75), fraction: 0.75, history: [0.75], warningValue: 0.75))
+
+        m.model.invalidateVolumes()
+        await m.model.sample()
+        #expect(changes == 3)
+        item = try #require(m.menuBarItems.first { $0.id == "disk.volume.U-1" })
+        #expect(!item.isPresent && String(localized: item.title) == "Backup")
+    }
+
+    @Test func unchosenVolumesHaveNoItem() throws {
+        let m = try diskMonitor(reader: FakeDiskReader())
+        m.choices.remember([volume("Backup", uuid: "U-1")])
+        #expect(!m.menuBarItems.contains { $0.id.hasPrefix("disk.volume.") })
+    }
+
+    @Test func volumeItemsShareTheDiskDropdownButHaveNoOptions() throws {
+        let m = try diskMonitor(reader: FakeDiskReader())
+        #expect(m.settingsView(for: "disk.volume.U-1") == nil)
+        #expect(m.settingsSections(for: "disk") != nil && m.settingsSections(for: "disk.volume.U-1") == nil)
+    }
+}

@@ -52,7 +52,7 @@ Target dependencies in `Packages/GaugeKit/Package.swift`:
 | Memory | `memory`, `memory.pages`, `memory.usedFree` | Memory yes, Page Activity and Used and Free no |
 | Sensors | `temperature`, `fans` | Temperature yes, Fans no |
 | Network | `network`, `network.vpn`, `network.country` | Network yes, VPN and Country no; Country only while the public address lookup knows the country |
-| Disk | `disk` | no |
+| Disk | `disk`, `disk.volume.<volume UUID>` per volume chosen under Disks in the Menu Bar | no; a volume item only while the volume is mounted |
 | Battery | `battery` | only on a Mac with a battery; unavailable elsewhere |
 
 An unavailable feature (for example Battery on a desktop Mac, or Sensors with no SMC or HID sensors) is never started and shows no status item.

@@ -29,9 +29,13 @@ public final class DiskMonitor: Feature {
     let preferences: DiskPreferences
     /// Where the chosen volumes' menu bar items are saved.
     let settings: SettingsStore
+    /// Which volumes have a menu bar item of their own.
+    let choices: VolumeChoices
     private let notificationCenter: NotificationCenter
     /// Called when the menu bar items change on their own: a chosen volume comes or goes.
-    private var onItemsChange: (@MainActor () -> Void)?
+    var onItemsChange: (@MainActor () -> Void)?
+    /// The names of the chosen volumes that are mounted, by UUID, as last reported.
+    var presentVolumes: [String: String] = [:]
     private var subscription: SamplerSubscription?
     private var observers: [any NSObjectProtocol] = []
     private var freshness = HistoryFreshness()
@@ -53,8 +57,13 @@ public final class DiskMonitor: Feature {
         self.notificationCenter = notificationCenter
         self.settings = settings
         self.preferences = preferences
+        self.choices = VolumeChoices(settings: settings, preferences: preferences)
         applyPreferences()
         preferences.onChange = { [weak self] in self?.applyPreferences() }
+        choices.onChange = { [weak self] in self?.choicesDidChange() }
+        model.onVolumeList = { [weak self] in self?.volumesListed($0) }
+        model.trackedVolumeIDs = Set(choices.chosenIDs)
+        presentVolumes = presentChosenVolumes()
     }
 
     /// Copies the options into the model.
@@ -65,17 +74,25 @@ public final class DiskMonitor: Feature {
     /// Every Mac has a startup disk.
     public var isAvailable: Bool { true }
 
-    /// A single "Disk" item showing how full the startup volume is; off by default.
+    /// The "Disk" item showing how full the startup volume is, off by default, then one
+    /// item per volume chosen in Options.
     public var menuBarItems: [MenuBarItem] {
-        let item = MenuBarItem(
+        [startupItem] + volumeItems
+    }
+
+    /// Reports chosen volumes mounting, unmounting or being renamed, and choices changing.
+    public func observeMenuBarItems(_ onChange: @escaping @MainActor () -> Void) {
+        onItemsChange = onChange
+    }
+
+    private var startupItem: MenuBarItem {
+        MenuBarItem(
             id: "disk", title: Self.displayName, caption: Self.displayName,
             summary: LocalizedStringResource("How full the startup disk is.", bundle: .diskFeature),
             symbolName: Self.symbolName, tint: .gray, defaultEnabled: false,
-            warningRule: WarningRule(
-                comparison: .above, range: 0.5...1, step: 0.05, defaultThreshold: 0.9, defaultEnabled: false),
+            warningRule: Self.usedWarningRule,
             formatThreshold: { Formatters.percent($0) },
             reading: { [model] in Self.menuBarReading(model) })
-        return [item]
     }
 
     /// The menu bar reading for `model`: the startup volume's used fraction and its history.
