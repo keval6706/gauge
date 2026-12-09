@@ -1,3 +1,4 @@
+import Foundation
 import GaugeCore
 import Observation
 import SystemKit
@@ -24,6 +25,12 @@ public final class CPUModel {
     public private(set) var history: RingBuffer<Double>
     /// Recent loads (total, per core, user and system), oldest first; same capacity as `history`.
     public private(set) var loadHistory: RingBuffer<CPULoad>
+    /// The latest 1, 5 and 15 minute load averages; `nil` until one is read.
+    public private(set) var loadAverage: LoadAverage?
+    /// Recent load averages, oldest first, one per stored load; same capacity as `history`.
+    public private(set) var loadAverageHistory: RingBuffer<LoadAverage>
+    /// When the Mac last started; `nil` until it is read.
+    public private(set) var bootTime: Date?
     /// Counts stored loads, so history can report each one once.
     @ObservationIgnored public private(set) var sampleStamp = 0
     /// The chip's core layout, used to group and colour cores.
@@ -53,6 +60,9 @@ public final class CPUModel {
 
     var displayedLoad: CPULoad? { status == .unavailable ? nil : load }
 
+    /// The load averages views should display: `nil` when data is unavailable, so they show "—".
+    var displayedLoadAverage: LoadAverage? { status == .unavailable ? nil : loadAverage }
+
     @ObservationIgnored private let reader: any CPUReading
     @ObservationIgnored private var previous: CPUSnapshot?
     /// Whether `previous` was read with processes. Ticks while the popover is closed read
@@ -69,6 +79,7 @@ public final class CPUModel {
         self.topology = topology
         self.loadHistory = RingBuffer(capacity: historyCapacity)
         self.history = RingBuffer(capacity: historyCapacity)
+        self.loadAverageHistory = RingBuffer(capacity: historyCapacity)
     }
 
     /// Whether a previous snapshot exists to compare the next sample with.
@@ -106,6 +117,9 @@ public final class CPUModel {
     }
 
     private func record(_ snapshot: CPUSnapshot, withProcesses: Bool) {
+        // Load averages need no baseline: show them from the first read.
+        if let average = snapshot.loadAverage { loadAverage = average }
+        if let boot = snapshot.bootTime { bootTime = boot }
         if let previous {
             // A read that finished out of order (or at the same instant) has no valid
             // interval; comparing it would produce huge wrapped tick deltas. One taken
@@ -123,6 +137,7 @@ public final class CPUModel {
             load = usage.load
             history.append(usage.load.total)
             loadHistory.append(usage.load)
+            if let average = snapshot.loadAverage { loadAverageHistory.append(average) }
             sampleStamp += 1
             topProcesses = usage.processes
             if withProcesses && previousIncludedProcesses { hasProcessSample = true }

@@ -76,6 +76,10 @@
         }
       }
     },
+    "1 min" : {},
+    "1 · 5 · 15 min" : {},
+    "15 min" : {},
+    "5 min" : {},
     "CPU" : {},
     "CPU history" : {},
     "Core %lld" : {},
@@ -84,6 +88,9 @@
     "Efficiency core %lld" : {},
     "Group cores as Performance and Efficiency" : {},
     "Idle" : {},
+    "Load" : {},
+    "Load Average" : {},
+    "Load average history" : {},
     "No data" : {},
     "No processes to show" : {},
     "None" : {},
@@ -91,12 +98,14 @@
     "Performance" : {},
     "Performance core %lld" : {},
     "Processes of other users and the system aren't shown." : {},
+    "Runnable threads averaged over the last minute; the CPU is full at its core count." : {},
     "Show cores" : {},
     "System" : {},
     "Top Processes" : {},
     "Top processes" : {},
     "Total" : {},
     "Total processor load across all cores." : {},
+    "Uptime" : {},
     "User" : {}
   },
   "version" : "1.0"

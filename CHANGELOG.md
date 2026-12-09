@@ -14,6 +14,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Click an item in Shown for its own options: show the value, a custom colour (red still wins when it warns) and a narrow, regular or wide graph; or, for text styles, a custom colour, a smaller size and a heavier weight. Reset puts them back.
 - Spacers: a blank gap of 8, 16 or 24 points between menu bar items. Add one from Menu Bar Order in General, or drag it from a module's Available items.
 - CPU: "Group cores as Performance and Efficiency" names the two groups above the Cores tile's bars.
+- CPU: a Load Average menu bar item, off until you add it, showing the 1-minute load average ("2.41") as a value, label and value, graph or histogram. Its graph reaches the number of cores, or higher when the load does. It can turn red above a load you choose, 1.5 × the core count by default.
+- The CPU dropdown has a Load Average tile with the 1, 5 and 15 minute averages as three lines and their latest values, and how long the Mac has been up. The 1-minute average is kept in history too.
 
 ### Changed
 

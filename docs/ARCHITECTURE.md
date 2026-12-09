@@ -48,7 +48,7 @@ Target dependencies in `Packages/GaugeKit/Package.swift`:
 
 | Feature | Menu bar item ids | Shown by default |
 |---|---|---|
-| CPU | `cpu` | yes |
+| CPU | `cpu`, `cpu.load` | CPU yes, Load Average no |
 | Memory | `memory` | yes |
 | Sensors | `temperature`, `fans` | Temperature yes, Fans no |
 | Network | `network` | yes |

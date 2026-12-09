@@ -39,13 +39,13 @@ import Testing
         #expect(monitor.model.includeProcesses == false)
     }
 
-    @Test func contributesOneCPUItemInEveryStyle() {
+    @Test func contributesACPUItemInEveryStyleAndALoadItem() {
         let monitor = CPUMonitor(reader: FakeCPUReader([]))
         #expect(CPUMonitor.id == "cpu")
         #expect(CPUMonitor.symbolName == "cpu")
         // Resolved from the module's string catalog, not the app's.
         #expect(String(localized: CPUMonitor.displayName) == "CPU")
-        #expect(monitor.menuBarItems.map(\.id) == ["cpu"])
+        #expect(monitor.menuBarItems.map(\.id) == ["cpu", "cpu.load"])
         let item = monitor.menuBarItems.first
         #expect(item?.supportedStyles == MenuBarStyle.allCases)
         #expect(

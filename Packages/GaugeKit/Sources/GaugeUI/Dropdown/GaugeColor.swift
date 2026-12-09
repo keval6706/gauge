@@ -44,4 +44,6 @@ public enum GaugeColor {
     public static let fans: [Color] = [.cyan, .mint, .indigo]
     /// Battery charge and discharge power in the history window.
     public static let batteryPower = Color.yellow
+    /// The 1, 5 and 15 minute load averages, in that order.
+    public static let loadAverages: [Color] = [.blue, .purple, .teal]
 }

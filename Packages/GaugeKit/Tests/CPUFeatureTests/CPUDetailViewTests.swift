@@ -14,10 +14,14 @@ import Testing
     }
 
     @Test func visibleTilesFollowThePreferences() {
-        #expect(CPUDetailView.visibleTiles(showCores: true, topProcessCount: 5) == [.history, .cores, .processes])
-        #expect(CPUDetailView.visibleTiles(showCores: false, topProcessCount: 3) == [.history, .processes])
-        #expect(CPUDetailView.visibleTiles(showCores: true, topProcessCount: 0) == [.history, .cores])
-        #expect(CPUDetailView.visibleTiles(showCores: false, topProcessCount: 0) == [.history])
+        #expect(
+            CPUDetailView.visibleTiles(showCores: true, topProcessCount: 5) == [
+                .history, .loadAverage, .cores, .processes,
+            ])
+        #expect(
+            CPUDetailView.visibleTiles(showCores: false, topProcessCount: 3) == [.history, .loadAverage, .processes])
+        #expect(CPUDetailView.visibleTiles(showCores: true, topProcessCount: 0) == [.history, .loadAverage, .cores])
+        #expect(CPUDetailView.visibleTiles(showCores: false, topProcessCount: 0) == [.history, .loadAverage])
     }
 
     @Test func coresQualifierCountsEachGroup() {

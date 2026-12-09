@@ -68,7 +68,7 @@ import Testing
     @Test func historyChartMatchesSpec() throws {
         let monitor = CPUMonitor(reader: FakeCPUReader([]))
         let spec = try #require(monitor.historyCharts.first)
-        #expect(monitor.historyCharts.count == 1)
+        #expect(monitor.historyCharts.count == 2)
         #expect(spec.id == "cpu")
         #expect(String(localized: spec.title) == "CPU")
         #expect(spec.scale == .fixed(0...1))

@@ -3,14 +3,14 @@ import GaugeUI
 import SwiftUI
 import SystemKit
 
-/// The CPU dropdown: total load, a user/system history graph, per-core load and the
-/// busiest processes, built from the shared GaugeUI parts (spec §5.1, §5.2).
+/// The CPU dropdown: total load, a user/system history graph, the load averages and
+/// uptime, per-core load and the busiest processes, built from the shared GaugeUI parts (spec §5.1, §5.2).
 ///
 /// This is the reference dropdown: other features copy its structure.
 struct CPUDetailView: View {
     /// The tiles the dropdown can show, top to bottom.
     enum TileKind: Equatable {
-        case history, cores, processes
+        case history, loadAverage, cores, processes
     }
 
     let model: CPUModel
@@ -34,6 +34,11 @@ struct CPUDetailView: View {
                 switch tile {
                 case .history:
                     historyTile
+                case .loadAverage:
+                    CPULoadTile(
+                        loadAverage: model.displayedLoadAverage, history: model.loadAverageHistory.elements,
+                        coreCount: model.topology.coreCount, bootTime: model.bootTime,
+                        loadState: LoadState(status: model.status, hasData: model.loadAverage != nil))
                 case .cores:
                     CPUCoresTile(
                         perCore: load?.perCore, topology: model.topology, loadState: loadState,
@@ -47,10 +52,10 @@ struct CPUDetailView: View {
         }
     }
 
-    /// The tiles to show for the given options: the graph always, Cores when
-    /// `showCores`, Top Processes when `topProcessCount` is above 0.
+    /// The tiles to show for the given options: the graph and Load Average always, Cores
+    /// when `showCores`, Top Processes when `topProcessCount` is above 0.
     static func visibleTiles(showCores: Bool, topProcessCount: Int) -> [TileKind] {
-        [.history] + (showCores ? [.cores] : []) + (topProcessCount > 0 ? [.processes] : [])
+        [.history, .loadAverage] + (showCores ? [.cores] : []) + (topProcessCount > 0 ? [.processes] : [])
     }
 
     /// The header's context line, for example "Apple M4 Max · 14 cores".
