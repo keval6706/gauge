@@ -67,7 +67,11 @@ struct ModuleSettingsPane: View {
     @ViewBuilder private var itemsFooter: some View {
         Group {
             if isModuleOn {
-                Text("Drag a style to Shown to add it. Drag an item out of Shown to remove it; click it for options.")
+                Text(
+                    """
+                    Click a style to add it. To remove an item, hover it and click ×, \
+                    or drag it back to Available. Click an item for its options.
+                    """)
             } else {
                 Text("This module is off. Turn it on in the sidebar to show its items.")
             }
