@@ -29,15 +29,26 @@ public final class CPUMonitor: Feature {
     private var subscription: SamplerSubscription?
     private var isDetailOpen = false
     private var freshness = HistoryFreshness()
+    /// Reads GPU utilisation; `nil` for no GPU.
+    let gpuReader: (any GPUReading)?
+    /// Whether the GPU reported statistics when first asked; see ``hasGPU``.
+    private var cachedHasGPU: Bool?
 
-    /// Creates the feature. Pass a custom `reader` only in tests or previews.
-    public convenience init(reader: any CPUReading = SystemCPUReader()) {
-        self.init(reader: reader, preferences: CPUPreferences())
+    /// Creates the feature, reading the CPU and the GPU from the system.
+    public convenience init() {
+        self.init(reader: SystemCPUReader(), gpuReader: SystemGPUReader())
+    }
+
+    /// Creates the feature with custom readers, for tests and previews. Without a
+    /// `gpuReader` the GPU item, tile and chart don't appear.
+    public convenience init(reader: any CPUReading, gpuReader: (any GPUReading)? = nil) {
+        self.init(reader: reader, gpuReader: gpuReader, preferences: CPUPreferences())
     }
 
     /// Creates the feature with its options read from `preferences`.
-    init(reader: any CPUReading, preferences: CPUPreferences) {
-        self.model = CPUModel(reader: reader)
+    init(reader: any CPUReading, gpuReader: (any GPUReading)? = nil, preferences: CPUPreferences) {
+        self.model = CPUModel(reader: reader, gpuReader: gpuReader)
+        self.gpuReader = gpuReader
         self.preferences = preferences
         applyPreferences()
         // The pattern for Plan 2 features: the monitor owns the preferences and reacts to
@@ -50,10 +61,20 @@ public final class CPUMonitor: Feature {
     /// CPU counters exist on every supported Mac.
     public var isAvailable: Bool { true }
 
-    /// The "CPU" item showing total load in every menu bar style, and the "Load Average"
-    /// item (off by default) showing the 1-minute load average.
+    /// The "CPU" item showing total load in every menu bar style, the "Load Average" item
+    /// (off by default) showing the 1-minute load average, and on a Mac whose GPU reports
+    /// statistics the "GPU" item (off by default).
     public var menuBarItems: [MenuBarItem] {
-        [totalItem, loadItem]
+        [totalItem, loadItem] + (hasGPU ? [gpuItem] : [])
+    }
+
+    /// Whether the GPU reported statistics when first asked; asked once, like the Sensors
+    /// inventory, so the items don't come and go.
+    var hasGPU: Bool {
+        if let cachedHasGPU { return cachedHasGPU }
+        let hasGPU = gpuReader?.read() != nil
+        cachedHasGPU = hasGPU
+        return hasGPU
     }
 
     /// The total-load item, shown by default.
@@ -128,7 +149,7 @@ public final class CPUMonitor: Feature {
 
     /// The popover detail view.
     public var detailView: AnyView {
-        AnyView(CPUDetailView(model: model, preferences: preferences))
+        AnyView(CPUDetailView(model: model, preferences: preferences, showsGPU: hasGPU))
     }
 
     /// The dropdown options: whether to show cores and how many top processes.
@@ -136,7 +157,7 @@ public final class CPUMonitor: Feature {
 
     /// The dropdown options appear once, under the total-load item.
     public func settingsView(for itemID: String) -> AnyView? {
-        itemID == Self.loadItemID ? nil : settingsView
+        itemID == Self.loadItemID || itemID == Self.gpuItemID ? nil : settingsView
     }
 
     /// "Open Activity Monitor…".
@@ -162,17 +183,18 @@ public final class CPUMonitor: Feature {
             id: Self.loadItemID, title: LocalizedStringResource("Load Average", bundle: .cpuFeature),
             layout: .lines([load]), scale: .peak(floor: Double(max(model.topology.coreCount, 1))),
             format: { Self.formatLoad($0) })
-        return [chart, loadChart]
+        return [chart, loadChart] + (hasGPU ? [gpuChart] : [])
     }
 
-    /// The total load and the 1-minute load average once per sample; nothing while stopped,
+    /// The total load, the 1-minute load average and GPU utilisation once per sample; nothing while stopped,
     /// stale, unavailable or still on the baseline.
     public func historyValues() -> [HistoryValue] {
         guard subscription != nil, model.status == .ok, let total = model.load?.total,
             freshness.isFresh(model.sampleStamp)
         else { return [] }
         let load = model.loadAverage.map { [HistoryValue("cpu.load1", $0.oneMinute)] } ?? []
-        return [HistoryValue("cpu.total", total)] + load
+        let gpu = model.gpu.map { [HistoryValue(Self.gpuItemID, $0.deviceUtilization)] } ?? []
+        return [HistoryValue("cpu.total", total)] + load + gpu
     }
 
     /// Samples on every tick of `sampler`, starting right away from a fresh baseline.

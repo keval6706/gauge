@@ -24,6 +24,28 @@
         }
       }
     },
+    "%lld cores" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld core"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld cores"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld Performance · %lld Efficiency" : {
       "localizations" : {
         "en" : {
@@ -86,7 +108,10 @@
     "Cores" : {},
     "Efficiency" : {},
     "Efficiency core %lld" : {},
+    "GPU" : {},
+    "GPU history" : {},
     "Group cores as Performance and Efficiency" : {},
+    "How busy the graphics processor is." : {},
     "Idle" : {},
     "Load" : {},
     "Load Average" : {},
@@ -106,7 +131,8 @@
     "Total" : {},
     "Total processor load across all cores." : {},
     "Uptime" : {},
-    "User" : {}
+    "User" : {},
+    "Utilization" : {}
   },
   "version" : "1.0"
 }

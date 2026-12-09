@@ -25,7 +25,7 @@ Dependencies point downward only.
 │ HistoryKit HistoryStore, HistoryRecorder, tier maths     │  no SwiftUI/AppKit; the only
 │            (beside GaugeCore, depends on it)             │  importer of SQLite3
 ├──────────────────────────────────────────────────────────┤
-│ SystemKit  SMC, HID, Mach (CPU, processes), Memory,      │  the only layer that touches
+│ SystemKit  SMC, HID, Mach (CPU, processes), Memory, GPU, │  the only layer that touches
 │            Sensors, Network, Storage, Power              │
 │ CPrivateHID  C target: private HID declarations          │  low-level system APIs
 └──────────────────────────────────────────────────────────┘
@@ -48,7 +48,7 @@ Target dependencies in `Packages/GaugeKit/Package.swift`:
 
 | Feature | Menu bar item ids | Shown by default |
 |---|---|---|
-| CPU | `cpu`, `cpu.load` | CPU yes, Load Average no |
+| CPU | `cpu`, `cpu.load`, `cpu.gpu` | CPU yes, Load Average and GPU no; GPU only when the GPU reports utilisation |
 | Memory | `memory`, `memory.pages`, `memory.usedFree` | Memory yes, Page Activity and Used and Free no |
 | Sensors | `temperature`, `fans` | Temperature yes, Fans no |
 | Network | `network` | yes |

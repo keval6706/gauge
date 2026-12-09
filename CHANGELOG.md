@@ -16,6 +16,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - CPU: "Group cores as Performance and Efficiency" names the two groups above the Cores tile's bars.
 - CPU: a Load Average menu bar item, off until you add it, showing the 1-minute load average ("2.41") as a value, label and value, graph or histogram. Its graph reaches the number of cores, or higher when the load does. It can turn red above a load you choose, 1.5 × the core count by default.
 - The CPU dropdown has a Load Average tile with the 1, 5 and 15 minute averages as three lines and their latest values, and how long the Mac has been up. The 1-minute average is kept in history too.
+- CPU: a GPU menu bar item, off until you add it, showing how busy the graphics processor is ("23%") as a value, label and value, graph, histogram, ring or bar. It can turn red above a level you choose, 90% by default.
+- The CPU dropdown has a GPU tile under the graph, with the GPU's name and core count, its current use with a bar, and a history line. GPU use is kept in history too, with its own chart.
 - Memory: two menu bar items, off until you add them. Page Activity shows two small dots: the top one fills while memory is being read in from disk, the bottom one while it is written out. Used and Free shows memory used over memory free on two lines, like Network's download and upload.
 - The Memory dropdown has a Pages tile with page-ins and page-outs per second.
 - Memory options: "Count inactive memory as free" leaves app memory macOS hasn't used recently out of used memory (off by default, as before). "App memory" picks what Top Processes shows: Memory footprint, as before, or Real memory, as in Activity Monitor.

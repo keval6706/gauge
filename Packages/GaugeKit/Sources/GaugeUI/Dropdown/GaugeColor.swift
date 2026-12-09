@@ -46,4 +46,6 @@ public enum GaugeColor {
     public static let batteryPower = Color.yellow
     /// The 1, 5 and 15 minute load averages, in that order.
     public static let loadAverages: [Color] = [.blue, .purple, .teal]
+    /// GPU utilisation, beside CPU load in ``userLoad``.
+    public static let gpu = Color.purple
 }

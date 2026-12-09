@@ -3,18 +3,21 @@ import GaugeUI
 import SwiftUI
 import SystemKit
 
-/// The CPU dropdown: total load, a user/system history graph, the load averages and
+/// The CPU dropdown: total load, a user/system history graph, GPU utilisation (when the
+/// GPU reports it), the load averages and
 /// uptime, per-core load and the busiest processes, built from the shared GaugeUI parts (spec §5.1, §5.2).
 ///
 /// This is the reference dropdown: other features copy its structure.
 struct CPUDetailView: View {
     /// The tiles the dropdown can show, top to bottom.
     enum TileKind: Equatable {
-        case history, loadAverage, cores, processes
+        case history, gpu, loadAverage, cores, processes
     }
 
     let model: CPUModel
     let preferences: CPUPreferences
+    /// Whether to show the GPU tile: only when the GPU reports statistics.
+    let showsGPU: Bool
 
     private var load: CPULoad? { model.displayedLoad }
     /// Loading until the first load arrives (the first sample is only a baseline); unavailable only on a failed read.
@@ -28,12 +31,18 @@ struct CPUDetailView: View {
                 isLoading: loadState == .loading)
         } content: {
             ForEach(
-                Self.visibleTiles(showCores: preferences.showCores, topProcessCount: preferences.topProcessCount),
+                Self.visibleTiles(
+                    showCores: preferences.showCores, topProcessCount: preferences.topProcessCount,
+                    showsGPU: showsGPU),
                 id: \.self
             ) { tile in
                 switch tile {
                 case .history:
                     historyTile
+                case .gpu:
+                    CPUGPUTile(
+                        statistics: model.displayedGPU, history: model.gpuHistory.elements,
+                        loadState: LoadState(status: model.status, hasData: model.gpu != nil))
                 case .loadAverage:
                     CPULoadTile(
                         loadAverage: model.displayedLoadAverage, history: model.loadAverageHistory.elements,
@@ -52,10 +61,12 @@ struct CPUDetailView: View {
         }
     }
 
-    /// The tiles to show for the given options: the graph and Load Average always, Cores
-    /// when `showCores`, Top Processes when `topProcessCount` is above 0.
-    static func visibleTiles(showCores: Bool, topProcessCount: Int) -> [TileKind] {
-        [.history, .loadAverage] + (showCores ? [.cores] : []) + (topProcessCount > 0 ? [.processes] : [])
+    /// The tiles to show for the given options: the graph and Load Average always, GPU
+    /// after the graph when `showsGPU`, Cores when `showCores`, Top Processes when
+    /// `topProcessCount` is above 0.
+    static func visibleTiles(showCores: Bool, topProcessCount: Int, showsGPU: Bool = false) -> [TileKind] {
+        [.history] + (showsGPU ? [.gpu] : []) + [.loadAverage] + (showCores ? [.cores] : [])
+            + (topProcessCount > 0 ? [.processes] : [])
     }
 
     /// The header's context line, for example "Apple M4 Max · 14 cores".

@@ -57,6 +57,16 @@ The public `IOHIDEventSystemClientCreateSimpleClient` was tried as a replacement
 
 **If it changes.** A missing property skips that accessory. A report that fails, times out or doesn't parse is dropped: accessories stay, with their remembered names, and AirPods disappear until a report works. Nothing crashes.
 
+## GPU utilisation (undocumented registry keys)
+
+**What.** The `PerformanceStatistics` dictionary property of `IOAccelerator` services in the IOKit registry, read with the public `IOServiceGetMatchingServices`, `IOServiceMatching("IOAccelerator")` and `IORegistryEntryCreateCFProperty`. Gauge reads its `Device Utilization %` value (required) and `Renderer Utilization %` and `Tiler Utilization %` (when present), plus the accelerator's `model` (for example "Apple M4 Max") and `gpu-core-count` properties. No private symbol and no permission are involved. On an M4 Max (December 2026, macOS 27.2) all of them sit on the one `AGXAcceleratorG16X` entry; `Device Utilization %` read 0 at idle and 98–99 under a Metal compute load (renderer 88–89, tiler 7–9), and fell back to 0 when it ended.
+
+**Why.** No public API reports how busy the GPU is. Metal exposes per-command-buffer timings of the app's own work, not system-wide utilisation.
+
+**Where.** `Packages/GaugeKit/Sources/SystemKit/GPU/GPUStatistics.swift` (`GPURegistry.read()`), called by `SystemGPUReader` in `CPUFeature`. Parsing is a pure function (`GPURegistry.statistics(from:)`) that ignores values of the wrong type, rejects non-finite numbers, clamps percentages to 0…100, and, if several accelerators report statistics, takes the busiest (the first of equally busy ones).
+
+**If it changes.** If no accelerator has a numeric `Device Utilization %`, `GPURegistry.read()` returns `nil`: the GPU item, the CPU dropdown's GPU tile and the GPU history chart are not offered (the CPU feature asks once, when its items are first built). A missing model or core count only shortens the tile's context line. Nothing crashes.
+
 ## Probing
 
 `swift run --package-path Packages/GaugeKit sensor-probe` lists SMC keys with their type and value, and `--hid` lists the HID temperature sensors.
