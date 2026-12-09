@@ -21,6 +21,7 @@ public struct DropdownContainer<Header: View, Content: View>: View {
     private let menuItemCount: Int?
     @Environment(\.dropdownVisibleHeight) private var visibleHeight
     @Environment(\.dropdownMenuItemCount) private var environmentMenuItemCount
+    @Environment(\.isDropdownSummary) private var isSummary
 
     /// Creates a dropdown.
     ///
@@ -58,8 +59,17 @@ public struct DropdownContainer<Header: View, Content: View>: View {
                 menuItemCount: menuItemCount ?? environmentMenuItemCount ?? 2)
     }
 
-    /// The dropdown.
-    public var body: some View {
+    /// The dropdown; in a summary (`\.isDropdownSummary`) only its tiles, without the header.
+    @ViewBuilder public var body: some View {
+        if isSummary {
+            // Inside another dropdown, which insets it already.
+            VStack(spacing: 8) { content }
+        } else {
+            dropdown
+        }
+    }
+
+    private var dropdown: some View {
         HeightCappedLayout(maxHeight: resolvedMaxHeight) {
             VStack(spacing: 0) {
                 header

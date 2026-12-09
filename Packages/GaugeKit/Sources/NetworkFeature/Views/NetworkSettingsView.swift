@@ -18,13 +18,29 @@ struct NetworkSettingsView: View {
         "macOS asks for Location permission to reveal the Wi-Fi name. Gauge never uses or stores your location.",
         bundle: .networkFeature)
 
-    /// The note under the public address switch, naming the only service Gauge asks.
-    static let publicAddressFootnote = LocalizedStringResource(
-        """
-        Gauge asks freeipapi.com for your public addresses when you open the Network dropdown, \
-        and api64.ipify.org for the IPv6 address only when freeipapi.com can't answer.
-        """,
-        bundle: .networkFeature)
+    /// The note under the public address switch, naming the service Gauge asks and when.
+    static func publicAddressFootnote(_ service: PublicAddressService) -> LocalizedStringResource {
+        switch service {
+        case .freeIPAPI:
+            LocalizedStringResource(
+                """
+                Gauge asks freeipapi.com for your public addresses every 10 minutes and when your network \
+                changes, and api64.ipify.org for the IPv6 address only when freeipapi.com can't answer.
+                """,
+                bundle: .networkFeature)
+        case .ipinfo:
+            LocalizedStringResource(
+                "Gauge asks ipinfo.io for your public addresses every 10 minutes and when your network changes.",
+                bundle: .networkFeature)
+        case .ipify:
+            LocalizedStringResource(
+                """
+                Gauge asks ipify.org for your public addresses every 10 minutes and when your network changes. \
+                It doesn't say where they are.
+                """,
+                bundle: .networkFeature)
+        }
+    }
 
     /// The note shown when the name is on but Location is off for Gauge.
     private static let locationOffFootnote = LocalizedStringResource(
@@ -52,8 +68,16 @@ struct NetworkSettingsView: View {
         }
         Toggle(isOn: $preferences.showPublicAddress) {
             Text("Show public IP address", bundle: .module)
-            Text(Self.publicAddressFootnote)
+            Text(Self.publicAddressFootnote(preferences.publicAddressService))
         }
+        SettingsPicker(selection: $preferences.publicAddressService) {
+            ForEach(PublicAddressService.allCases, id: \.self) { service in
+                Text(verbatim: service.name).tag(service)
+            }
+        } label: {
+            Text("Service", bundle: .module)
+        }
+        .disabled(!preferences.showPublicAddress)
     }
 
     private var locationOffRow: some View {

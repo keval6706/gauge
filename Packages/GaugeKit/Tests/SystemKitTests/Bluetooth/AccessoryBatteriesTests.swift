@@ -67,6 +67,19 @@ import Testing
         #expect(ContinuousClock.now - started < .seconds(5))
     }
 
+    /// Cancelling the caller stops the command at once instead of waiting for it or the
+    /// time limit, so a closed dropdown leaves no nettop behind.
+    @Test func cancellingStopsTheCommand() async {
+        let started = ContinuousClock.now
+        let run = Task {
+            try await BluetoothReport.run(executable: "/bin/sleep", arguments: ["10"], timeout: .seconds(30))
+        }
+        try? await Task.sleep(for: .milliseconds(200))
+        run.cancel()
+        await #expect(throws: CancellationError.self) { try await run.value }
+        #expect(ContinuousClock.now - started < .seconds(5))
+    }
+
     @Test func aFailingCommandThrows() async {
         await #expect(throws: SystemKitError.self) {
             try await BluetoothReport.run(executable: "/usr/bin/false", arguments: [], timeout: .seconds(5))

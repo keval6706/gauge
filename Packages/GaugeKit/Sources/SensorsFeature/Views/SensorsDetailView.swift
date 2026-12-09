@@ -6,30 +6,41 @@ import SwiftUI
 /// by category (native-ui §5.2). The fans have their own dropdown, ``SensorsFansDetailView``.
 struct SensorsDetailView: View {
     /// The tiles the dropdown can show, top to bottom.
-    enum TileKind: Equatable {
-        case history, temperatures
+    enum TileKind: String, Equatable {
+        case history = "graph"
+        case temperatures, apps
     }
 
     /// The header title, the Temperature item's name.
     static let title = resource("Temperature")
 
-    /// The tiles, top to bottom.
+    /// The tiles, top to bottom, by default and with no apps.
     static let tiles: [TileKind] = [.history, .temperatures]
+
+    /// The tiles to show, in the shown sections' `order`; the apps row only when `hasApps`.
+    static func visibleTiles(hasApps: Bool, order: [String]) -> [TileKind] {
+        order.compactMap(TileKind.init(rawValue:)).filter { $0 != .apps || hasApps }
+    }
 
     let model: SensorsModel
     let preferences: SensorsPreferences
     /// Returns the unit the user chose. Called on every render, because the app builds the
     /// popover once per status item, so a °C/°F change shows with the next sample.
     let temperatureUnit: @Sendable () -> TemperatureUnit
+    /// The user's section order, colours and apps row; nil for the defaults and no apps.
+    let customization: DropdownCustomization?
 
     init(
         model: SensorsModel, preferences: SensorsPreferences,
-        temperatureUnit: @escaping @Sendable () -> TemperatureUnit
+        temperatureUnit: @escaping @Sendable () -> TemperatureUnit, customization: DropdownCustomization? = nil
     ) {
         self.model = model
         self.preferences = preferences
         self.temperatureUnit = temperatureUnit
+        self.customization = customization
     }
+
+    private var palette: DropdownPalette { customization?.palette ?? DropdownPalette() }
 
     /// Whether the Temperatures tile lists every sensor. Kept here, above the dropdown's
     /// layout, so it survives the dropdown switching to its scrolling layout.
@@ -46,6 +57,8 @@ struct SensorsDetailView: View {
     /// Whether the header shows a spinner: only until the first data arrives.
     var isLoading: Bool { model.loadState == .loading }
 
+    @Environment(\.isDropdownSummary) private var isSummary
+
     var body: some View {
         let unit = temperatureUnit()
         let parts = headerParts
@@ -54,7 +67,14 @@ struct SensorsDetailView: View {
                 title: Self.title, context: Self.context(hottest: hottest), value: parts?.value,
                 unit: parts?.unit, isLoading: isLoading)
         } content: {
-            ForEach(Self.tiles, id: \.self) { tile in
+            ForEach(
+                DropdownSummary.tiles(
+                    Self.visibleTiles(
+                        hasApps: !(customization?.apps.isEmpty ?? true),
+                        order: customization?.visibleSectionIDs ?? SensorsDropdown.sections.map(\.id)),
+                    isSummary: isSummary),
+                id: \.self
+            ) { tile in
                 switch tile {
                 case .history:
                     historyTile(unit: unit)
@@ -62,9 +82,12 @@ struct SensorsDetailView: View {
                     SensorsTemperaturesTile(
                         groups: sensorGroups(model.sensors, hidden: preferences.hiddenGroups), sensors: model.sensors,
                         unit: unit, loadState: model.loadState, isShowingAll: $isShowingAllSensors)
+                case .apps:
+                    DropdownAppsTile(bundleIDs: customization?.apps ?? [])
                 }
             }
         }
+        .environment(\.dropdownPalette, palette)
     }
 
     /// The header's context line, for example "Hottest: CPU Die 4"; `nil` without a sensor.
@@ -79,7 +102,7 @@ struct SensorsDetailView: View {
 
     private func historyTile(unit: TemperatureUnit) -> some View {
         let series = ChartSeries(
-            id: "hottest", color: GaugeColor.temperature, label: Self.resource("Hottest"),
+            id: "hottest", color: palette.color(SensorsDropdown.temperature), label: Self.resource("Hottest"),
             values: model.history.elements)
         return Tile(title: nil) {
             HistoryChart(
@@ -94,7 +117,8 @@ struct SensorsDetailView: View {
     }
 
     private var legendItem: LegendItem {
-        LegendItem(color: GaugeColor.temperature, label: Self.resource("Hottest"), value: legendValue)
+        LegendItem(
+            color: palette.color(SensorsDropdown.temperature), label: Self.resource("Hottest"), value: legendValue)
     }
 
     /// The legend value in the current unit: empty while loading (the dot and label stay),

@@ -32,10 +32,14 @@ let runLiveNetwork =
         #expect(IPFamily.ipv6.parses(info.address))
     }
 
+    @Test(.tags(.network), .enabled(if: runLiveNetwork)) func ipinfoAnswersOverIPv4() async throws {
+        let info = try await IPInfoClient().lookUp(.ipv4)
+        #expect(IPFamily.ipv4.parses(info.address))
+    }
+
     @Test func requestTargetsTheApprovedEndpoint() {
         #expect(FreeIPAPIClient.host == "free.freeipapi.com")
         #expect(FreeIPAPIClient.path == "/api/v1/json")
         #expect(ForcedFamilyHTTPS.timeout == .seconds(5))
-        #expect(ForcedFamilyHTTPS.userAgent.hasPrefix("Gauge/"))
     }
 }

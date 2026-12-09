@@ -1,3 +1,4 @@
+import Foundation
 import GaugeCore
 import Observation
 import SystemKit
@@ -46,8 +47,9 @@ struct NetworkIdentity: Equatable {
 /// The monitor calls ``open(network:)`` when the dropdown opens with the setting on, and
 /// ``observe(network:isOpen:)`` on every snapshot. A family is asked once per network: on
 /// the first open, and again after a network change. A failure is cached too and retried
-/// on an open only once ``failureCooldown`` has passed. Nothing here starts a request
-/// while the dropdown is closed; one already in flight finishes and is cached.
+/// on an open only once ``failureCooldown`` has passed. While the feature runs with the
+/// setting on, ``PublicAddressRefresher`` also calls ``refreshNow()`` on a timer and after
+/// network changes, dropdown open or not.
 @MainActor
 @Observable
 final class PublicAddressModel {
@@ -61,11 +63,22 @@ final class PublicAddressModel {
     /// The IPv6 lookup.
     private(set) var ipv6: PublicLookup = .idle
 
+    /// When a lookup last succeeded, for the tile's "From … · 2 min ago" line.
+    private(set) var updatedAt: Date?
+
     /// What the tile shows.
     var section: PublicAddressSection { PublicAddressSection(ipv4: ipv4, ipv6: ipv6) }
 
-    @ObservationIgnored private let provider: any PublicAddressProviding
+    /// When the latest lookup started, for debouncing network changes.
+    @ObservationIgnored private(set) var lastStartedAt: ContinuousClock.Instant?
+    /// Called each time no lookup is left in flight, with both families answered or failed.
+    @ObservationIgnored var onLookupsFinished: (@MainActor () -> Void)?
+    /// Whether a lookup is in flight.
+    var isLookingUp: Bool { !tasks.isEmpty }
+
+    @ObservationIgnored private var provider: any PublicAddressProviding
     @ObservationIgnored private let now: @MainActor () -> ContinuousClock.Instant
+    @ObservationIgnored private let date: @MainActor () -> Date
     /// When each family last failed, for the cooldown.
     @ObservationIgnored private var failedAt: [IPFamily: ContinuousClock.Instant] = [:]
     /// When the user last asked for a refresh, for ``manualRefreshInterval``.
@@ -81,13 +94,30 @@ final class PublicAddressModel {
     ]
     @ObservationIgnored private let logger = Log.logger(category: "network")
 
-    /// Creates the model; tests inject `now` to move past the cooldown.
+    /// Creates the model; tests inject `now` to move past the cooldown, and `date` for
+    /// ``updatedAt``.
     init(
         provider: any PublicAddressProviding,
-        now: @escaping @MainActor () -> ContinuousClock.Instant = { ContinuousClock.now }
+        now: @escaping @MainActor () -> ContinuousClock.Instant = { ContinuousClock.now },
+        date: @escaping @MainActor () -> Date = { Date() }
     ) {
         self.provider = provider
         self.now = now
+        self.date = date
+    }
+
+    /// Asks `provider` from now on, forgetting everything asked of the previous one.
+    func use(_ provider: any PublicAddressProviding) {
+        reset()
+        self.provider = provider
+    }
+
+    /// Looks both families up again now, ignoring the cache and the failure cooldown, but
+    /// never doubling a lookup in flight. For the refresher's timer and network changes.
+    func refreshNow() {
+        for family in IPFamily.allCases {
+            start(family)
+        }
     }
 
     /// The dropdown opened: forget the cache if the network changed, then look up each
@@ -127,6 +157,8 @@ final class PublicAddressModel {
         cancelInFlight()
         network = nil
         forgetResults()
+        updatedAt = nil
+        lastStartedAt = nil
     }
 
     /// Records `current`, clearing the cache when it is a different network.
@@ -168,6 +200,7 @@ final class PublicAddressModel {
     private func start(_ family: IPFamily) {
         guard tasks[family] == nil else { return }
         logger.debug("Looking up the public \(String(describing: family), privacy: .public) address")
+        lastStartedAt = now()
         set(family, .loading)
         let generation = generation
         tasks[family] = Task { [weak self, provider] in
@@ -188,12 +221,14 @@ final class PublicAddressModel {
         case .success(let info):
             failureLogs[family]?.recordSuccess()
             failedAt[family] = nil
+            updatedAt = date()
             set(family, .loaded(info))
         case .failure(let error):
             failureLogs[family]?.recordFailure(error)
             failedAt[family] = now()
             set(family, .failed)
         }
+        if tasks.isEmpty { onLookupsFinished?() }
     }
 
     private func lookup(_ family: IPFamily) -> PublicLookup {

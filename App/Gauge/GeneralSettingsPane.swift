@@ -4,7 +4,8 @@ import OSLog
 import ServiceManagement
 import SwiftUI
 
-/// App-wide settings: launch at login, sampling interval, temperature unit, history and updates.
+/// App-wide settings: launch at login, update frequency and pausing, temperature unit, history,
+/// the modules' dropdown hotkeys and updates.
 struct GeneralSettingsPane: View {
     @Bindable var model: SettingsModel
     @Environment(WelcomeWindowController.self) private var welcome
@@ -25,19 +26,15 @@ struct GeneralSettingsPane: View {
                 launchAtLoginNote
             }
             MenuBarOrderSection(model: model)
+            monitoringSection
             Section {
-                SettingsPicker("Update interval", selection: $model.intervalSeconds) {
-                    ForEach(SettingsModel.intervalChoices, id: \.self) { seconds in
-                        Text(Duration.seconds(seconds), format: .units(width: .wide))
-                            .tag(seconds)
-                    }
-                }
                 SettingsPicker("Temperature unit", selection: $model.temperatureUnit) {
                     Text("Celsius (°C)").tag(TemperatureUnit.celsius)
                     Text("Fahrenheit (°F)").tag(TemperatureUnit.fahrenheit)
                 }
             }
             historySection
+            HotkeysSettingsSection(model: model)
             UpdatesSettingsSection()
             Section {
                 LabeledContent("Show Welcome window again") {
@@ -51,6 +48,44 @@ struct GeneralSettingsPane: View {
         .onAppear { loginItemStatus = SMAppService.mainApp.status }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
             loginItemStatus = SMAppService.mainApp.status
+        }
+    }
+
+    private var monitoringSection: some View {
+        Section {
+            VStack(alignment: .leading, spacing: 6) {
+                Picker("Update frequency", selection: $model.updateFrequency) {
+                    ForEach(UpdateFrequency.allCases) { frequency in
+                        Text(Self.name(of: frequency)).tag(frequency)
+                    }
+                }
+                .pickerStyle(.segmented)
+                Text("Every 5 s · 3 s · 2 s · 1 s")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+            LabeledContent {
+                Button(model.isPaused ? "Resume" : "Pause") { model.togglePause() }
+                    .accessibilityLabel(model.isPaused ? "Resume Monitoring" : "Pause Monitoring")
+            } label: {
+                Text("Pause monitoring")
+                Text(
+                    model.isPaused
+                        ? "Paused. Menu bar items show their last values, dimmed, and history isn't recorded."
+                        : "Stops updates and history until you resume. Gauge always starts monitoring when it opens."
+                )
+            }
+        }
+    }
+
+    /// The segment title of `frequency`.
+    private static func name(of frequency: UpdateFrequency) -> LocalizedStringKey {
+        switch frequency {
+        case .verySlow: "Very Slow"
+        case .slow: "Slow"
+        case .medium: "Medium"
+        case .fast: "Fast"
         }
     }
 

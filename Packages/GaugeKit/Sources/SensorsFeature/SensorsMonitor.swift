@@ -43,6 +43,8 @@ public final class SensorsMonitor: Feature {
     let model: SensorsModel
     /// The dropdown's options, shared by the detail and settings views.
     let preferences: SensorsPreferences
+    /// The dropdowns' sections, colours and apps row, edited in Edit Dropdown.
+    public let dropdownCustomization: DropdownCustomization?
     private let reader: any SensorReading
     private let temperatureUnit: @Sendable () -> TemperatureUnit
     private var cachedInventory: SensorInventory?
@@ -62,8 +64,10 @@ public final class SensorsMonitor: Feature {
     /// read from `temperatureUnit`, which is called again every time the items are built.
     init(
         reader: any SensorReading, preferences: SensorsPreferences,
-        temperatureUnit: @escaping @Sendable () -> TemperatureUnit = { SettingsStore.currentTemperatureUnit() }
+        temperatureUnit: @escaping @Sendable () -> TemperatureUnit = { SettingsStore.currentTemperatureUnit() },
+        settings: SettingsStore = SettingsStore()
     ) {
+        self.dropdownCustomization = SensorsDropdown.customization(settings: settings)
         self.reader = reader
         self.model = SensorsModel(reader: reader)
         self.preferences = preferences
@@ -146,14 +150,17 @@ public final class SensorsMonitor: Feature {
 
     /// The Temperature item's dropdown. It reads the temperature unit on every render.
     public var detailView: AnyView {
-        AnyView(SensorsDetailView(model: model, preferences: preferences, temperatureUnit: temperatureUnit))
+        AnyView(
+            SensorsDetailView(
+                model: model, preferences: preferences, temperatureUnit: temperatureUnit,
+                customization: dropdownCustomization))
     }
 
     /// The Fans dropdown for the Fans item; the temperatures for the Temperature item.
     public func detailView(for itemID: String) -> AnyView {
         switch Self.dropdown(for: itemID) {
         case .temperature: detailView
-        case .fans: AnyView(SensorsFansDetailView(model: model))
+        case .fans: AnyView(SensorsFansDetailView(model: model, customization: dropdownCustomization))
         }
     }
 

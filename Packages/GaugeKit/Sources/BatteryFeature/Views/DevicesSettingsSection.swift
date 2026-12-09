@@ -2,17 +2,20 @@ import GaugeCore
 import GaugeUI
 import SwiftUI
 
-/// The Devices part of the Battery page: every connected Bluetooth device, and every
-/// chosen one, with a switch that shows it in the menu bar, then the red warning every
-/// device shares.
+/// "Batteries in the Menu Bar" on the Battery page: the Mac's own battery (on a Mac with
+/// one), then every connected Bluetooth device and every chosen one, each with a switch that
+/// shows it in the menu bar, then the red warning every device shares.
 struct DevicesSettingsSection: View {
     let devices: DeviceBatteryModel
     let settings: SettingsStore
+    /// The Mac's battery, or nil on a Mac without one.
+    var macBattery: BatteryModel?
 
     var body: some View {
         Section {
-            let rows = DeviceSettingsRows.rows(devices: devices, settings: settings)
-            if rows.isEmpty {
+            let rows = DeviceSettingsRows.rows(
+                devices: devices, settings: settings, macBattery: macBattery.map { $0.displayedSnapshot?.charge })
+            if !rows.contains(where: { !$0.isMacBattery }) {
                 Text(
                     LocalizedStringResource(
                         "Connected Bluetooth devices that report a battery appear here.", bundle: .batteryFeature)
@@ -24,9 +27,9 @@ struct DevicesSettingsSection: View {
             }
             DeviceWarningRow(devices: devices, settings: settings)
         } header: {
-            Text(LocalizedStringResource("Devices", bundle: .batteryFeature))
+            Text(LocalizedStringResource("Batteries in the Menu Bar", bundle: .batteryFeature))
         } footer: {
-            Text(LocalizedStringResource("Turn a device on to show it in the menu bar.", bundle: .batteryFeature))
+            Text(LocalizedStringResource("Turn a battery on to show it in the menu bar.", bundle: .batteryFeature))
                 .font(.callout)
                 .foregroundStyle(.secondary)
         }
@@ -43,56 +46,23 @@ struct DevicesSettingsSection: View {
     }
 
     private func chosenBinding(_ id: String) -> Binding<Bool> {
-        Binding(get: { devices.isChosen(id) }, set: { devices.setChosen($0, id) })
+        guard id != DeviceSettingsRows.macBatteryRowID else {
+            return Binding(get: { devices.showsMacBattery }, set: { devices.showsMacBattery = $0 })
+        }
+        return Binding(get: { devices.isChosen(id) }, set: { devices.setChosen($0, id) })
     }
 }
 
-/// One device of the Devices list.
-struct DeviceRowContent: Identifiable, Equatable {
-    let id: String
-    let name: String
-    let symbolName: String
-    /// The level, or nil while the device is not connected.
-    let level: Double?
-}
-
-/// Which devices the Devices list shows.
-@MainActor
-enum DeviceSettingsRows {
-    /// Every connected device and every chosen one (named from what was remembered while
-    /// it is away), sorted by name so a row never moves when its switch changes.
-    static func rows(devices: DeviceBatteryModel, settings: SettingsStore) -> [DeviceRowContent] {
-        var rows: [String: DeviceRowContent] = [:]
-        let known = settings.knownDevices
-        for id in devices.chosenIDs {
-            guard let device = known[id] else { continue }
-            rows[id] = content(id: id, name: device.name, kind: DeviceKind(rawValue: device.kind) ?? .other, level: nil)
-        }
-        for device in devices.connected {
-            rows[device.id] = content(id: device.id, name: device.name, kind: device.kind, level: device.level)
-        }
-        return rows.values.sorted {
-            let order = $0.name.localizedStandardCompare($1.name)
-            return order == .orderedSame ? $0.id < $1.id : order == .orderedAscending
-        }
-    }
-
-    private static func content(id: String, name: String, kind: DeviceKind, level: Double?) -> DeviceRowContent {
-        DeviceRowContent(
-            id: id, name: name, symbolName: DeviceMenuBarItems.symbolName(kind: kind, name: name), level: level)
-    }
-}
-
-/// A device's icon and name, its level or "Not Connected", and its switch.
+/// A battery's icon and name, its level or "Not Connected", and its switch.
 private struct DeviceSwitchRow: View {
     let row: DeviceRowContent
     let isOn: Binding<Bool>
 
     var body: some View {
-        let isConnected = row.level != nil
+        let isConnected = row.isMacBattery || row.level != nil
         Toggle(isOn: isOn) {
             HStack(spacing: 8) {
-                SidebarIcon(symbolName: row.symbolName, tint: .blue)
+                SidebarIcon(symbolName: row.symbolName, tint: row.isMacBattery ? .green : .blue)
                     .saturation(isConnected ? 1 : 0)
                     .opacity(isConnected ? 1 : 0.6)
                 Text(verbatim: row.name)
@@ -101,7 +71,7 @@ private struct DeviceSwitchRow: View {
                 Spacer()
                 if let level = row.level {
                     Text(verbatim: Formatters.percent(level)).monospacedDigit().foregroundStyle(.secondary)
-                } else {
+                } else if !row.isMacBattery {
                     Text(LocalizedStringResource("Not Connected", bundle: .batteryFeature)).foregroundStyle(.secondary)
                 }
             }

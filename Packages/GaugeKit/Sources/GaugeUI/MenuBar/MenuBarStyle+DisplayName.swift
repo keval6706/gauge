@@ -10,6 +10,7 @@ extension MenuBarStyle {
         case .graph: LocalizedStringResource("Graph", bundle: Self.catalog)
         case .ring: LocalizedStringResource("Ring", bundle: Self.catalog)
         case .bar: LocalizedStringResource("Bar", bundle: Self.catalog)
+        case .histogram: LocalizedStringResource("Histogram", bundle: Self.catalog)
         }
     }
 

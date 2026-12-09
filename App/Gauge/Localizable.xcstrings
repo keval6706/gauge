@@ -1,13 +1,52 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ Dropdown" : {
+
+    },
+    "%@ Hotkey" : {
+
+    },
+    "%@ Options" : {
+
+    },
+    "%@, %@" : {
+
+    },
+    "A blank gap between items." : {
+
+    },
     "About" : {
+
+    },
+    "Add" : {
+
+    },
+    "Add App" : {
+
+    },
+    "Add Spacer" : {
+
+    },
+    "Adds it to the menu bar." : {
+
+    },
+    "Already used by the %@ dropdown. Choose another shortcut." : {
 
     },
     "Approve Gauge in System Settings → General → Login Items." : {
 
     },
+    "Apps Row" : {
+
+    },
+    "Apps shown at the bottom of the dropdown; click one there to open it." : {
+
+    },
     "Automatically check for updates" : {
+
+    },
+    "Available" : {
 
     },
     "Cancel" : {
@@ -19,10 +58,31 @@
     "Charge level, health and time remaining." : {
 
     },
+    "Charge level, health, time remaining and Bluetooth devices." : {
+
+    },
     "Check Now" : {
 
     },
     "Check for Updates…" : {
+
+    },
+    "Choose a shortcut that opens this module's dropdown from any app." : {
+
+    },
+    "Choose modules for this dropdown in Settings." : {
+
+    },
+    "Choose readings below." : {
+
+    },
+    "Choose the dropdown's sections, colours and apps." : {
+
+    },
+    "Choose what the dropdown shows, in what order and in which colours." : {
+
+    },
+    "Clear" : {
 
     },
     "Clear History" : {
@@ -31,19 +91,70 @@
     "Clear History…" : {
 
     },
+    "Clear Shortcut" : {
+
+    },
     "Clear all recorded history?" : {
 
     },
-    "Drag an item to move it. Items that are off are dimmed and keep their place." : {
+    "Colour" : {
 
     },
-    "Dropdown" : {
+    "Colours" : {
+
+    },
+    "Combined" : {
+
+    },
+    "Combined is off. Turn it on in the sidebar to show it in the menu bar." : {
+
+    },
+    "Custom" : {
+
+    },
+    "Custom colour" : {
+
+    },
+    "Drag a style here to show it in the menu bar." : {
+
+    },
+    "Drag a style to Shown to add it. Drag an item out of Shown to remove it; click it for options." : {
+
+    },
+    "Drag an item to move it. Items of a module that is off are dimmed and keep their place." : {
+
+    },
+    "Drag sections to reorder them." : {
+
+    },
+    "Each module shows its first dropdown section. Click a module's name there for its full dropdown." : {
+
+    },
+    "Edit %@ Hotkey" : {
+
+    },
+    "Edit Combined Hotkey" : {
+
+    },
+    "Edit Dropdown…" : {
+
+    },
+    "Edit Hotkey…" : {
+
+    },
+    "Edit…" : {
+
+    },
+    "Every 5 s · 3 s · 2 s · 1 s" : {
 
     },
     "Fahrenheit (°F)" : {
 
     },
     "Fan speed and when it turns red." : {
+
+    },
+    "Fast" : {
 
     },
     "Gauge" : {
@@ -61,6 +172,12 @@
     "General" : {
 
     },
+    "Go back to the standard sections, colours and apps. Nothing changes until you save." : {
+
+    },
+    "Graph width" : {
+
+    },
     "Highlight in red" : {
 
     },
@@ -73,6 +190,18 @@
     "History is off. Recorded history was deleted." : {
 
     },
+    "Hotkey" : {
+
+    },
+    "Hotkeys" : {
+
+    },
+    "In the Dropdown" : {
+
+    },
+    "In the Menu Bar" : {
+
+    },
     "Keep history" : {
 
     },
@@ -80,6 +209,9 @@
 
     },
     "MIT License" : {
+
+    },
+    "Medium" : {
 
     },
     "Memory use, pressure and the busiest processes." : {
@@ -91,10 +223,13 @@
     "Menu Bar Order" : {
 
     },
-    "Menu Bar Style" : {
+    "Menu bar text" : {
 
     },
-    "Menu bar preview" : {
+    "Modules" : {
+
+    },
+    "Move Down" : {
 
     },
     "Move Left" : {
@@ -103,13 +238,58 @@
     "Move Right" : {
 
     },
+    "Move Up" : {
+
+    },
+    "Narrow" : {
+
+    },
+    "No apps" : {
+
+    },
+    "None" : {
+
+    },
     "Not Connected" : {
 
     },
     "Off" : {
 
     },
+    "One menu bar item that shows several readings side by side. Saves room next to the notch." : {
+
+    },
     "Open Login Items…" : {
+
+    },
+    "Opens the module's full dropdown." : {
+
+    },
+    "Options" : {
+
+    },
+    "Options…" : {
+
+    },
+    "Pause" : {
+
+    },
+    "Pause monitoring" : {
+
+    },
+    "Pause Monitoring" : {
+
+    },
+    "Paused. Menu bar items show their last values, dimmed, and history isn't recorded." : {
+
+    },
+    "Press a module's shortcut anywhere to open or close its dropdown." : {
+
+    },
+    "Press this shortcut anywhere to open or close the %@ dropdown." : {
+
+    },
+    "Preview" : {
 
     },
     "Processor load, cores and the busiest processes." : {
@@ -121,19 +301,61 @@
     "Quitting removes Gauge from the menu bar." : {
 
     },
-    "Show in Menu Bar" : {
+    "Regular" : {
 
     },
-    "Show value next to bar" : {
+    "Remove" : {
 
     },
-    "Show value next to graph" : {
+    "Remove App" : {
 
     },
-    "Show value next to ring" : {
+    "Remove Spacer" : {
+
+    },
+    "Reset" : {
+
+    },
+    "Resume" : {
+
+    },
+    "Resume Monitoring" : {
+
+    },
+    "Save" : {
+
+    },
+    "Sections" : {
+
+    },
+    "Semibold" : {
+
+    },
+    "Shortcut" : {
+
+    },
+    "Show value" : {
+
+    },
+    "Shown" : {
+
+    },
+    "Shows its options." : {
+
+    },
+    "Size" : {
+
+    },
+    "Slow" : {
+
+    },
+    "Small" : {
 
     },
     "Source code on GitHub" : {
+
+    },
+    "Spacer" : {
 
     },
     "Startup disk space and mounted volumes." : {
@@ -142,10 +364,16 @@
     "Startup, menu bar order, refresh rate, units and updates." : {
 
     },
+    "Stops updates and history until you resume. Gauge always starts monitoring when it opens." : {
+
+    },
     "Stored only on this Mac, for up to 30 days." : {
 
     },
     "Temperature unit" : {
+
+    },
+    "Temperatures, fan speeds and when they turn red." : {
 
     },
     "The hottest sensor and when it turns red." : {
@@ -154,7 +382,13 @@
     "This can't be undone." : {
 
     },
-    "Update interval" : {
+    "This module is off. Turn it on in the sidebar to show its items." : {
+
+    },
+    "Tick the readings to show, left to right; drag to reorder. Modules that are off are left out." : {
+
+    },
+    "Update frequency" : {
 
     },
     "Updates" : {
@@ -166,10 +400,25 @@
     "Upload and download speeds." : {
 
     },
+    "Use at least one of ⌘, ⌃ or ⌥ (Shift alone isn't enough), or a function key such as F5." : {
+
+    },
     "Version %@ (%@)" : {
 
     },
     "Version, licence, source code and updates." : {
+
+    },
+    "Very Slow" : {
+
+    },
+    "Weight" : {
+
+    },
+    "Wide" : {
+
+    },
+    "Width" : {
 
     },
     "today at %@" : {

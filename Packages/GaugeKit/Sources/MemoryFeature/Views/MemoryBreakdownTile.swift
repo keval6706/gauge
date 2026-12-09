@@ -20,6 +20,7 @@ struct MemoryBreakdownTile: View {
     /// Swap usage; `nil` when unknown.
     let swap: SwapUsage?
     let loadState: LoadState
+    @Environment(\.dropdownPalette) private var palette
 
     private static let barHeight: CGFloat = 6
     private static let dotSize: CGFloat = 7
@@ -34,7 +35,7 @@ struct MemoryBreakdownTile: View {
     var body: some View {
         Tile(title: LocalizedStringResource("Breakdown", bundle: .memoryFeature)) {
             bar
-            ForEach(Self.parts(of: usage), id: \.id) { part in
+            ForEach(Self.parts(of: usage, palette: palette), id: \.id) { part in
                 row(part)
             }
             Divider()
@@ -53,9 +54,9 @@ struct MemoryBreakdownTile: View {
     /// The bar's segments, left to right: each part's share of physical memory. Parts that
     /// add up to more than physical memory are scaled down to fit, keeping their ratios.
     /// Empty when physical memory is 0.
-    static func segments(for usage: MemoryUsage) -> [BreakdownSegment] {
+    static func segments(for usage: MemoryUsage, palette: DropdownPalette = DropdownPalette()) -> [BreakdownSegment] {
         guard usage.physicalBytes > 0 else { return [] }
-        let parts = parts(of: usage)
+        let parts = parts(of: usage, palette: palette)
         let total = Double(parts.reduce(0) { $0 + $1.bytes })
         let whole = max(Double(usage.physicalBytes), total)
         return parts.map { BreakdownSegment(id: $0.id, color: $0.color, fraction: Double($0.bytes) / whole) }
@@ -67,22 +68,23 @@ struct MemoryBreakdownTile: View {
         return Formatters.bytes(Int64(clamping: swap.usedBytes), style: .memory)
     }
 
-    private static func parts(of usage: MemoryUsage?) -> [Part] {
+    private static func parts(of usage: MemoryUsage?, palette: DropdownPalette) -> [Part] {
         [
             Part(
-                id: "app", label: LocalizedStringResource("App", bundle: .memoryFeature), color: GaugeColor.memoryApp,
+                id: "app", label: LocalizedStringResource("App", bundle: .memoryFeature),
+                color: palette.color(MemoryDropdown.app),
                 bytes: usage?.appBytes ?? 0),
             Part(
                 id: "wired", label: LocalizedStringResource("Wired", bundle: .memoryFeature),
-                color: GaugeColor.memoryWired, bytes: usage?.wiredBytes ?? 0),
+                color: palette.color(MemoryDropdown.wired), bytes: usage?.wiredBytes ?? 0),
             Part(
                 id: "compressed", label: LocalizedStringResource("Compressed", bundle: .memoryFeature),
-                color: GaugeColor.memoryCompressed, bytes: usage?.compressedBytes ?? 0),
+                color: palette.color(MemoryDropdown.compressed), bytes: usage?.compressedBytes ?? 0),
         ]
     }
 
     private var bar: some View {
-        let segments = usage.map(Self.segments(for:)) ?? []
+        let segments = usage.map { Self.segments(for: $0, palette: palette) } ?? []
         return GeometryReader { geometry in
             HStack(spacing: 0) {
                 ForEach(segments, id: \.id) { segment in
@@ -104,7 +106,7 @@ struct MemoryBreakdownTile: View {
 
     private var accessibilityValue: String {
         guard usage != nil else { return String(localized: "No data", bundle: .module) }
-        return Self.parts(of: usage)
+        return Self.parts(of: usage, palette: palette)
             .map { "\(String(localized: $0.label)) \(bytesText($0.bytes))" }
             .formatted(.list(type: .and, width: .narrow))
     }

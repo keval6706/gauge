@@ -3,8 +3,8 @@ import GaugeUI
 import SwiftUI
 
 /// The Settings window, laid out like System Settings and drawn by macOS: a
-/// `NavigationSplitView` whose sidebar lists General, one row per menu bar item and
-/// About, and the selected page as a grouped `Form`.
+/// `NavigationSplitView` whose sidebar lists General, one row per module and one for the
+/// Combined item (each with its on/off switch), and About, and the selected page as a grouped `Form`.
 ///
 /// The window, the sidebar, its selection and the toolbar are the system's own on every
 /// supported macOS; this view draws none of them. The sidebar list takes keyboard focus
@@ -14,10 +14,9 @@ struct SettingsView: View {
     /// A sidebar destination.
     enum Pane: Hashable {
         case general
-        /// A menu bar item, by id.
-        case item(String)
-        /// A feature's own page, for features whose items have none.
-        case featurePage(FeatureID)
+        /// A module's page, by feature id.
+        case module(FeatureID)
+        case combined
         case about
     }
 
@@ -37,6 +36,9 @@ struct SettingsView: View {
     var body: some View {
         NavigationSplitView {
             sidebar
+                // The column width alone leaves the sidebar narrower on recent macOS, which
+                // clips the module switches; the frame holds it at the intended width.
+                .frame(minWidth: Self.sidebarWidth)
                 .navigationSplitViewColumnWidth(
                     min: Self.sidebarWidth, ideal: Self.sidebarWidth, max: Self.sidebarWidth
                 )
@@ -61,16 +63,13 @@ struct SettingsView: View {
         List(selection: sidebarSelection) {
             row(.general)
                 .tag(Pane.general)
-            Section("Menu Bar Items") {
-                ForEach(model.entries.filter(\.item.hasSettingsPage)) { entry in
-                    row(.item(entry.item))
-                        .badge(model.isEnabled(entry.item) ? nil : Text("Off"))
-                        .tag(Pane.item(entry.id))
+            Section("Modules") {
+                ForEach(model.modules) { module in
+                    moduleRow(module)
+                        .tag(Pane.module(module.id))
                 }
-                ForEach(model.featurePages, id: \.feature.featureID) { feature, page in
-                    row(.page(page))
-                        .tag(Pane.featurePage(feature.featureID))
-                }
+                switchRow(.combined, isOn: combinedBinding)
+                    .tag(Pane.combined)
             }
             Section("Gauge") {
                 row(.about)
@@ -100,6 +99,36 @@ struct SettingsView: View {
             })
     }
 
+    /// A module's row: its icon and name, and a small switch that turns the module on or off.
+    private func moduleRow(_ module: SettingsModel.Module) -> some View {
+        switchRow(.module(module.feature), isOn: moduleBinding(module.id))
+    }
+
+    /// A row with a small switch after the page's name, for a module or Combined.
+    private func switchRow(_ appearance: SettingsPageAppearance, isOn: Binding<Bool>) -> some View {
+        HStack(spacing: 4) {
+            // Takes its full width: in a sidebar row next to a switch, the label is otherwise
+            // offered too little room and truncates short names such as "Memory".
+            row(appearance)
+                .fixedSize(horizontal: true, vertical: false)
+                .layoutPriority(1)
+            Spacer(minLength: 0)
+            Toggle(isOn: isOn) { appearance.title }
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+                .labelsHidden()
+                .fixedSize()
+        }
+    }
+
+    private var combinedBinding: Binding<Bool> {
+        Binding(get: { model.combined.isEnabled }, set: { model.combined.setEnabled($0) })
+    }
+
+    private func moduleBinding(_ id: FeatureID) -> Binding<Bool> {
+        Binding(get: { model.isModuleEnabled(id) }, set: { model.setModuleEnabled($0, id) })
+    }
+
     private func row(_ page: SettingsPageAppearance) -> some View {
         Label {
             page.title
@@ -110,25 +139,16 @@ struct SettingsView: View {
 
     @ViewBuilder private var detail: some View {
         switch selection {
-        case .item(let id):
-            if let entry = model.entry(id: id) {
-                ItemSettingsPane(model: model, entry: entry)
-                    .navigationTitle(Text(entry.item.title))
-                    // A fresh form per item, so one page's scroll position isn't reused.
+        case .module(let id):
+            if let module = model.modules.first(where: { $0.id == id }) {
+                ModuleSettingsPane(model: model, module: module)
+                    .navigationTitle(SettingsPageAppearance.module(module.feature).title)
+                    // A fresh form per module, so one page's scroll position isn't reused.
                     .id(id)
             }
-        case .featurePage(let id):
-            if let page = model.featurePages.first(where: { $0.feature.featureID == id })?.page {
-                Form {
-                    Section {
-                        SettingsPageHeader(appearance: .page(page))
-                    }
-                    page.content
-                }
-                .formStyle(.grouped)
-                .navigationTitle(Text(page.title))
-                .id(id)
-            }
+        case .combined:
+            CombinedSettingsPane(model: model)
+                .navigationTitle("Combined")
         case .about:
             AboutPane()
                 .navigationTitle("About")

@@ -1,0 +1,141 @@
+import AppKit
+import GaugeCore
+import GaugeUI
+import SwiftUI
+
+// MARK: - Combined item
+
+extension StatusBarController {
+    /// The readings the Combined item draws now.
+    var combinedEntries: [CombinedLabelEntry] {
+        CombinedLayout.labelEntries(features: features, settings: settings)
+    }
+
+    /// The features the Combined dropdown stacks now.
+    var combinedDropdownFeatures: [any Feature] {
+        CombinedLayout.dropdownFeatures(features: features, settings: settings)
+    }
+
+    /// Adds the Combined status item to the left of the existing ones.
+    func createCombined() {
+        let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        let entries = combinedEntries
+        let hostingView = StatusItemHostingView(rootView: combinedLabel(entries, in: statusItem))
+        if let button = statusItem.button {
+            button.setAccessibilityLabel(String(localized: "Combined"))
+            button.target = self
+            button.action = #selector(combinedClicked(_:))
+            hostingView.frame = button.bounds
+            hostingView.autoresizingMask = [.width, .height]
+            button.addSubview(hostingView)
+        }
+        let item = CombinedStatusItem(
+            statusItem: statusItem, hostingView: hostingView, emptyContent: combinedContent(features: []))
+        item.signature = Self.signature(entries)
+        item.didShow = { [weak self, weak item] in
+            guard let self, let item else { return }
+            item.lifecycle.open(self.combinedDropdownFeatures, isPaused: self.pause.isPaused)
+        }
+        item.didClose = { [weak self, weak item] in
+            item?.lifecycle.close()
+            self?.dropdownDidClose()
+        }
+        combined = item
+        logCreation(MenuBarInstanceID.combinedID)
+    }
+
+    /// Redraws the label when its readings or their options changed; not for new readings.
+    func restyleCombined() {
+        guard let combined else { return }
+        let entries = combinedEntries
+        let signature = Self.signature(entries)
+        guard signature != combined.signature else { return }
+        combined.signature = signature
+        combined.labelRebuilds += 1
+        combined.hostingView.rootView = combinedLabel(entries, in: combined.statusItem)
+    }
+
+    /// Takes the Combined item out of the menu bar, closing its dropdown.
+    func removeCombined() {
+        combined?.remove()
+        combined = nil
+    }
+
+    /// Whether the Combined dropdown is open.
+    var isCombinedDropdownShown: Bool { combined?.popover.isShown == true }
+
+    /// What the Combined hotkey does: closes the Combined dropdown if it is open, else opens
+    /// it, closing any other. Returns false, doing nothing, while the Combined item isn't shown.
+    @discardableResult
+    func toggleCombinedDropdown() -> Bool {
+        guard let button = combined?.statusItem.button else { return false }
+        combinedClicked(button)
+        return true
+    }
+
+    @objc func combinedClicked(_ sender: NSStatusBarButton) {
+        guard let combined else { return }
+        if combined.popover.isShown {
+            combined.popover.performClose(sender)
+            return
+        }
+        closeAllDropdowns(sender)
+        combined.visibleHeight = sender.window?.screen?.visibleFrame.height
+        combined.popoverContent.setRootView(combinedContent(features: combinedDropdownFeatures))
+        DropdownActivation.open(with: activator) {
+            combined.popover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
+        } window: {
+            combined.popover.contentViewController?.view.window
+        }
+    }
+
+    /// Replaces the open Combined dropdown with `feature`'s full dropdown.
+    func showModuleInCombined(_ feature: any Feature) {
+        guard let combined, combined.popover.isShown else { return }
+        combined.lifecycle.focus(on: feature, isPaused: pause.isPaused)
+        let content = PopoverContent(
+            detail: feature.detailView, menuItems: feature.menuItems, visibleHeight: combined.visibleHeight,
+            historyHover: historyHoverAction(for: feature), pause: pause
+        ) { [weak popover = combined.popover] in
+            popover?.performClose(nil)
+        }
+        combined.popoverContent.setRootView(content)
+    }
+
+    /// The Combined dropdown stacking `features`, with the app's menu items.
+    private func combinedContent(features: [any Feature]) -> PopoverContent {
+        let detail = CombinedDropdownView(features: features) { [weak self] feature in
+            self?.showModuleInCombined(feature)
+        }
+        return PopoverContent(
+            detail: AnyView(detail), menuItems: [], visibleHeight: combined?.visibleHeight, historyHover: nil,
+            pause: pause
+        ) { [weak self] in
+            self?.combined?.popover.performClose(nil)
+        }
+    }
+
+    /// The Combined label: VoiceOver reads the button, named "Combined", with each reading
+    /// joined as its value; the hosted view is hidden from it, as for module items.
+    private func combinedLabel(_ entries: [CombinedLabelEntry], in statusItem: NSStatusItem) -> AnyView {
+        AnyView(
+            PauseEnvironment(pause: pause) {
+                CombinedMenuBarLabel(
+                    entries: entries, followsStyleOverride: true,
+                    onValueChange: { [weak statusItem] value in
+                        statusItem?.button?.setAccessibilityValue(value)
+                    })
+            }
+            .accessibilityHidden(true)
+            .fixedSize()
+            .padding(.horizontal, Self.labelPadding)
+            .frame(maxHeight: .infinity)
+            .onGeometryChange(for: CGFloat.self, of: \.size.width) { [weak statusItem] width in
+                statusItem?.length = width
+            })
+    }
+
+    private static func signature(_ entries: [CombinedLabelEntry]) -> [CombinedSignature] {
+        entries.map { CombinedSignature(id: $0.id, options: $0.options) }
+    }
+}

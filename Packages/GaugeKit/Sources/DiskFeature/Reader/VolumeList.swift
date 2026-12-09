@@ -49,3 +49,29 @@ enum VolumeList {
         VolumeKind.allCases.firstIndex(of: kind) ?? VolumeKind.allCases.count
     }
 }
+
+extension VolumeList {
+    /// The dropdown section `volume` belongs in: network shares, removable media (not disk
+    /// images, which are removable too), or the rest.
+    static func section(of volume: Volume) -> VolumeSection {
+        switch volume.kind {
+        case .network: .network
+        case .diskImage: .disks
+        case .internal, .external: volume.isRemovable ? .removable : .disks
+        }
+    }
+
+    /// The attached volumes that aren't mounted but could be: those with a recognised file
+    /// system, sorted by name. APFS volumes with a role (System, Recovery, Preboot, Update…)
+    /// are left out: macOS keeps them unmounted on purpose.
+    static func unmounted(_ disks: [DiskDescription]) -> [UnmountedVolume] {
+        disks.compactMap { disk -> UnmountedVolume? in
+            guard !disk.isMounted, !disk.isNetwork, disk.isMountable, disk.apfsRoles.isEmpty,
+                let bsdName = disk.bsdName, let kind = disk.fileSystemKind
+            else { return nil }
+            return UnmountedVolume(
+                id: bsdName, name: disk.volumeName ?? bsdName, sizeBytes: disk.sizeBytes, fileSystemKind: kind)
+        }
+        .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+}

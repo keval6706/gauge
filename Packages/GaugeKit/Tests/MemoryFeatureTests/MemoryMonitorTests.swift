@@ -39,7 +39,7 @@ import Testing
         #expect(MemoryMonitor.symbolName == "memorychip")
         // Resolved from the module's string catalog, not the app's.
         #expect(String(localized: MemoryMonitor.displayName) == "Memory")
-        #expect(monitor.menuBarItems.map(\.id) == ["memory"])
+        #expect(monitor.menuBarItems.map(\.id) == ["memory", "memory.pages", "memory.usedFree"])
         let item = try #require(monitor.menuBarItems.first)
         #expect(item.supportedStyles == MenuBarStyle.allCases)
         #expect(item.warningRule == .onOff(defaultEnabled: true))
@@ -65,6 +65,16 @@ import Testing
         #expect(reading.fraction == 0.4375)
         #expect(reading.history == [0.4375])
         #expect(reading.historyRange == 0...1)
+    }
+
+    /// After a pause the page rates are measured afresh, not over the pause.
+    @Test func resetBaselineDropsThePageBaseline() async {
+        let monitor = MemoryMonitor(reader: FakeMemoryReader([.success(memorySnapshot(at: 0))]))
+        await monitor.model.sample()
+        #expect(monitor.model.hasBaseline)
+        monitor.resetBaseline()
+        #expect(!monitor.model.hasBaseline)
+        #expect(monitor.model.usage != nil)
     }
 
     @Test func warningTriggersOnlyAtCriticalPressure() async throws {

@@ -65,12 +65,11 @@ private func http(_ text: String) -> Data {
         #expect(throws: PublicAddressError.malformedResponse) { try HTTPResponse.parse(http(text)) }
     }
 
+    /// Nothing that identifies the Mac or the app: no cookies, no User-Agent, only Accept.
     @Test func buildsAMinimalGetRequest() {
-        let data = HTTPResponse.request(host: "example.com", path: "/a", userAgent: "Gauge/1.0")
+        let data = HTTPResponse.request(host: "example.com", path: "/a")
         let request = String(bytes: data, encoding: .utf8)
         #expect(
-            request
-                == "GET /a HTTP/1.1\r\nHost: example.com\r\nConnection: close\r\nAccept: application/json\r\n"
-                + "User-Agent: Gauge/1.0\r\n\r\n")
+            request == "GET /a HTTP/1.1\r\nHost: example.com\r\nConnection: close\r\nAccept: application/json\r\n\r\n")
     }
 }

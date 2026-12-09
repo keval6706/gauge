@@ -11,7 +11,9 @@ let package = Package(
         // The app links only these three. Feature modules are reached through
         // GaugeFeatures, so adding a feature never touches the Xcode project.
         .library(name: "GaugeCore", targets: ["GaugeCore"]),
-        .library(name: "GaugeUI", targets: ["GaugeUI"]),
+        // HotkeyKit rides in the GaugeUI product so the app gets it without a new entry in
+        // the Xcode project's package list.
+        .library(name: "GaugeUI", targets: ["GaugeUI", "HotkeyKit"]),
         .library(name: "GaugeFeatures", targets: ["GaugeFeatures"]),
         .library(name: "HistoryKit", targets: ["HistoryKit"]),
         .executable(name: "sensor-probe", targets: ["sensor-probe"]),
@@ -19,6 +21,8 @@ let package = Package(
     dependencies: [
         .package(url: "https://github.com/apple/swift-collections", from: "1.7.7"),
         .package(url: "https://github.com/apple/swift-argument-parser", from: "1.8.2"),
+        // Global hotkeys for the module dropdowns: registration and the shortcut recorder (MIT).
+        .package(url: "https://github.com/sindresorhus/KeyboardShortcuts", from: "3.1.0"),
     ],
     targets: [
         .target(
@@ -31,6 +35,10 @@ let package = Package(
             resources: [.process("Resources/Localizable.xcstrings")]),
         .testTarget(name: "GaugeUITests", dependencies: ["GaugeUI"]),
         .target(
+            name: "HotkeyKit",
+            dependencies: [.product(name: "KeyboardShortcuts", package: "KeyboardShortcuts")]),
+        .testTarget(name: "HotkeyKitTests", dependencies: ["HotkeyKit"]),
+        .target(
             name: "HistoryKit", dependencies: ["GaugeCore"],
             linkerSettings: [.linkedLibrary("sqlite3")]),
         .testTarget(name: "HistoryKitTests", dependencies: ["HistoryKit", "GaugeCore"]),
@@ -39,7 +47,10 @@ let package = Package(
             linkerSettings: [.linkedFramework("IOKit")]),
         .target(
             name: "SystemKit", dependencies: ["CPrivateHID"],
-            linkerSettings: [.linkedFramework("SystemConfiguration"), .linkedFramework("CoreWLAN")]),
+            linkerSettings: [
+                .linkedFramework("SystemConfiguration"), .linkedFramework("CoreWLAN"),
+                .linkedFramework("DiskArbitration"),
+            ]),
         .testTarget(name: "SystemKitTests", dependencies: ["SystemKit"]),
         .target(
             name: "CPUFeature", dependencies: ["GaugeCore", "GaugeUI", "SystemKit"],

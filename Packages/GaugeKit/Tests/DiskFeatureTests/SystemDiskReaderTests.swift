@@ -23,26 +23,39 @@ private let shareFS = MountedFileSystem(
     mountPoint: "/Volumes/Share", device: "//guest@nas/Share", typeName: "smbfs", flags: 0, blockSize: 4096,
     totalBlocks: 1000, availableBlocks: 400)
 
-private func capacity(_ name: String) -> VolumeCapacity {
-    VolumeCapacity(name: name, totalBytes: 1000, availableBytes: 250, isInternal: true, isRemovable: false)
+private func capacity(_ name: String, mountPoint: String) -> VolumeCapacity {
+    VolumeCapacity(
+        name: name, totalBytes: 1000, availableBytes: 250, isInternal: true, isRemovable: false,
+        availableExcludingPurgeableBytes: 200, uuid: "uuid-\(mountPoint)")
+}
+
+/// A Disk Arbitration description of a mounted or unmounted volume.
+private func described(
+    _ bsd: String?, mountPoint: String?, uuid: String?, removable: Bool = false, name: String = "USB"
+) -> DiskDescription {
+    DiskDescription(
+        bsdName: bsd, volumeName: name, mountPoint: mountPoint, volumeUUID: uuid, fileSystemKind: "msdos",
+        isInternal: false, isRemovable: removable, isEjectable: true, isNetwork: bsd == nil, isWhole: false,
+        isMountable: true, sizeBytes: 64_000)
 }
 
 /// A reader whose capacity closure fails for the mount points in `failing`.
 private func reader(
-    mounts: [MountedFileSystem], failing: Set<String> = [], log: CallLog = CallLog()
+    mounts: [MountedFileSystem], failing: Set<String> = [], log: CallLog = CallLog(),
+    inventory: [DiskDescription] = []
 ) -> SystemDiskReader {
     SystemDiskReader(
         mounts: { mounts },
         capacity: { mountPoint in
             log.record("capacity \(mountPoint)")
             guard !failing.contains(mountPoint) else { throw CapacityFailure() }
-            return capacity(mountPoint == "/" ? "Macintosh HD" : "USB")
+            return capacity(mountPoint == "/" ? "Macintosh HD" : "USB", mountPoint: mountPoint)
         },
         location: { name in
             log.record("location \(name)")
             return .internal
         },
-        drives: { [] })
+        drives: { [] }, inventory: { inventory }, driveID: { $0 == "disk3s1s1" ? 7 : nil })
 }
 
 @Suite struct SystemDiskReaderTests {
@@ -66,6 +79,23 @@ private func reader(
         #expect(share.totalBytes == 4_096_000 && share.availableBytes == 1_638_400)
         let root = try #require(result.volumes.first)
         #expect(root.isStartup && root.name == "Macintosh HD" && root.kind == .internal)
+    }
+
+    @Test func diskArbitrationAddsUUIDsRemovabilityAndUnmountedVolumes() throws {
+        let inventory = [
+            described("disk5s1", mountPoint: "/Volumes/USB", uuid: "U-1", removable: true),
+            described(nil, mountPoint: "/Volumes/Share", uuid: "S-1"),
+            described("disk6s1", mountPoint: nil, uuid: nil, name: "Spare"),
+        ]
+        let result = try reader(mounts: [rootFS, usbFS, shareFS], inventory: inventory).readVolumes()
+        let usb = try #require(result.volumes.first { $0.id == "/Volumes/USB" })
+        #expect(usb.uuid == "U-1" && usb.isRemovable)
+        #expect(result.volumes.first { $0.id == "/Volumes/Share" }?.uuid == "S-1")
+        #expect(result.unmounted.map(\.name) == ["Spare"])
+        // Without a Disk Arbitration entry, the capacity read's UUID is used.
+        let root = try #require(result.volumes.first)
+        #expect(root.uuid == "uuid-/" && root.driveID == 7 && !root.isRemovable)
+        #expect(root.purgeableBytes == 50)
     }
 
     @Test func readStartupVolumeQueriesOnlyTheRoot() throws {

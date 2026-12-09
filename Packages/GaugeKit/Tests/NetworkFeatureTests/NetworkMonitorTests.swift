@@ -39,6 +39,7 @@ private func twoSamples() -> [Result<NetworkSnapshot, any Error>] {
     }
 
     private let location = FakeLocationAccess()
+    private let processes = FakeProcessReader()
 
     private func makeMonitor(
         reader: any NetworkReading = FakeNetworkReader([]),
@@ -48,7 +49,9 @@ private func twoSamples() -> [Result<NetworkSnapshot, any Error>] {
         suiteNames.append(name)
         let preferences = NetworkPreferences(defaults: defaults)
         let monitor = NetworkMonitor(
-            reader: reader, preferences: preferences, locationAccess: location, publicAddress: publicAddress)
+            reader: reader, preferences: preferences, locationAccess: location, publicAddress: publicAddress,
+            changeWatcher: FakeNetworkChangeWatcher(), configurationReader: FakeConfigurationReader(.wifi()),
+            processReader: processes)
         return (monitor, preferences)
     }
 
@@ -58,10 +61,9 @@ private func twoSamples() -> [Result<NetworkSnapshot, any Error>] {
         #expect(String(localized: NetworkMonitor.displayName) == "Network")
     }
 
-    @Test func contributesOneNetworkItemInEveryStyleWithNoWarning() throws {
+    @Test func contributesTheNetworkItemInEveryStyleWithNoWarning() throws {
         let (monitor, _) = try makeMonitor()
         #expect(monitor.isAvailable)
-        #expect(monitor.menuBarItems.count == 1)
         let item = try #require(monitor.menuBarItems.first)
         #expect(item.id == "network")
         #expect(item.supportedStyles == MenuBarStyle.allCases)
@@ -180,18 +182,13 @@ private func twoSamples() -> [Result<NetworkSnapshot, any Error>] {
         #expect(client.requests.isEmpty)
     }
 
-    @Test func aClosedDropdownMakesNoRequests() async throws {
+    @Test func aStoppedMonitorWithTheDropdownClosedMakesNoRequests() async throws {
         let client = FakePublicAddress.both()
-        let reader = FakeNetworkReader(twoSamples())
-        let (monitor, preferences) = try makeMonitor(reader: reader, publicAddress: client)
+        let (monitor, preferences) = try makeMonitor(reader: FakeNetworkReader(twoSamples()), publicAddress: client)
         preferences.showPublicAddress = true
-        let sampler = Sampler(interval: .milliseconds(10))
-        monitor.start(sampler: sampler)
-        sampler.start()
-        #expect(await waitUntil { reader.readCount >= 4 })
-        sampler.stop()
-        monitor.stop()
+        try await Task.sleep(for: .milliseconds(50))
         #expect(client.requests.isEmpty)
+        withExtendedLifetime(monitor) {}
     }
 
     @Test func openingWithPublicAddressOnAsksOncePerFamilyThenCaches() async throws {

@@ -67,6 +67,24 @@ final class DeviceBatteryModel {
         onChange?()
     }
 
+    /// The Mac battery's item id.
+    static let macBatteryItemID = "battery"
+
+    /// Whether the Mac's own `battery` item is in the menu bar. Turning it off keeps its
+    /// instances for when it is turned on again.
+    var showsMacBattery: Bool {
+        get {
+            _ = choiceStamp
+            return settings.isEnabled(itemID: Self.macBatteryItemID, default: true)
+        }
+        set {
+            guard showsMacBattery != newValue else { return }
+            settings.setEnabled(newValue, itemID: Self.macBatteryItemID)
+            choiceStamp += 1
+            onChange?()
+        }
+    }
+
     /// Tells the app a device setting changed, such as the shared warning, so the menu bar
     /// redraws.
     func settingsDidChange() {

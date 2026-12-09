@@ -17,8 +17,6 @@ public struct KnownDevice: Codable, Sendable, Equatable {
 /// Typed, `UserDefaults`-backed user settings.
 @MainActor
 public final class SettingsStore {
-    private static let allowedIntervalSeconds: Set<Int> = [1, 2, 5]
-    private static let defaultIntervalSeconds = 2
     private static let intervalKey = "sampling.intervalSeconds"
     private nonisolated static let temperatureUnitKey = "display.temperatureUnit"
 
@@ -26,8 +24,9 @@ public final class SettingsStore {
     private static let hasSeenWelcomeKey = "hasSeenWelcome"
     private static let menuBarOrderKey = "menuBar.order"
     private static let knownDevicesKey = "devices.known"
+    private static let spacersKey = "menuBar.spacers"
 
-    private let defaults: UserDefaults
+    let defaults: UserDefaults
     /// The last decoded ``knownDevices`` and the data they came from, so reading them on
     /// every sampler tick doesn't decode JSON each time.
     private var decodedKnownDevices: (data: Data, devices: [String: KnownDevice])?
@@ -97,21 +96,27 @@ public final class SettingsStore {
         defaults.set(threshold, forKey: Self.warningThresholdKey(itemID))
     }
 
-    /// Sampling interval. Only 1, 2 and 5 seconds are valid; a missing or any
-    /// other stored value reads as 2 seconds. Assigning an invalid value is
-    /// ignored: nothing is stored and the current value is kept.
-    public var interval: Duration {
+    /// How often Gauge samples. A missing value reads as ``UpdateFrequency/medium``; any
+    /// other stored interval reads as the nearest speed (the older 1, 2 and 5 seconds become
+    /// Fast, Medium and Very Slow).
+    public var updateFrequency: UpdateFrequency {
         get {
-            let stored = defaults.integer(forKey: Self.intervalKey)
-            let seconds =
-                Self.allowedIntervalSeconds.contains(stored) ? stored : Self.defaultIntervalSeconds
-            return .seconds(seconds)
+            guard let stored = defaults.object(forKey: Self.intervalKey) as? Int else {
+                return .defaultValue
+            }
+            return UpdateFrequency(nearestSeconds: stored)
         }
+        set { defaults.set(newValue.seconds, forKey: Self.intervalKey) }
+    }
+
+    /// Sampling interval: ``updateFrequency``'s. Assigning an interval that is not one of
+    /// the speeds is ignored: nothing is stored and the current value is kept.
+    public var interval: Duration {
+        get { updateFrequency.interval }
         set {
             let seconds = Int(newValue.components.seconds)
-            guard newValue == .seconds(seconds), Self.allowedIntervalSeconds.contains(seconds)
-            else { return }
-            defaults.set(seconds, forKey: Self.intervalKey)
+            guard newValue == .seconds(seconds), let frequency = UpdateFrequency(rawValue: seconds) else { return }
+            updateFrequency = frequency
         }
     }
 
@@ -121,6 +126,110 @@ public final class SettingsStore {
     public var menuBarOrder: [String] {
         get { defaults.stringArray(forKey: Self.menuBarOrderKey) ?? [] }
         set { defaults.set(newValue, forKey: Self.menuBarOrderKey) }
+    }
+
+    /// The instances of the menu bar item `templateID` (see ``MenuBarInstanceID``), in the
+    /// order they were added: none while the item is off (``isEnabled(itemID:default:)``),
+    /// otherwise the saved list, or just the template's own id when none is saved, as for
+    /// settings saved before instances existed. Saved ids of other templates and repeats
+    /// are ignored.
+    public func instanceIDs(templateID: String, default fallback: Bool) -> [String] {
+        guard isEnabled(itemID: templateID, default: fallback) else { return [] }
+        var seen: Set<String> = []
+        let stored = (defaults.stringArray(forKey: Self.instancesKey(templateID)) ?? []).filter {
+            MenuBarInstanceID.templateID(of: $0) == templateID && seen.insert($0).inserted
+        }
+        return stored.isEmpty ? [templateID] : stored
+    }
+
+    /// Persists the instances of `templateID`, turning the item on, or off when `ids` is
+    /// empty. An item turned off this way comes back as one instance when turned on again.
+    public func setInstanceIDs(_ ids: [String], templateID: String) {
+        setEnabled(!ids.isEmpty, itemID: templateID)
+        if ids.isEmpty {
+            defaults.removeObject(forKey: Self.instancesKey(templateID))
+        } else {
+            defaults.set(ids, forKey: Self.instancesKey(templateID))
+        }
+    }
+
+    /// Whether the module (feature) `id` is on. A module that is off shows none of its
+    /// items and doesn't run, but keeps its instances for when it is turned on. Defaults to on.
+    public func isModuleEnabled(_ id: FeatureID) -> Bool {
+        defaults.flag(forKey: Self.moduleEnabledKey(id), default: true)
+    }
+
+    /// Persists whether the module `id` is on.
+    public func setModuleEnabled(_ isOn: Bool, _ id: FeatureID) {
+        defaults.set(isOn, forKey: Self.moduleEnabledKey(id))
+    }
+
+    /// The ids of the menu bar spacers, in the order they were added. Ids that aren't
+    /// spacers' are ignored.
+    public var spacerIDs: [String] {
+        get { (defaults.stringArray(forKey: Self.spacersKey) ?? []).filter(MenuBarInstanceID.isSpacer) }
+        set { defaults.set(newValue, forKey: Self.spacersKey) }
+    }
+
+    /// How wide the spacer `id` is. Defaults to regular, also for an unrecognised value.
+    public func spacerWidth(id: String) -> MenuBarSpacerWidth {
+        defaults.string(forKey: Self.spacerWidthKey(id)).flatMap(MenuBarSpacerWidth.init(rawValue:)) ?? .regular
+    }
+
+    /// Persists how wide the spacer `id` is.
+    public func setSpacerWidth(_ width: MenuBarSpacerWidth, id: String) {
+        defaults.set(width.rawValue, forKey: Self.spacerWidthKey(id))
+    }
+
+    /// The colour, graph width and text of the instance `itemID`; ``MenuBarAppearance/standard``
+    /// for anything never set or unrecognised.
+    public func appearance(itemID: String) -> MenuBarAppearance {
+        appearance(keyPrefix: "item.\(itemID)")
+    }
+
+    /// Persists the instance's appearance. Standard values are removed rather than stored.
+    public func setAppearance(_ appearance: MenuBarAppearance, itemID: String) {
+        setAppearance(appearance, keyPrefix: "item.\(itemID)")
+    }
+
+    /// The appearance stored under `<prefix>.color`, `.graphWidth`, `.textSize` and `.textWeight`.
+    func appearance(keyPrefix prefix: String) -> MenuBarAppearance {
+        func value<Value: RawRepresentable<String>>(_ key: String) -> Value? {
+            defaults.string(forKey: "\(prefix).\(key)").flatMap(Value.init(rawValue:))
+        }
+        return MenuBarAppearance(
+            color: defaults.string(forKey: "\(prefix).color").flatMap(RGBAColor.init(hex:)),
+            graphWidth: value("graphWidth") ?? .regular,
+            textSize: value("textSize") ?? .regular,
+            textWeight: value("textWeight"))
+    }
+
+    /// Persists an appearance under `prefix`, as ``appearance(keyPrefix:)`` reads it.
+    func setAppearance(_ appearance: MenuBarAppearance, keyPrefix prefix: String) {
+        store(appearance.color?.hex, forKey: "\(prefix).color")
+        store(appearance.graphWidth == .regular ? nil : appearance.graphWidth.rawValue, forKey: "\(prefix).graphWidth")
+        store(appearance.textSize == .regular ? nil : appearance.textSize.rawValue, forKey: "\(prefix).textSize")
+        store(appearance.textWeight?.rawValue, forKey: "\(prefix).textWeight")
+    }
+
+    /// Removes the settings of the instance `itemID` alone (its style, value, appearance or
+    /// spacer width), after it was removed from the menu bar. Warning settings are the
+    /// template's and stay.
+    public func removeInstanceSettings(itemID: String) {
+        for key in [
+            Self.styleKey(itemID), Self.showValueKey(itemID), Self.colorKey(itemID), Self.graphWidthKey(itemID),
+            Self.textSizeKey(itemID), Self.textWeightKey(itemID), Self.spacerWidthKey(itemID),
+        ] {
+            defaults.removeObject(forKey: key)
+        }
+    }
+
+    private func store(_ value: String?, forKey key: String) {
+        if let value {
+            defaults.set(value, forKey: key)
+        } else {
+            defaults.removeObject(forKey: key)
+        }
     }
 
     /// Bluetooth devices seen with a battery, by address, so one that is chosen but not
@@ -171,6 +280,20 @@ public final class SettingsStore {
     }
 
     private static func styleKey(_ itemID: String) -> String { "item.\(itemID).style" }
+
+    private static func instancesKey(_ templateID: String) -> String { "item.\(templateID).instances" }
+
+    private static func moduleEnabledKey(_ id: FeatureID) -> String { "module.\(id.rawValue).enabled" }
+
+    private static func spacerWidthKey(_ id: String) -> String { "item.\(id).spacerWidth" }
+
+    private static func colorKey(_ itemID: String) -> String { "item.\(itemID).color" }
+
+    private static func graphWidthKey(_ itemID: String) -> String { "item.\(itemID).graphWidth" }
+
+    private static func textSizeKey(_ itemID: String) -> String { "item.\(itemID).textSize" }
+
+    private static func textWeightKey(_ itemID: String) -> String { "item.\(itemID).textWeight" }
 
     private static func enabledKey(_ itemID: String) -> String { "item.\(itemID).enabled" }
 

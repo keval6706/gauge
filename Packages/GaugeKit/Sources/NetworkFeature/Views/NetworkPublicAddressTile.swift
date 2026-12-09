@@ -2,20 +2,42 @@ import AppKit
 import GaugeUI
 import SwiftUI
 
-/// The Public Address tile: IPv4, IPv6, location and provider, each with a spinner in
-/// place of its value while its lookup runs. An address row copies its address when clicked, and offers "Copy
-/// Address" and "Refresh" from a button shown on hover, a context menu and VoiceOver.
+/// The Public Address tile: IPv4, IPv6, location (with the country's flag) and provider,
+/// each with a spinner in place of its value while its lookup runs, then a footnote naming
+/// the service and how long ago it answered, with a Refresh link. An address row copies
+/// its address when clicked, and offers "Copy Address" and "Refresh" from a menu shown on
+/// hover, a context menu and VoiceOver.
 struct NetworkPublicAddressTile: View {
     let section: PublicAddressSection
+    /// The service asked, for the footnote.
+    let service: PublicAddressService
+    /// When an answer last arrived; `nil` before the first.
+    let updatedAt: Date?
     /// Looks both families up again.
     let onRefresh: () -> Void
 
+    /// How often the footnote's relative time is brought up to date.
+    private static let footnoteRefresh: TimeInterval = 30
+
+    /// The footnote, for example "From freeipapi.com · 2 min. ago"; just the service before
+    /// the first answer.
+    static func sourceLine(
+        service: PublicAddressService, updatedAt: Date?, now: Date = Date(), locale: Locale = .autoupdatingCurrent
+    ) -> String {
+        let from = String(localized: "From \(service.name)", bundle: .module, locale: locale)
+        guard let updatedAt else { return from }
+        let formatter = RelativeDateTimeFormatter()
+        formatter.dateTimeStyle = .named
+        formatter.unitsStyle = .abbreviated
+        formatter.locale = locale
+        let age = formatter.localizedString(for: min(updatedAt, now), relativeTo: now)
+        return String(localized: "\(from) · \(age)", bundle: .module, locale: locale)
+    }
+
     var body: some View {
         Tile(title: LocalizedStringResource("Public Address", bundle: .networkFeature)) {
-            AddressRow(
-                family: .ipv4, address: section.ipv4, isLoading: section.isLoading(.ipv4), onRefresh: onRefresh)
-            AddressRow(
-                family: .ipv6, address: section.ipv6, isLoading: section.isLoading(.ipv6), onRefresh: onRefresh)
+            addressRow(.ipv4)
+            addressRow(.ipv6)
             if section.detailsLoading {
                 LoadingValueRow(label: LocalizedStringResource("Location", bundle: .networkFeature))
                 LoadingValueRow(label: LocalizedStringResource("Provider", bundle: .networkFeature))
@@ -25,170 +47,33 @@ struct NetworkPublicAddressTile: View {
                 WrappingValueRow(
                     label: LocalizedStringResource("Provider", bundle: .networkFeature), value: section.provider)
             }
-        }
-    }
-}
-
-/// A label and a value that may take a second line, trailing-aligned, instead of being
-/// cut short. The label stays on one line, level with the value's first line.
-private struct WrappingValueRow: View {
-    let label: LocalizedStringResource
-    /// The value as shown; "—" when `nil`.
-    let value: String?
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(label)
-                .lineLimit(1)
-                .layoutPriority(1)
-            Spacer(minLength: 8)
-            Text(verbatim: value ?? "—")
-                .monospacedDigit()
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.trailing)
-                .lineLimit(2)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// A row whose value is still loading: its label, and a spinner where the value goes.
-private struct LoadingValueRow: View {
-    let label: LocalizedStringResource
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Text(label)
-            Spacer(minLength: 8)
-            LoadingIndicator()
-        }
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// An address row: click to copy (it says "Copied" for a moment). While the pointer is
-/// over it, the row is highlighted, and after a moment a menu beside the dropdown offers
-/// Copy Address and Refresh. The same items are in its context menu and VoiceOver actions.
-private struct AddressRow: View {
-    let family: IPFamily
-    let address: String?
-    let isLoading: Bool
-    let onRefresh: () -> Void
-
-    @State private var showsCopied = false
-    @State private var isHovering = false
-    @State private var isMenuVisible = false
-    @State private var resetTask: Task<Void, Never>?
-    @State private var sideMenu = SideMenuController()
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private static let copiedDuration: Duration = .milliseconds(1_200)
-    private static let fadeDuration = 0.1
-    /// How far the highlight reaches into the tile's padding.
-    private static let highlightOutset: CGFloat = 6
-
-    private var label: LocalizedStringResource {
-        switch family {
-        case .ipv4: LocalizedStringResource("IPv4", bundle: .networkFeature)
-        case .ipv6: LocalizedStringResource("IPv6", bundle: .networkFeature)
+            footnote
         }
     }
 
-    private var canCopy: Bool { PublicAddressSection.canCopy(address) }
-    private var isHighlighted: Bool { isHovering || isMenuVisible }
-
-    var body: some View {
-        row
-            .foregroundStyle(isHighlighted ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
-            .padding(.horizontal, Self.highlightOutset)
-            .padding(.vertical, 2)
-            .background {
-                if isHighlighted {
-                    RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Color.accentColor)
-                }
+    private var footnote: some View {
+        TimelineView(.periodic(from: .now, by: Self.footnoteRefresh)) { context in
+            HStack(spacing: 0) {
+                Text(verbatim: Self.sourceLine(service: service, updatedAt: updatedAt, now: context.date) + " · ")
+                Button(action: onRefresh) { Text("Refresh", bundle: .module) }
+                    .buttonStyle(.link)
+                    .accessibilityHint(Text("Looks up the public addresses again", bundle: .module))
             }
-            .padding(.horizontal, -Self.highlightOutset)
-            .padding(.vertical, -2)
-            .background {
-                HoverTracker { hovering, view in
-                    withAnimation(reduceMotion ? nil : .easeOut(duration: Self.fadeDuration)) {
-                        isHovering = hovering
-                    }
-                    sideMenu.rowHovered(hovering, anchor: view, items: menuItems)
-                }
-            }
-            .onAppear {
-                sideMenu.onVisibilityChange = { visible in isMenuVisible = visible }
-            }
-            .onDisappear { sideMenu.dismiss() }
-            .contextMenu { contextItems }
-    }
-
-    @ViewBuilder private var row: some View {
-        if isLoading {
-            LoadingValueRow(label: label)
-        } else if let address, canCopy {
-            Button {
-                copy(address)
-            } label: {
-                WrappingValueRow(
-                    label: label,
-                    value: showsCopied
-                        ? String(localized: "Copied", bundle: .module) : PublicAddressSection.wrappable(address)
-                )
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(PublicAddressSection.accessibilityLabel(family: family, value: address))
-            .accessibilityHint(Text("Copies the address", bundle: .module))
-            .accessibilityAddTraits(.isButton)
-            .accessibilityAction(named: Text("Copy Address", bundle: .module)) { copy(address) }
-            .accessibilityAction(named: Text("Refresh", bundle: .module), onRefresh)
-        } else {
-            WrappingValueRow(label: label, value: nil)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(PublicAddressSection.accessibilityLabel(family: family, value: nil))
-                .accessibilityAction(named: Text("Refresh", bundle: .module), onRefresh)
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
         }
     }
 
-    private var menuItems: [SideMenuItem] {
-        [
-            SideMenuItem(
-                id: "copy", title: String(localized: "Copy Address", bundle: .module), isEnabled: canCopy
-            ) { [address] in
-                if let address { copy(address) }
-            },
-            SideMenuItem(id: "refresh", title: String(localized: "Refresh", bundle: .module), isEnabled: true) {
-                onRefresh()
-            },
-        ]
-    }
-
-    @ViewBuilder private var contextItems: some View {
-        Button {
-            if let address { copy(address) }
-        } label: {
-            Text("Copy Address", bundle: .module)
-        }
-        .disabled(!canCopy)
-        Button(action: onRefresh) {
-            Text("Refresh", bundle: .module)
-        }
-    }
-
-    private func copy(_ address: String) {
-        let pasteboard = NSPasteboard.general
-        pasteboard.clearContents()
-        pasteboard.setString(address, forType: .string)
-        showsCopied = true
-        resetTask?.cancel()
-        resetTask = Task {
-            try? await Task.sleep(for: Self.copiedDuration)
-            guard !Task.isCancelled else { return }
-            showsCopied = false
-        }
+    private func addressRow(_ family: IPFamily) -> some View {
+        let label =
+            family == .ipv4
+            ? LocalizedStringResource("IPv4", bundle: .networkFeature)
+            : LocalizedStringResource("IPv6", bundle: .networkFeature)
+        let address = section.address(for: family)
+        return CopyableAddressRow(
+            label: label, address: address,
+            spokenLabel: PublicAddressSection.accessibilityLabel(family: family, value: address),
+            isLoading: section.isLoading(family), onRefresh: onRefresh)
     }
 }

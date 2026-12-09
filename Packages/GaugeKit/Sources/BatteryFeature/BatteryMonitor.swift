@@ -30,6 +30,10 @@ public final class BatteryMonitor: Feature {
     let model: BatteryModel
     /// Connected Bluetooth devices and which are chosen.
     let devices: DeviceBatteryModel
+    /// The Battery options.
+    let preferences: BatteryPreferences
+    /// The dropdown's sections, colours and apps row, edited in Edit Dropdown.
+    public let dropdownCustomization: DropdownCustomization?
     /// Always true: a Mac without a battery still shows Bluetooth devices.
     public let isAvailable = true
     /// Whether this Mac has a battery, checked once: it is read on every render path.
@@ -46,21 +50,28 @@ public final class BatteryMonitor: Feature {
         reader: any BatteryReading = SystemBatteryReader(),
         deviceReader: any DeviceBatteryReading = SystemDeviceBatteryReader()
     ) {
-        self.init(reader: reader, deviceReader: deviceReader, settings: SettingsStore())
+        self.init(
+            reader: reader, deviceReader: deviceReader, settings: SettingsStore(), preferences: BatteryPreferences())
     }
 
-    /// Creates the feature, reading the temperature unit and chosen devices from `settings`.
-    init(reader: any BatteryReading, deviceReader: any DeviceBatteryReading, settings: SettingsStore) {
+    /// Creates the feature, reading the temperature unit and chosen devices from `settings`
+    /// and its options from `preferences`.
+    init(
+        reader: any BatteryReading, deviceReader: any DeviceBatteryReading, settings: SettingsStore,
+        preferences: BatteryPreferences = BatteryPreferences()
+    ) {
         self.model = BatteryModel(reader: reader)
         self.devices = DeviceBatteryModel(reader: deviceReader, settings: settings)
         self.settings = settings
+        self.preferences = preferences
+        self.dropdownCustomization = BatteryDropdown.customization(settings: settings)
         self.hasBattery = reader.hasBattery()
     }
 
     /// The "Battery" item showing the charge, on Macs with a battery, then one item per
     /// chosen Bluetooth device.
     public var menuBarItems: [MenuBarItem] {
-        let deviceItems = DeviceMenuBarItems.items(model: devices, settings: settings)
+        let deviceItems = DeviceMenuBarItems.items(model: devices, settings: settings, preferences: preferences)
         guard hasBattery else { return deviceItems }
         let item = MenuBarItem(
             id: "battery", title: Self.displayName, caption: Self.displayName,
@@ -69,6 +80,7 @@ public final class BatteryMonitor: Feature {
             warningRule: WarningRule(
                 comparison: .below, range: 0.05...0.5, step: 0.05, defaultThreshold: 0.2, defaultEnabled: true),
             formatThreshold: { Formatters.percent($0) },
+            styleOverride: { [model, preferences] in Self.powerStateStyle(model, preferences) },
             reading: { [model] in Self.menuBarReading(model) })
         return [item] + deviceItems
     }
@@ -84,12 +96,21 @@ public final class BatteryMonitor: Feature {
         return FeatureSettingsPage(
             title: Self.displayName, symbolName: Self.symbolName, tint: .green,
             summary: LocalizedStringResource("Bluetooth device batteries.", bundle: .batteryFeature),
-            content: AnyView(DevicesSettingsSection(devices: devices, settings: settings)))
+            content: AnyView(
+                Group {
+                    Section {
+                        BatteryOptionsView(preferences: preferences, settings: settings, showsPowerStates: false)
+                    } header: {
+                        Text(LocalizedStringResource("Options", bundle: .batteryFeature))
+                    }
+                    DevicesSettingsSection(devices: devices, settings: settings)
+                }))
     }
 
-    /// The Devices part, below the Battery item's own settings.
+    /// "Batteries in the Menu Bar", below the Battery item's own settings.
     public func settingsSections(for itemID: String) -> AnyView? {
-        itemID == "battery" ? AnyView(DevicesSettingsSection(devices: devices, settings: settings)) : nil
+        guard itemID == "battery" else { return nil }
+        return AnyView(DevicesSettingsSection(devices: devices, settings: settings, macBattery: model))
     }
 
     /// The menu bar reading for `model`: the charge, its history and the battery glyph. The
@@ -107,20 +128,38 @@ public final class BatteryMonitor: Feature {
             spokenStatus: glyph?.spokenStatus)
     }
 
-    /// The glyph for `snapshot`, or for the `-battery.debugState` launch argument in DEBUG builds.
+    /// The glyph for `snapshot`.
     private static func menuBarGlyph(_ snapshot: BatterySnapshot) -> BatteryGlyph {
-        var power = (isOnACPower: snapshot.isOnACPower, isCharging: snapshot.state == .charging)
-        #if DEBUG
-            if let debugState = BatteryDebugState.current { power = debugState.power }
-        #endif
+        let power = power(snapshot)
         return BatteryGlyph.for(level: snapshot.charge, isOnACPower: power.isOnACPower, isCharging: power.isCharging)
+    }
+
+    /// Whether `snapshot` is on external power and charging, or what the `-battery.debugState`
+    /// launch argument says in DEBUG builds.
+    private static func power(_ snapshot: BatterySnapshot) -> (isOnACPower: Bool, isCharging: Bool) {
+        #if DEBUG
+            if let debugState = BatteryDebugState.current { return debugState.power }
+        #endif
+        return (snapshot.isOnACPower, snapshot.state == .charging)
+    }
+
+    /// The style chosen for the current power state, while "Different look per power state"
+    /// is on; `nil` keeps each instance's own style.
+    static func powerStateStyle(_ model: BatteryModel, _ preferences: BatteryPreferences) -> MenuBarStyle? {
+        guard preferences.looksPerPowerState else { return nil }
+        let state = model.displayedSnapshot.map { snapshot in
+            let power = power(snapshot)
+            return BatteryPowerState(isOnACPower: power.isOnACPower, isCharging: power.isCharging)
+        }
+        return BatteryPowerState.style(for: state, isOn: true, styles: preferences.styles)
     }
 
     /// The popover detail view.
     public var detailView: AnyView {
         AnyView(
             BatteryDetailView(
-                model: model, devices: devices, temperatureUnit: { [settings] in settings.temperatureUnit }))
+                model: model, devices: devices, temperatureUnit: { [settings] in settings.temperatureUnit },
+                customization: dropdownCustomization))
     }
 
     /// A device item opens its own dropdown; the Battery item opens ``detailView``.
@@ -176,8 +215,16 @@ public final class BatteryMonitor: Feature {
         return ([HistoryValue("battery.charge", snapshot.charge)] + power).filter { $0.value.isFinite }
     }
 
-    /// No dropdown options.
-    public var settingsView: AnyView? { nil }
+    /// The Battery options: the look per power state, on a Mac with a battery, and AirPods
+    /// as one item.
+    public var settingsView: AnyView? {
+        AnyView(BatteryOptionsView(preferences: preferences, settings: settings, showsPowerStates: hasBattery))
+    }
+
+    /// The options under the Battery item; device items have none of their own.
+    public func settingsView(for itemID: String) -> AnyView? {
+        Self.deviceID(itemID) == nil ? settingsView : nil
+    }
 
     /// "Open Battery Settings…".
     public var menuItems: [DropdownMenuItem] {

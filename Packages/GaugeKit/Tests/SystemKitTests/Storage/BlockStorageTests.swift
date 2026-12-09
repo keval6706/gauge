@@ -60,6 +60,24 @@ import Testing
             } == 0x1_0000_02A5)
     }
 
+    @Test(.tags(.hardware), .enabled(if: !skipHardware)) func startupVolumeLeadsToACountedDrive() throws {
+        let root = try #require(try MountedFileSystems.all().first(where: \.isRoot))
+        let name = String(root.device.dropFirst("/dev/".count))
+        let id = try #require(BlockStorage.driverID(forBSDName: name))
+        let drive = try #require(try BlockStorage.driveCounters().first { $0.id == id })
+        #expect(drive.bsdName?.hasPrefix("disk") == true)
+    }
+
+    @Test func driverIDIsNilForAnUnknownBSDName() {
+        #expect(BlockStorage.driverID(forBSDName: "gauge-no-such-disk") == nil)
+    }
+
+    @Test func countersKeepTheirBSDName() {
+        let counters = BlockDriveCounters(id: 1, bytesRead: 2, bytesWritten: 3, location: .internal, bsdName: "disk0")
+        #expect(counters.bsdName == "disk0")
+        #expect(BlockDriveCounters(id: 1, bytesRead: 2, bytesWritten: 3, location: .internal).bsdName == nil)
+    }
+
     @Test func locationIsNilForAnUnknownBSDName() {
         #expect(BlockStorage.location(forBSDName: "gauge-no-such-disk") == nil)
     }

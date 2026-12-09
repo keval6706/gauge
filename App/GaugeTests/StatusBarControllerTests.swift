@@ -192,6 +192,78 @@ final class StatusBarControllerTests {
         #expect(controller.displayedItemIDs == ["a1", "a2"])
         #expect(changes == 1)
     }
+
+    // MARK: - Instances
+
+    /// Settings saved before instances (CPU on as a graph, order CPU then Memory) show the
+    /// same items in the same order.
+    @Test func earlierSettingsShowTheSameItemsInOrder() {
+        defaults.set(true, forKey: "item.a1.enabled")
+        defaults.set("graph", forKey: "item.a1.style")
+        defaults.set(["a1", "a2"], forKey: "menuBar.order")
+        let controller = controller([ItemsFeature(itemIDs: ["a2", "a1"])])
+        controller.reload()
+        #expect(controller.displayedItemIDs == ["a1", "a2"])
+    }
+
+    /// Each instance gets its own status item; each opens the item's one dropdown.
+    @Test func showsEveryInstanceOfAnItem() async {
+        settings.setInstanceIDs(["a1", "a1#2"], templateID: "a1")
+        settings.menuBarOrder = ["a1#2", "a2", "a1"]
+        let controller = StatusBarController(
+            features: [ItemsFeature(itemIDs: ["a1", "a2"])], settings: settings, sampler: Sampler(),
+            activator: QuietActivator())
+        controller.reload()
+        #expect(controller.displayedItemIDs == ["a1#2", "a2", "a1"])
+        try? await Task.sleep(for: .milliseconds(300))
+        controller.toggleDropdown(itemID: "a1#2")
+        #expect(await settles { controller.shownDropdownIDs == ["a1#2"] })
+        controller.toggleDropdown(itemID: "a1#2")
+    }
+
+    /// VoiceOver tells an item's extra instances apart by their style: "Item, Ring".
+    @Test func extraInstancesAreReadWithTheirStyle() throws {
+        settings.setInstanceIDs(["a1", "a1#2"], templateID: "a1")
+        settings.setStyle(.ring, itemID: "a1#2")
+        let controller = controller([ItemsFeature(itemIDs: ["a1"])])
+        controller.reload()
+        let first = try #require(controller.entries["a1"]?.statusItem.button)
+        let extra = try #require(controller.entries["a1#2"]?.statusItem.button)
+        #expect(first.accessibilityLabel() == "Item")
+        #expect(extra.accessibilityLabel() == "Item, Ring")
+        settings.setStyle(.bar, itemID: "a1#2")
+        controller.reload()
+        #expect(extra.accessibilityLabel() == "Item, Bar")
+    }
+
+    @Test func aModuleThatIsOffShowsNothingAndStops() {
+        let feature = RecordingFeature(isAvailable: true, defaultEnabled: true)
+        let controller = controller([feature])
+        controller.reload()
+        settings.setModuleEnabled(false, RecordingFeature.id)
+        controller.reload()
+        #expect(controller.displayedItemIDs.isEmpty)
+        #expect(feature.stopCount == 1)
+        settings.setModuleEnabled(true, RecordingFeature.id)
+        controller.reload()
+        #expect(controller.displayedItemIDs == [RecordingFeature.itemID])
+        #expect(feature.startCount == 2)
+    }
+
+    /// A spacer is a blank, fixed-width item in its place, read by VoiceOver as "Spacer".
+    @Test func spacersAreBlankFixedWidthItems() throws {
+        settings.spacerIDs = ["spacer"]
+        settings.setSpacerWidth(.narrow, id: "spacer")
+        settings.menuBarOrder = ["a1", "spacer", "a2"]
+        let controller = controller([ItemsFeature(itemIDs: ["a1", "a2"])])
+        controller.reload()
+        #expect(controller.displayedItemIDs == ["a1", "spacer", "a2"])
+        #expect(controller.creationLog == ["a2", "spacer", "a1"])
+        let spacer = try #require(controller.spacerItem(id: "spacer"))
+        #expect(spacer.length == 8)
+        #expect(spacer.button?.action == nil)
+        #expect(spacer.button?.accessibilityLabel() == "Spacer")
+    }
 }
 
 /// An available feature showing the given items, all on by default.

@@ -61,6 +61,36 @@ private struct PreviewPublicAddress: PublicAddressProviding {
     }
 }
 
+/// A watcher for previews that never reports a change.
+private struct PreviewChangeWatcher: NetworkChangeWatching {
+    func start(
+        onConfigurationChange: @escaping @Sendable () -> Void, onReachabilityChange: @escaping @Sendable (Bool) -> Void
+    ) -> Bool { true }
+    func stop() {}
+}
+
+/// Wi-Fi on en0 with documentation addresses.
+private struct PreviewConfigurationReader: NetworkConfigurationReading {
+    func configuration() -> NetworkConfiguration {
+        let wifi = ServiceAddressState(
+            serviceID: "WIFI", interfaceName: "en0", ipv4: ["192.168.1.20"], ipv6: ["2001:db8::20"])
+        return NetworkConfiguration(
+            primaryInterface: "en0", primaryService: "WIFI", ipv4Router: "192.168.1.1", ipv6Router: "fe80::1",
+            dnsServers: ["192.168.1.1"], services: [wifi])
+    }
+    func wifiName() -> String? { nil }
+}
+
+/// Two processes moving data.
+private struct PreviewProcessReader: NetworkProcessReading {
+    func read() async throws -> [ProcessTraffic] {
+        [
+            ProcessTraffic(pid: 1, name: "Safari", download: 1_250_000, upload: 42_000),
+            ProcessTraffic(pid: 2, name: "Mail", download: 18_000, upload: 3_100),
+        ]
+    }
+}
+
 /// The Network dropdown fed by a ``PreviewNetworkReader`` until it has some history.
 private struct NetworkDetailPreview: View {
     let model: NetworkModel
@@ -68,6 +98,13 @@ private struct NetworkDetailPreview: View {
     /// A throwaway suite, so previews never read or write the real settings.
     let preferences = NetworkPreferences(
         defaults: UserDefaults(suiteName: "preview.network.\(UUID())") ?? .standard)
+
+    /// The routing state as a Wi-Fi network with a router and DNS server.
+    let localNetwork = LocalNetworkModel(
+        watcher: PreviewChangeWatcher(), reader: PreviewConfigurationReader(), events: NetworkEvents())
+
+    /// Two busy processes, without running nettop.
+    let processes = NetworkProcessModel(reader: PreviewProcessReader())
 
     /// Lookups that never reach the network.
     let publicAddresses = PublicAddressModel(provider: PreviewPublicAddress())
@@ -79,15 +116,20 @@ private struct NetworkDetailPreview: View {
         model.includeWiFi = true
         preferences.showPublicAddress = true
         publicAddresses.open(network: nil)
+        localNetwork.start()
+        processes.open()
     }
 
     var body: some View {
-        NetworkDetailView(model: model, preferences: preferences, publicAddresses: publicAddresses)
-            .task {
-                for _ in 0..<sampleCount {
-                    await model.sample()
-                }
+        NetworkDetailView(
+            model: model, preferences: preferences, publicAddresses: publicAddresses, localNetwork: localNetwork,
+            processes: processes
+        )
+        .task {
+            for _ in 0..<sampleCount {
+                await model.sample()
             }
+        }
     }
 }
 

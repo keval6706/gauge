@@ -39,13 +39,16 @@ public struct BlockDriveCounters: Sendable, Equatable {
     public let bytesWritten: UInt64
     /// Where the drive is attached.
     public let location: DiskLocation
+    /// The BSD name of the drive's whole disk, such as `"disk0"`, if it has one.
+    public let bsdName: String?
 
     /// Creates a counter record.
-    public init(id: UInt64, bytesRead: UInt64, bytesWritten: UInt64, location: DiskLocation) {
+    public init(id: UInt64, bytesRead: UInt64, bytesWritten: UInt64, location: DiskLocation, bsdName: String? = nil) {
         self.id = id
         self.bytesRead = bytesRead
         self.bytesWritten = bytesWritten
         self.location = location
+        self.bsdName = bsdName
     }
 }
 
@@ -55,6 +58,8 @@ public enum BlockStorage {
     private static let bytesReadKey = "Bytes (Read)"
     private static let bytesWrittenKey = "Bytes (Write)"
     private static let protocolCharacteristicsKey = "Protocol Characteristics"
+    private static let bsdNameKey = "BSD Name"
+    private static let driverClass = "IOBlockStorageDriver"
 
     /// The cumulative byte counters of every block storage driver.
     ///
@@ -63,7 +68,7 @@ public enum BlockStorage {
     public static func driveCounters() throws -> [BlockDriveCounters] {
         var iterator: io_iterator_t = IO_OBJECT_NULL
         let result = IOServiceGetMatchingServices(
-            kIOMainPortDefault, IOServiceMatching("IOBlockStorageDriver"), &iterator)
+            kIOMainPortDefault, IOServiceMatching(driverClass), &iterator)
         guard result == KERN_SUCCESS else {
             throw SystemKitError.kernel(operation: "IOServiceGetMatchingServices", code: result)
         }
@@ -87,6 +92,25 @@ public enum BlockStorage {
         return location(of: service)
     }
 
+    /// The registry entry ID of the block storage driver that holds the BSD disk `name`
+    /// (such as `"disk3s1s1"`), matching ``BlockDriveCounters/id``, or `nil` when there is
+    /// no such disk or no driver above it. An APFS volume leads, through its container, to
+    /// the physical drive's driver.
+    public static func driverID(forBSDName name: String) -> UInt64? {
+        var entry = IOServiceGetMatchingService(kIOMainPortDefault, IOBSDNameMatching(kIOMainPortDefault, 0, name))
+        while entry != IO_OBJECT_NULL {
+            if IOObjectConformsTo(entry, driverClass) != 0 {
+                defer { IOObjectRelease(entry) }
+                return entryID { IORegistryEntryGetRegistryEntryID(entry, $0) }
+            }
+            var parent: io_registry_entry_t = IO_OBJECT_NULL
+            let result = IORegistryEntryGetParentEntry(entry, kIOServicePlane, &parent)
+            IOObjectRelease(entry)
+            entry = result == KERN_SUCCESS ? parent : IO_OBJECT_NULL
+        }
+        return nil
+    }
+
     /// The read and written byte totals in a driver's `"Statistics"` dictionary, or `nil`
     /// when either is missing.
     public static func byteCounts(statistics: [String: Any]) -> (read: UInt64, written: UInt64)? {
@@ -104,8 +128,11 @@ public enum BlockStorage {
         else { return nil }
         // Without its own ID the drive can't be matched between samples; skip it.
         guard let id = entryID({ IORegistryEntryGetRegistryEntryID(entry, $0) }) else { return nil }
+        let options = IOOptionBits(kIORegistryIterateRecursively)
+        let bsdName = IORegistryEntrySearchCFProperty(entry, kIOServicePlane, bsdNameKey as CFString, nil, options)
         return BlockDriveCounters(
-            id: id, bytesRead: bytes.read, bytesWritten: bytes.written, location: location(of: entry))
+            id: id, bytesRead: bytes.read, bytesWritten: bytes.written, location: location(of: entry),
+            bsdName: bsdName as? String)
     }
 
     /// The registry entry ID that `read` writes, or `nil` when `read` fails, so a drive

@@ -2,32 +2,38 @@ import Foundation
 import Network
 import os
 
+/// Sends one HTTPS GET over a forced IP family and returns the raw response.
+///
+/// The public-address clients talk to this seam, so tests answer with recorded responses
+/// and send nothing.
+protocol HTTPSFetching: Sendable {
+    /// The raw HTTP response (status line, headers and body) to a GET for `path` on `host`.
+    func fetch(host: String, path: String, over family: IPFamily) async throws(PublicAddressError) -> Data
+}
+
+extension HTTPSFetching {
+    /// The body of the response to a GET for `path` on `host` over `family`; throws unless it is 200.
+    func get(host: String, path: String, over family: IPFamily) async throws(PublicAddressError) -> Data {
+        let response = try HTTPResponse.parse(try await fetch(host: host, path: path, over: family))
+        try response.requireOK()
+        return response.body
+    }
+}
+
 /// One HTTPS GET with the IP version forced, for the public-address lookups.
 ///
 /// URLSession can't choose the address family, so this opens an `NWConnection` with TLS
 /// and the IP version forced to IPv4 or IPv6, sends a minimal GET and reads the answer
 /// until the server closes the connection. It gives up after ``timeout``; a family with
-/// no route fails at once.
-enum ForcedFamilyHTTPS {
+/// no route fails at once. Nothing is stored between requests: no cookies, no cache and
+/// no connection reuse, and the request carries no identifying header.
+struct ForcedFamilyHTTPS: HTTPSFetching {
     /// How long one request may take.
     static let timeout: Duration = .seconds(5)
     /// The largest response read before giving up.
     static let maxResponseBytes = 32_768
-    /// A generic agent naming only the app and its version.
-    static let userAgent: String = {
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-        return "Gauge/\(version ?? "1.0")"
-    }()
-
-    /// The parsed response to a GET for `path` on `host` over `family`; throws unless it is 200.
-    static func get(host: String, path: String, over family: IPFamily) async throws(PublicAddressError) -> Data {
-        let response = try HTTPResponse.parse(try await fetch(host: host, path: path, over: family))
-        try response.requireOK()
-        return response.body
-    }
-
     /// The raw response to one GET over `family`.
-    private static func fetch(
+    func fetch(
         host: String, path: String, over family: IPFamily
     ) async throws(PublicAddressError) -> Data {
         let parameters = NWParameters.tls
@@ -36,7 +42,7 @@ enum ForcedFamilyHTTPS {
         }
         let connection = NWConnection(host: NWEndpoint.Host(host), port: .https, using: parameters)
         let exchange = PublicAddressExchange(connection: connection)
-        let request = HTTPResponse.request(host: host, path: path, userAgent: userAgent)
+        let request = HTTPResponse.request(host: host, path: path)
         do {
             return try await withTaskCancellationHandler {
                 try await withCheckedThrowingContinuation { continuation in

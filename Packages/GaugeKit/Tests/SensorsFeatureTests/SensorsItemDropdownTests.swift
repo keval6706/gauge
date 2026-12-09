@@ -64,6 +64,21 @@ import Testing
         #expect(ImageRenderer(content: monitor.detailView(for: "fans")).nsImage != nil)
     }
 
+    @Test func defaultSectionsAreTodaysTilesInTodaysOrder() {
+        #expect(SensorsDropdown.sections.map(\.id) == ["graph", "temperatures", "fansGraph", "fans", "apps"])
+        let order = SensorsDropdown.sections.map(\.id)
+        #expect(SensorsDetailView.visibleTiles(hasApps: true, order: order) == [.history, .temperatures, .apps])
+        #expect(SensorsDetailView.visibleTiles(hasApps: false, order: order) == SensorsDetailView.tiles)
+        #expect(SensorsFansDetailView.visibleTiles(hasApps: true, order: order) == [.history, .fans, .apps])
+        #expect(SensorsFansDetailView.visibleTiles(hasApps: false, order: order) == SensorsFansDetailView.tiles)
+    }
+
+    @Test func hiddenSectionsAreLeftOutAndOrderIsKept() {
+        let order = ["apps", "temperatures", "fans"]
+        #expect(SensorsDetailView.visibleTiles(hasApps: true, order: order) == [.apps, .temperatures])
+        #expect(SensorsFansDetailView.visibleTiles(hasApps: false, order: order) == [.fans])
+    }
+
     @Test func temperatureDropdownHasNoFansTile() {
         #expect(SensorsDetailView.tiles == [.history, .temperatures])
     }

@@ -2,11 +2,12 @@ import GaugeUI
 import SwiftUI
 
 /// A feature's dropdown: its detail view, a hairline separator, then menu items like an
-/// `NSMenu` — the feature's own items followed by "Gauge Settings…" (⌘,). ⌘Q quits.
+/// `NSMenu` — the feature's own items followed by "Pause Monitoring" (or "Resume
+/// Monitoring") and "Gauge Settings…" (⌘,). ⌘Q quits.
 ///
 /// The popover is exactly as tall as this view; the detail view caps itself for the screen
 /// the popover opens on, read from `visibleHeight`, leaving room for the menu items, whose
-/// count (the feature's plus "Gauge Settings…") it reads from `dropdownMenuItemCount`.
+/// count (the feature's plus the app's) it reads from `dropdownMenuItemCount`.
 struct PopoverContent: View {
     let detail: AnyView
     let menuItems: [DropdownMenuItem]
@@ -14,6 +15,8 @@ struct PopoverContent: View {
     let visibleHeight: CGFloat?
     /// Shows the feature's history on hover over its graph; nil while it can't be shown.
     let historyHover: ShowHistoryOnHoverAction?
+    /// Pause Monitoring; nil leaves its menu item out.
+    var pause: MonitoringPause?
     /// Told the content's height whenever it changes, so the popover can follow it.
     var heightChanged: (@MainActor (CGFloat) -> Void)?
     /// Closes the popover after a menu item's action runs.
@@ -30,7 +33,7 @@ struct PopoverContent: View {
     func onScreen(ofVisibleHeight visibleHeight: CGFloat?) -> PopoverContent {
         PopoverContent(
             detail: detail, menuItems: menuItems, visibleHeight: visibleHeight, historyHover: historyHover,
-            heightChanged: heightChanged, dismiss: dismiss)
+            pause: pause, heightChanged: heightChanged, dismiss: dismiss)
     }
 
     /// A copy of this content whose graph shows history on hover with `historyHover`, or
@@ -38,14 +41,14 @@ struct PopoverContent: View {
     func showingHistory(_ historyHover: ShowHistoryOnHoverAction?) -> PopoverContent {
         PopoverContent(
             detail: detail, menuItems: menuItems, visibleHeight: visibleHeight, historyHover: historyHover,
-            heightChanged: heightChanged, dismiss: dismiss)
+            pause: pause, heightChanged: heightChanged, dismiss: dismiss)
     }
 
     /// A copy of this content that tells `heightChanged` its height whenever it changes.
     func reportingHeight(to heightChanged: @escaping @MainActor (CGFloat) -> Void) -> PopoverContent {
         PopoverContent(
             detail: detail, menuItems: menuItems, visibleHeight: visibleHeight, historyHover: historyHover,
-            heightChanged: heightChanged, dismiss: dismiss)
+            pause: pause, heightChanged: heightChanged, dismiss: dismiss)
     }
 
     var body: some View {
@@ -54,7 +57,7 @@ struct PopoverContent: View {
             Divider()
                 .padding(.horizontal, 14)
                 .padding(.bottom, Self.separatorBottomPadding)
-            ForEach(menuItems + [settingsItem]) { item in
+            ForEach(menuItems + appItems) { item in
                 MenuItemRow(item: item, dismiss: dismiss)
             }
         }
@@ -67,12 +70,27 @@ struct PopoverContent: View {
         .onGeometryChange(for: CGFloat.self, of: \.size.height) { height in heightChanged?(height) }
         .frame(maxHeight: .infinity, alignment: .top)
         .environment(\.dropdownVisibleHeight, visibleHeight)
-        .environment(\.dropdownMenuItemCount, menuItems.count + 1)
+        .environment(\.dropdownMenuItemCount, menuItems.count + appItems.count)
+        .environment(\.isMonitoringPaused, pause?.isPaused ?? false)
         .environment(\.showHistoryOnHover, historyHover)
         .background { quitShortcut }
     }
 
-    /// The app's own item, after the feature's.
+    /// The app's own items, after the feature's: Pause or Resume Monitoring, then Settings.
+    private var appItems: [DropdownMenuItem] {
+        (pause.map { [Self.pauseItem($0)] } ?? []) + [settingsItem]
+    }
+
+    /// "Pause Monitoring" while monitoring, "Resume Monitoring" while paused.
+    static func pauseItem(_ pause: MonitoringPause) -> DropdownMenuItem {
+        DropdownMenuItem(
+            id: "app.pause", title: pause.isPaused ? "Resume Monitoring" : "Pause Monitoring"
+        ) {
+            pause.toggle()
+        }
+    }
+
+    /// The Settings item, last.
     private var settingsItem: DropdownMenuItem {
         let openSettings = openSettings
         return DropdownMenuItem(

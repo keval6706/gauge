@@ -19,13 +19,16 @@ public final class MemoryModel {
     public private(set) var swap: SwapUsage?
     /// The latest pressure level; `nil` when unknown.
     public private(set) var pressure: MemoryPressure?
+    /// Pages read in and written out per second over the last interval; `nil` until two
+    /// samples have arrived.
+    public private(set) var pageRates: PageRates?
     /// Recent used fractions, oldest first, for the menu bar graph.
     public private(set) var history: RingBuffer<Double>
     /// Recent pressure fractions (Wired + Compressed over physical), oldest first, for the dropdown.
     public private(set) var pressureHistory: RingBuffer<Double>
     /// Counts stored readings, so history can report each one once.
     @ObservationIgnored public private(set) var sampleStamp = 0
-    /// Largest processes by footprint; empty unless `includeProcesses` is on.
+    /// Largest processes by `processMemory`; empty unless `includeProcesses` is on.
     public private(set) var topProcesses: [ProcessMemoryFootprint] = []
     /// Health of the data: `.stale` before the first read and after a failed read,
     /// `.unavailable` after repeated failures or if the very first read fails.
@@ -42,6 +45,10 @@ public final class MemoryModel {
     public private(set) var hasProcessSample = false
     /// How many of the largest processes each sample keeps in `topProcesses`.
     @ObservationIgnored var processLimit = 5
+    /// Which memory `topProcesses` ranks by.
+    @ObservationIgnored var processMemory = ProcessMemory.footprint
+    /// Whether inactive app memory counts as free in `usage`.
+    @ObservationIgnored var countsInactiveAsFree = false
 
     /// The usage views should display: `nil` when data is unavailable, so they show "—".
     var displayedUsage: MemoryUsage? { status == .unavailable ? nil : usage }
@@ -49,12 +56,16 @@ public final class MemoryModel {
     var displayedSwap: SwapUsage? { status == .unavailable ? nil : swap }
     /// The pressure level views should display: `nil` when data is unavailable, so it shows "—".
     var displayedPressure: MemoryPressure? { status == .unavailable ? nil : pressure }
+    /// The paging rates views should display: `nil` when data is unavailable, so they show "—".
+    var displayedPageRates: PageRates? { status == .unavailable ? nil : pageRates }
 
     /// Loading until the first process sample; unavailable only after a failed read.
     var processesLoadState: LoadState { LoadState(status: status, hasData: hasProcessSample) }
 
     @ObservationIgnored private let reader: any MemoryReading
     @ObservationIgnored private var lastTimestamp: ContinuousClock.Instant?
+    /// The last snapshot's statistics, to measure paging against; dropped by `reset()`.
+    @ObservationIgnored private var lastStatistics: VMStatistics?
     @ObservationIgnored private var consecutiveFailures = 0
     @ObservationIgnored private let logger = Log.logger(category: "memory")
 
@@ -65,9 +76,13 @@ public final class MemoryModel {
         self.pressureHistory = RingBuffer(capacity: historyCapacity)
     }
 
-    /// Clears the failure count and process flag when sampling resumes after a pause.
-    /// The last values stay visible until the next sample.
+    /// Whether a previous sample exists to measure the page rates from.
+    var hasBaseline: Bool { lastStatistics != nil }
+
+    /// Clears the failure count, process flag and paging baseline when sampling resumes
+    /// after a pause. The last values stay visible until the next sample.
     public func reset() {
+        lastStatistics = nil
         consecutiveFailures = 0
         hasProcessSample = false
     }
@@ -95,15 +110,22 @@ public final class MemoryModel {
     private func record(_ snapshot: MemorySnapshot, withProcesses: Bool) {
         // A read that finished out of order (or at the same instant) is older than what's shown.
         if let lastTimestamp, snapshot.timestamp <= lastTimestamp { return }
+        if let lastStatistics, let lastTimestamp {
+            let seconds = (snapshot.timestamp - lastTimestamp) / .seconds(1)
+            pageRates = MemoryFeature.pageRates(from: lastStatistics, to: snapshot.statistics, seconds: seconds)
+        }
         lastTimestamp = snapshot.timestamp
-        let current = memoryUsage(from: snapshot.statistics, physicalBytes: snapshot.physicalBytes)
+        lastStatistics = snapshot.statistics
+        let current = memoryUsage(
+            from: snapshot.statistics, physicalBytes: snapshot.physicalBytes,
+            countsInactiveAsFree: countsInactiveAsFree)
         usage = current
         swap = snapshot.swap
         pressure = snapshot.pressure
         history.append(current.usedFraction)
         pressureHistory.append(current.pressureFraction)
         sampleStamp += 1
-        topProcesses = MemoryFeature.topProcesses(snapshot.processes, limit: processLimit)
+        topProcesses = MemoryFeature.topProcesses(snapshot.processes, limit: processLimit, by: processMemory)
         if withProcesses && includeProcesses { hasProcessSample = true }
         consecutiveFailures = 0
         if status != .ok {

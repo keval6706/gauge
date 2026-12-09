@@ -21,6 +21,8 @@ public final class MemoryMonitor: Feature {
     let model: MemoryModel
     /// The dropdown's options, shared by the detail and settings views.
     let preferences: MemoryPreferences
+    /// The dropdown's sections, colours and apps row, edited in Edit Dropdown.
+    public let dropdownCustomization: DropdownCustomization?
     private var subscription: SamplerSubscription?
     private var isDetailOpen = false
     private var freshness = HistoryFreshness()
@@ -31,9 +33,10 @@ public final class MemoryMonitor: Feature {
     }
 
     /// Creates the feature with its options read from `preferences`.
-    init(reader: any MemoryReading, preferences: MemoryPreferences) {
+    init(reader: any MemoryReading, preferences: MemoryPreferences, settings: SettingsStore = SettingsStore()) {
         self.model = MemoryModel(reader: reader)
         self.preferences = preferences
+        self.dropdownCustomization = MemoryDropdown.customization(settings: settings)
         applyPreferences()
         preferences.onChange = { [weak self] in
             self?.preferencesDidChange()
@@ -43,10 +46,20 @@ public final class MemoryMonitor: Feature {
     /// VM statistics exist on every supported Mac.
     public var isAvailable: Bool { true }
 
-    /// A single "Memory" item showing used memory, available in every menu bar style.
-    /// High pressure shows only through the warning colour.
+    /// The "Memory" item showing used memory in every menu bar style (high pressure shows
+    /// only through the warning colour), and two items off by default: Page Activity and
+    /// Used and Free.
     public var menuBarItems: [MenuBarItem] {
-        let item = MenuBarItem(
+        [usedItem, pagesItem, usedFreeItem]
+    }
+
+    /// The Page Activity item's id.
+    static let pagesItemID = "memory.pages"
+    /// The Used and Free item's id.
+    static let usedFreeItemID = "memory.usedFree"
+
+    private var usedItem: MenuBarItem {
+        MenuBarItem(
             id: "memory", title: Self.displayName, caption: Self.displayName,
             summary: LocalizedStringResource(
                 "Memory in use. Turns red when memory pressure is high.", bundle: .memoryFeature),
@@ -55,7 +68,72 @@ public final class MemoryMonitor: Feature {
             warningSwitchTitle: LocalizedStringResource(
                 "Highlight when memory pressure is high", bundle: .memoryFeature),
             reading: { [model] in Self.menuBarReading(model) })
-        return [item]
+    }
+
+    private var pagesItem: MenuBarItem {
+        MenuBarItem(
+            id: Self.pagesItemID, title: LocalizedStringResource("Page Activity", bundle: .memoryFeature),
+            caption: LocalizedStringResource("Pages", bundle: .memoryFeature),
+            summary: LocalizedStringResource(
+                "Two dots: the top fills while memory is read in from disk, the bottom while it is written out.",
+                bundle: .memoryFeature),
+            symbolName: "arrow.up.arrow.down", tint: .green, defaultEnabled: false, supportedStyles: [.value],
+            reading: { [model] in Self.pagesReading(model) })
+    }
+
+    private var usedFreeItem: MenuBarItem {
+        MenuBarItem(
+            id: Self.usedFreeItemID, title: LocalizedStringResource("Used and Free", bundle: .memoryFeature),
+            caption: Self.displayName,
+            summary: LocalizedStringResource(
+                "Memory used over memory free, on two lines.", bundle: .memoryFeature),
+            symbolName: Self.symbolName, tint: .green, defaultEnabled: false,
+            supportedStyles: [.value, .labelValue, .bar],
+            reading: { [model] in Self.usedFreeReading(model) })
+    }
+
+    /// The Page Activity reading: the top dot filled while pages were read in during the last
+    /// interval, the bottom one while pages were written out. The value text is what
+    /// VoiceOver reads, for example "Paging in, not paging out".
+    static func pagesReading(_ model: MemoryModel) -> MenuBarReading {
+        let rates = model.displayedPageRates
+        let activity = rates.map { MenuBarActivity(top: $0.pageInsPerSecond > 0, bottom: $0.pageOutsPerSecond > 0) }
+        return MenuBarReading(
+            valueText: activity.map(spokenActivity), fraction: nil, warningValue: nil,
+            activity: activity ?? MenuBarActivity(top: false, bottom: false))
+    }
+
+    /// What VoiceOver reads for paging `activity`.
+    static func spokenActivity(_ activity: MenuBarActivity) -> String {
+        switch (activity.top, activity.bottom) {
+        case (true, true): String(localized: "Paging in and out", bundle: .module)
+        case (true, false): String(localized: "Paging in, not paging out", bundle: .module)
+        case (false, true): String(localized: "Paging out, not paging in", bundle: .module)
+        case (false, false): String(localized: "Not paging", bundle: .module)
+        }
+    }
+
+    /// The Used and Free reading: used memory over free memory, like Network's ↓ over ↑,
+    /// each also as a fraction of physical memory for the Bar style.
+    static func usedFreeReading(_ model: MemoryModel) -> MenuBarReading {
+        let usage = model.displayedUsage
+        let physical = usage.map { Double(max($0.physicalBytes, 1)) }
+        func half(_ symbol: String, _ label: String.LocalizationValue, _ bytes: UInt64?) -> MenuBarPair.Half {
+            MenuBarPair.Half(
+                symbol: symbol, label: LocalizedStringResource(label, bundle: .memoryFeature),
+                valueText: bytes.map(bytesText),
+                fraction: bytes.flatMap { bytes in physical.map { Double(bytes) / $0 } })
+        }
+        let pair = MenuBarPair(
+            top: half("square.fill", "Used", usage?.usedBytes), bottom: half("square", "Free", usage?.freeBytes),
+            reservedValueTexts: usage.map { [bytesText($0.physicalBytes)] } ?? [])
+        return MenuBarReading(
+            valueText: usage.map { bytesText($0.usedBytes) }, fraction: usage?.usedFraction,
+            history: model.history.elements, historyRange: 0...1, warningValue: nil, pair: pair)
+    }
+
+    private static func bytesText(_ bytes: UInt64) -> String {
+        Formatters.bytes(Int64(clamping: bytes), style: .memory)
     }
 
     /// The menu bar reading for `model`: used memory and its history. The warning value is
@@ -71,11 +149,17 @@ public final class MemoryMonitor: Feature {
 
     /// The popover detail view.
     public var detailView: AnyView {
-        AnyView(MemoryDetailContainer(model: model, preferences: preferences))
+        AnyView(
+            MemoryDetailContainer(model: model, preferences: preferences, customization: dropdownCustomization))
     }
 
-    /// The dropdown options: how many top processes.
+    /// The options: counting inactive memory as free, and the Top Processes tile's rows.
     public var settingsView: AnyView? { AnyView(MemorySettingsView(preferences: preferences)) }
+
+    /// The options appear once, under the Memory item.
+    public func settingsView(for itemID: String) -> AnyView? {
+        itemID == "memory" ? settingsView : nil
+    }
 
     /// "Open Activity Monitor…".
     public var menuItems: [DropdownMenuItem] {
@@ -126,6 +210,11 @@ public final class MemoryMonitor: Feature {
         subscription = nil
     }
 
+    /// Measures the next page rates from the next sample, not from the one before a pause.
+    public func resetBaseline() {
+        model.reset()
+    }
+
     /// Starts collecting per-process footprints while the detail view is visible, unless the
     /// Top Processes tile is turned off.
     public func detailDidOpen() {
@@ -144,16 +233,24 @@ public final class MemoryMonitor: Feature {
     /// detail view is open and the tile lists at least one.
     private func applyPreferences() {
         model.processLimit = preferences.topProcessCount
+        model.processMemory = preferences.processMemory
+        model.countsInactiveAsFree = preferences.countsInactiveAsFree
         model.includeProcesses = isDetailOpen && preferences.topProcessCount > 0
     }
 
-    /// Applies changed options; samples right away when the open dropdown now needs more
-    /// process rows than the last sample gathered, so they fill without waiting a tick.
+    /// Applies changed options; samples right away when used memory is now counted
+    /// differently, or when the open dropdown now needs more or other process rows than the
+    /// last sample gathered, so they change without waiting a tick.
     private func preferencesDidChange() {
         let wasSampling = model.includeProcesses
         let oldLimit = model.processLimit
+        let oldMeasure = model.processMemory
+        let oldInactive = model.countsInactiveAsFree
         applyPreferences()
-        if model.includeProcesses, !wasSampling || model.processLimit > oldLimit {
+        let processesChanged =
+            model.includeProcesses
+            && (!wasSampling || model.processLimit > oldLimit || model.processMemory != oldMeasure)
+        if processesChanged || model.countsInactiveAsFree != oldInactive {
             sampleNow()
         }
     }
@@ -168,8 +265,11 @@ public final class MemoryMonitor: Feature {
 private struct MemoryDetailContainer: View {
     let model: MemoryModel
     let preferences: MemoryPreferences
+    let customization: DropdownCustomization?
 
     var body: some View {
-        MemoryDetailView(model: model, topProcessCount: preferences.topProcessCount)
+        MemoryDetailView(
+            model: model, topProcessCount: preferences.topProcessCount, processMemory: preferences.processMemory,
+            customization: customization)
     }
 }

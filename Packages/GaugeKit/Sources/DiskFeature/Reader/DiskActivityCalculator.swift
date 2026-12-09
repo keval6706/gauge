@@ -39,3 +39,36 @@ func diskRates(from: DiskActivitySnapshot, to later: DiskActivitySnapshot) -> Di
 private func delta(_ old: UInt64, _ new: UInt64) -> UInt64 {
     new >= old ? new - old : 0
 }
+
+/// One drive's throughput over one interval.
+public struct DriveRates: Sendable, Equatable, Identifiable {
+    /// The drive's registry entry ID (`BlockDriveCounters.id`).
+    public let id: UInt64
+    /// The BSD name of its whole disk, such as `"disk0"`, if known.
+    public let bsdName: String?
+    /// Its read and write rates.
+    public let rates: DiskRates
+
+    /// Creates a drive's rates.
+    public init(id: UInt64, bsdName: String?, rates: DiskRates) {
+        self.id = id
+        self.bsdName = bsdName
+        self.rates = rates
+    }
+}
+
+/// The read and write rates of each drive present in both snapshots, by the rules of
+/// ``diskRates(from:to:)``, in the later snapshot's order; empty when no time passed.
+func driveRates(from: DiskActivitySnapshot, to later: DiskActivitySnapshot) -> [DriveRates] {
+    let elapsed = later.timestamp - from.timestamp
+    guard elapsed > .zero else { return [] }
+    let seconds = elapsed / .seconds(1)
+    let previous = Dictionary(from.drives.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+    return later.drives.compactMap { current in
+        guard current.location != .file, let old = previous[current.id] else { return nil }
+        let rates = DiskRates(
+            readBytesPerSecond: Double(delta(old.bytesRead, current.bytesRead)) / seconds,
+            writeBytesPerSecond: Double(delta(old.bytesWritten, current.bytesWritten)) / seconds)
+        return DriveRates(id: current.id, bsdName: current.bsdName, rates: rates)
+    }
+}

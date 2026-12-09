@@ -56,4 +56,44 @@ private func fs(
         #expect(disk.usedBytes == 370_000_000_000)
         #expect(abs(try #require(disk.usedFraction) - 0.749) < 0.001)
     }
+
+    @Test func sectionsSplitNetworkRemovableAndTheRest() {
+        #expect(VolumeList.section(of: volume("Mac", startup: true)) == .disks)
+        #expect(VolumeList.section(of: volume("Backup", kind: .external)) == .disks)
+        #expect(VolumeList.section(of: volume("Xcode", kind: .diskImage, removable: true)) == .disks)
+        #expect(VolumeList.section(of: volume("Stick", kind: .external, removable: true)) == .removable)
+        #expect(VolumeList.section(of: volume("Share", kind: .network)) == .network)
+    }
+
+    @Test func notMountedListsUserVolumesWithAFileSystem() {
+        func disk(
+            _ bsd: String, name: String?, kind: String? = "apfs", mounted: Bool = false, roles: [String] = [],
+            mountable: Bool = true, network: Bool = false
+        ) -> DiskDescription {
+            DiskDescription(
+                bsdName: bsd, volumeName: name, mountPoint: mounted ? "/Volumes/\(bsd)" : nil, volumeUUID: nil,
+                fileSystemKind: kind, isInternal: true, isRemovable: false, isEjectable: false, isNetwork: network,
+                isWhole: false, isMountable: mountable, sizeBytes: 5_000, apfsRoles: roles)
+        }
+        let disks = [
+            disk("disk4s1", name: "Untitled", kind: "exfat"), disk("disk2s1", name: "Macintosh HD", roles: ["System"]),
+            disk("disk3s1", name: "Recovery", roles: ["Recovery"]), disk("disk5s2", name: "Archive"),
+            disk("disk6s1", name: "Mounted", mounted: true), disk("disk0", name: nil, kind: nil),
+            disk("disk7s1", name: "Odd", mountable: false), disk("disk8s1", name: nil, kind: "hfs"),
+        ]
+        #expect(
+            VolumeList.unmounted(disks) == [
+                UnmountedVolume(id: "disk5s2", name: "Archive", sizeBytes: 5_000, fileSystemKind: "apfs"),
+                UnmountedVolume(id: "disk8s1", name: "disk8s1", sizeBytes: 5_000, fileSystemKind: "hfs"),
+                UnmountedVolume(id: "disk4s1", name: "Untitled", sizeBytes: 5_000, fileSystemKind: "exfat"),
+            ])
+    }
+
+    @Test func purgeableSpaceCanBeLeftOutOfFreeSpace() {
+        let disk = volume("Mac", total: 1000, free: 400, purgeable: 150)
+        #expect(disk.countingPurgeable(true) == disk)
+        #expect(disk.countingPurgeable(false).availableBytes == 250)
+        #expect(disk.countingPurgeable(false).purgeableBytes == 0)
+        #expect(volume("Odd", free: 10, purgeable: 50).countingPurgeable(false).availableBytes == 0)
+    }
 }

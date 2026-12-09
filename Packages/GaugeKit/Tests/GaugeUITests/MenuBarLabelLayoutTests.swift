@@ -39,6 +39,49 @@ import Testing
         }
     }
 
+    /// The empty space after the `run`th run of ink (0 is the first), in points.
+    private func gap(afterInkRun run: Int, _ columns: [Bool]) -> CGFloat {
+        var start = 0
+        for _ in 0...run {
+            guard let ink = columns[start...].firstIndex(of: true),
+                let end = columns[ink...].firstIndex(of: false)
+            else { return .infinity }
+            start = end
+        }
+        guard let next = columns[start...].firstIndex(of: true) else { return .infinity }
+        return CGFloat(next - start) / Self.scale
+    }
+
+    /// Histogram: the item's symbol, then the framed bars, then the value, each about 4 pt
+    /// apart like the Symbol & Value style.
+    @Test func histogramGapsAreAboutFourPoints() throws {
+        let columns = try inkColumns(label(reading("100%"), style: .histogram))
+        let symbolGap = gap(afterInkRun: 0, columns)
+        let valueGap = gap(afterInkRun: 1, columns)
+        #expect(symbolGap >= 3 && symbolGap <= 6, "symbol gap \(symbolGap)")
+        #expect(valueGap >= 3 && valueGap <= 6, "value gap \(valueGap)")
+    }
+
+    /// Histogram leads with the item's symbol, so a reading's own symbol replaces it there too.
+    @Test func histogramDrawsTheReadingSymbol() throws {
+        var withSymbol = reading("80%")
+        withSymbol.symbolName = "battery.75percent"
+        let plain = try inkColumns(label(reading("80%"), style: .histogram))
+        let overridden = try inkColumns(label(withSymbol, style: .histogram))
+        #expect(plain != overridden)
+    }
+
+    /// The symbol is set exactly as in Symbol & Value: same size, so the same width.
+    @Test func histogramSymbolMatchesTheValueStyleSymbol() throws {
+        let histogram = try inkColumns(label(reading("80%"), style: .histogram))
+        let value = try inkColumns(label(reading("80%")))
+        let firstRun = { (columns: [Bool]) -> Int in
+            guard let start = columns.firstIndex(of: true) else { return 0 }
+            return (columns[start...].firstIndex(of: false) ?? columns.count) - start
+        }
+        #expect(firstRun(histogram) == firstRun(value))
+    }
+
     /// The empty space after the first run of ink (the symbol or meter), in points.
     private func gapAfterFirstInk(_ columns: [Bool]) -> CGFloat {
         guard let first = columns.firstIndex(of: true),

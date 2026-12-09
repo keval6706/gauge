@@ -24,16 +24,16 @@ private let busier = [drive(1, read: 12_000_000, written: 3_000_000)]
 
 @Suite @MainActor struct DiskHistoryTests {
     /// A monitor subscribed to a sampler that never ticks, with its baseline already read.
-    private func startedMonitor(_ reader: FakeDiskReader) async -> DiskMonitor {
-        let monitor = DiskMonitor(reader: reader, notificationCenter: NotificationCenter())
+    private func startedMonitor(_ reader: FakeDiskReader) async throws -> DiskMonitor {
+        let monitor = try diskMonitor(reader: reader, notificationCenter: NotificationCenter())
         monitor.start(sampler: Sampler(interval: .seconds(60)))
         let sampled = await waitUntil { monitor.model.activityStatus == .ok }
         #expect(sampled, "The first sample never arrived")
         return monitor
     }
 
-    @Test func historyValuesReportOncePerSample() async {
-        let monitor = await startedMonitor(
+    @Test func historyValuesReportOncePerSample() async throws {
+        let monitor = try await startedMonitor(
             FakeDiskReader(activity: [
                 .success(activity(idle, at: 0)), .success(activity(busy, at: 2)), .success(activity(busier, at: 4)),
             ]))
@@ -52,16 +52,16 @@ private let busier = [drive(1, read: 12_000_000, written: 3_000_000)]
             ])
     }
 
-    @Test func historyValuesAreEmptyWhileStopped() async {
-        let monitor = await startedMonitor(
+    @Test func historyValuesAreEmptyWhileStopped() async throws {
+        let monitor = try await startedMonitor(
             FakeDiskReader(activity: [.success(activity(idle, at: 0)), .success(activity(busy, at: 2))]))
         await monitor.model.sample()
         monitor.stop()
         #expect(monitor.historyValues().isEmpty)
     }
 
-    @Test func historyValuesAreEmptyWhenStale() async {
-        let monitor = await startedMonitor(
+    @Test func historyValuesAreEmptyWhenStale() async throws {
+        let monitor = try await startedMonitor(
             FakeDiskReader(activity: [.success(activity(idle, at: 0)), .success(activity(busy, at: 2))]))
         await monitor.model.sample()
         // The script is exhausted, so this read fails and the data goes stale.
@@ -71,7 +71,7 @@ private let busier = [drive(1, read: 12_000_000, written: 3_000_000)]
     }
 
     @Test func historyChartMatchesSpec() throws {
-        let monitor = DiskMonitor(reader: FakeDiskReader(), notificationCenter: NotificationCenter())
+        let monitor = try diskMonitor(reader: FakeDiskReader(), notificationCenter: NotificationCenter())
         let spec = try #require(monitor.historyCharts.first)
         #expect(monitor.historyCharts.count == 1)
         #expect(spec.id == "disk")

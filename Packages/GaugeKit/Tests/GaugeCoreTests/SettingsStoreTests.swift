@@ -27,8 +27,9 @@ import Testing
         s.setEnabled(false, itemID: "cpu")
         #expect(!s.isEnabled(itemID: "cpu", default: true))
         #expect(s.interval == .seconds(2))
+        // Anything stored that isn't a speed reads as the nearest one.
         d.set(7, forKey: "sampling.intervalSeconds")
-        #expect(s.interval == .seconds(2))
+        #expect(s.interval == .seconds(5))
         s.interval = .seconds(5)
         #expect(s.interval == .seconds(5))
         #expect(s.temperatureUnit == .celsius)
@@ -87,7 +88,7 @@ import Testing
         defer { d.removePersistentDomain(forName: name) }
         let s = SettingsStore(defaults: d)
         s.interval = .seconds(5)
-        s.interval = .seconds(3)
+        s.interval = .seconds(4)
         #expect(s.interval == .seconds(5))
         #expect(d.integer(forKey: "sampling.intervalSeconds") == 5)
     }
