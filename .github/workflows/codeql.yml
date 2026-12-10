@@ -1,0 +1,67 @@
+name: CodeQL
+
+# Advanced CodeQL setup, so Swift is scanned too. GitHub's default setup builds Swift for
+# Intel, which Gauge refuses on purpose (CPrivateHID.h: "Gauge supports Apple Silicon
+# only"), so Swift and the C shim here build for arm64 on the same runner CI uses.
+# GitHub Actions workflows and the Python scripts need no build.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '27 3 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: actions
+            build-mode: none
+            runner: ubuntu-latest
+          - language: python
+            build-mode: none
+            runner: ubuntu-latest
+          - language: c-cpp
+            build-mode: manual
+            runner: xcode-27
+          - language: swift
+            build-mode: manual
+            runner: xcode-27
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+      - name: Build the package for Apple Silicon
+        if: matrix.build-mode == 'manual'
+        run: swift build --package-path Packages/GaugeKit --arch arm64
+      - name: Build the app for Apple Silicon
+        if: matrix.language == 'swift'
+        run: >
+          xcodebuild -project App/Gauge.xcodeproj -scheme Gauge -configuration Debug
+          -destination 'platform=macOS,arch=arm64' -derivedDataPath "$RUNNER_TEMP/DerivedData"
+          CODE_SIGNING_ALLOWED=NO build
+      - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          category: /language:${{ matrix.language }}
