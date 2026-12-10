@@ -3,14 +3,14 @@ import Testing
 @testable import GaugeCore
 
 @Suite @MainActor struct SamplerTests {
-    @Test func firesImmediatelyAndRepeatedly() async throws {
+    @Test func firesImmediatelyAndRepeatedly() async {
         let s = Sampler(interval: .milliseconds(50))
         var n = 0
         let sub = s.subscribe { n += 1 }
         s.start()
-        try await Task.sleep(for: .milliseconds(250))
+        // Polls instead of sleeping a fixed 250 ms: a busy CI machine can fall behind.
+        #expect(await waitUntil { n >= 3 })
         s.stop()
-        #expect(n >= 3)
         _ = sub
     }
 
