@@ -4,6 +4,11 @@ name: CodeQL
 # Intel, which Gauge refuses on purpose (CPrivateHID.h: "Gauge supports Apple Silicon
 # only"), so Swift and the C shim here build for arm64 on the same runner CI uses, with
 # Rosetta installed for CodeQL's Intel build tracer.
+#
+# Swift covers Packages/GaugeKit, where most of Gauge's code lives. The app target under
+# App/Gauge isn't built here: CodeQL's tracer runs the compiler as an Intel process, and
+# Xcode 27's SwiftUI macro plugins (#Preview, @Entry, @State) are Apple Silicon only, so
+# code that uses them can't compile under it.
 # GitHub Actions workflows and the Python scripts need no build.
 
 on:
@@ -64,13 +69,6 @@ jobs:
         # CodeQL's tracer is loaded into every process the build starts; the manifest sandbox
         # (sandbox-exec) has no Intel slice, so read Package.swift without it.
         run: swift build --package-path Packages/GaugeKit --arch arm64 --disable-sandbox
-      - name: Build the app for Apple Silicon
-        if: matrix.language == 'swift'
-        run: >
-          xcodebuild -project App/Gauge.xcodeproj -scheme Gauge -configuration Debug
-          -destination 'platform=macOS,arch=arm64' -derivedDataPath "$RUNNER_TEMP/DerivedData"
-          CODE_SIGNING_ALLOWED=NO -IDEPackageSupportDisableManifestSandbox=YES
-          -IDEPackageSupportDisablePluginExecutionSandbox=YES build
       - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           category: /language:${{ matrix.language }}
