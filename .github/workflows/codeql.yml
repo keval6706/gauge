@@ -2,7 +2,8 @@ name: CodeQL
 
 # Advanced CodeQL setup, so Swift is scanned too. GitHub's default setup builds Swift for
 # Intel, which Gauge refuses on purpose (CPrivateHID.h: "Gauge supports Apple Silicon
-# only"), so Swift and the C shim here build for arm64 on the same runner CI uses.
+# only"), so Swift and the C shim here build for arm64 on the same runner CI uses, with
+# Rosetta installed for CodeQL's Intel build tracer.
 # GitHub Actions workflows and the Python scripts need no build.
 
 on:
@@ -49,6 +50,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Install Rosetta
+        # CodeQL's build tracer on macOS is an Intel binary and runs parts of the build under
+        # Rosetta; the build itself still targets arm64.
+        if: matrix.build-mode == 'manual'
+        run: /usr/bin/pgrep -q oahd || sudo softwareupdate --install-rosetta --agree-to-license
       - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           languages: ${{ matrix.language }}
