@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{title}}</title>
+  <meta name="description" content="{{description}}">
+  {{head}}
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Gauge">
+  <meta property="og:url" content="{{url}}">
+  <meta property="og:title" content="{{title}}">
+  <meta property="og:description" content="{{description}}">
+  <meta property="og:image" content="{{siteUrl}}assets/og-image.jpg">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta property="og:image:alt" content="The Gauge logo with the tagline: Your Mac, at a glance.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="{{title}}">
+  <meta name="twitter:description" content="{{description}}">
+  <meta name="twitter:image" content="{{siteUrl}}assets/og-image.jpg">
+  <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121216" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="{{base}}favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="{{base}}favicon.ico" sizes="32x32">
+  <link rel="apple-touch-icon" href="{{base}}apple-touch-icon.png">
+  <link rel="stylesheet" href="{{base}}styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  {{nav}}
+
+  <div class="masthead wrap">
+    <h1>{{heading}}</h1>
+    <p class="lede">{{lede}}</p>
+  </div>
+
+  <main id="main" class="page wrap{{pageClass}}">
+    {{toc}}
+    <div class="prose">
+{{content}}
+    </div>
+  </main>
+
+  {{footer}}
+</body>
+</html>

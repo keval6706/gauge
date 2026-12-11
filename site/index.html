@@ -30,7 +30,7 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon.ico" sizes="32x32">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="sitemap" type="application/xml" href="sitemap.xml">
+<link rel="stylesheet" href="styles.css">
 
 <script type="application/ld+json">
 {
@@ -52,16 +52,14 @@
       "url": "https://keval6706.github.io/gauge/",
       "applicationCategory": "UtilitiesApplication",
       "operatingSystem": "macOS 14 Sonoma or later (Apple Silicon)",
-      "softwareVersion": "__VERSION__",
+      "softwareVersion": "",
       "downloadUrl": "https://github.com/keval6706/gauge/releases/latest",
-      "installUrl": "https://github.com/keval6706/gauge/releases/latest",
-      "releaseNotes": "https://github.com/keval6706/gauge/blob/main/CHANGELOG.md",
+      "installUrl": "https://keval6706.github.io/gauge/download/",
+      "releaseNotes": "https://keval6706.github.io/gauge/changelog/",
       "license": "https://opensource.org/licenses/MIT",
       "isAccessibleForFree": true,
       "image": "https://keval6706.github.io/gauge/assets/gauge-icon-macos-512.png",
       "screenshot": "https://keval6706.github.io/gauge/assets/og-image.jpg",
-      "codeRepository": "https://github.com/keval6706/gauge",
-      "programmingLanguage": "Swift",
       "featureList": [
         "CPU load with per-core usage and top processes",
         "Memory used, memory pressure, swap and top processes",
@@ -83,154 +81,14 @@
         "url": "https://github.com/keval6706"
       },
       "sameAs": ["https://github.com/keval6706/gauge"]
-    },
-    {
-      "@type": "FAQPage",
-      "@id": "https://keval6706.github.io/gauge/#faq",
-      "mainEntity": [
-        {
-          "@type": "Question",
-          "name": "Is Gauge free?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Yes. Gauge is free and open source under the MIT licence. There is no paid tier and no account." }
-        },
-        {
-          "@type": "Question",
-          "name": "Which Macs does Gauge run on?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Apple Silicon Macs (M1 and later) running macOS 14 Sonoma or later. Intel Macs are not supported." }
-        },
-        {
-          "@type": "Question",
-          "name": "Does Gauge collect any data?",
-          "acceptedAnswer": { "@type": "Answer", "text": "No. Gauge has no analytics and no crash reporting. Readings and history stay on your Mac. It makes only two kinds of network request, update checks and an optional public IP lookup, and both need your consent." }
-        },
-        {
-          "@type": "Question",
-          "name": "Can Gauge show CPU temperature and fan speed on an M-series Mac?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Yes. Gauge reads the hottest CPU, GPU or SoC temperature and the fastest fan's speed, and lists every sensor and fan in its Sensors dropdown." }
-        },
-        {
-          "@type": "Question",
-          "name": "Is Gauge signed and notarized?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Yes. Releases are signed with an Apple Developer ID and notarized by Apple, and every release is built from the tagged source by a public GitHub Actions workflow." }
-        }
-      ]
     }
   ]
 }
 </script>
-
-<style>
-:root {
-  --bg: #f5f5f7;
-  --surface: #ffffff;
-  --text: #1d1d1f;
-  --muted: #5e5e66;
-  --line: rgba(0, 0, 0, .09);
-  --green: #1a9e43;
-  --blue: #0066d6;
-  --red: #d70015;
-  --bar: rgba(246, 246, 248, .82);
-  --radius: 14px;
-  --max: 1080px;
-  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
-  --mono: ui-monospace, "SF Mono", Menlo, monospace;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #121216;
-    --surface: #1c1c21;
-    --text: #f4f4f6;
-    --muted: #a1a1aa;
-    --line: rgba(255, 255, 255, .1);
-    --green: #30d158;
-    --blue: #3d9bff;
-    --red: #ff453a;
-    --bar: rgba(40, 40, 46, .8);
-  }
-}
-* { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
-body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.55 var(--font); }
-a { color: var(--blue); text-underline-offset: 3px; }
-img { max-width: 100%; height: auto; }
-.wrap { max-width: var(--max); margin: 0 auto; padding: 0 24px; }
-.skip { position: absolute; left: -999px; }
-.skip:focus { left: 16px; top: 16px; background: var(--surface); padding: 8px 12px; border-radius: 8px; z-index: 10; }
-
-header.top { border-bottom: 1px solid var(--line); }
-header.top .wrap { display: flex; align-items: center; justify-content: space-between; height: 60px; }
-.brand { display: flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; font-weight: 600; font-size: 18px; }
-nav ul { display: flex; gap: 22px; list-style: none; margin: 0; padding: 0; font-size: 15px; }
-nav a { color: var(--muted); text-decoration: none; }
-nav a:hover { color: var(--text); }
-@media (max-width: 600px) { nav li:not(:last-child) { display: none; } }
-
-.hero { padding: 72px 0 56px; text-align: center; }
-.hero img.icon { width: 128px; height: 128px; }
-h1 { font-size: clamp(38px, 6vw, 60px); line-height: 1.06; letter-spacing: -.02em; margin: 16px 0 14px; }
-.lede { font-size: 20px; color: var(--muted); max-width: 640px; margin: 0 auto 30px; }
-.cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
-.btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 22px; border-radius: 999px; font-weight: 600; font-size: 16px; text-decoration: none; }
-.btn.primary { background: var(--blue); color: #fff; }
-.btn.primary:hover { filter: brightness(1.08); }
-.btn.ghost { color: var(--text); border: 1px solid var(--line); background: var(--surface); }
-.meta { margin-top: 14px; font-size: 14px; color: var(--muted); }
-
-/* Menu bar illustration */
-.menubar { margin: 48px auto 0; max-width: 760px; background: var(--bar); border: 1px solid var(--line); border-radius: 10px; display: flex; justify-content: flex-end; gap: 18px; padding: 6px 16px; font: 13px/1.4 var(--font); font-variant-numeric: tabular-nums; overflow-x: auto; white-space: nowrap; }
-.menubar span { display: inline-flex; align-items: center; gap: 5px; }
-.menubar b { font-weight: 600; }
-.menubar .hot { color: var(--red); }
-.menubar svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.caption { font-size: 13px; color: var(--muted); margin-top: 10px; }
-
-section { padding: 64px 0; border-top: 1px solid var(--line); }
-h2 { font-size: clamp(28px, 4vw, 38px); letter-spacing: -.015em; line-height: 1.15; margin: 0 0 12px; }
-.sub { color: var(--muted); max-width: 680px; margin: 0 0 36px; }
-.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
-.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; }
-.card h3 { margin: 0 0 6px; font-size: 18px; display: flex; align-items: center; gap: 8px; }
-.card p { margin: 0; color: var(--muted); font-size: 15.5px; }
-.card svg { width: 20px; height: 20px; stroke: var(--blue); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
-
-.split { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: start; }
-@media (max-width: 760px) { .split { grid-template-columns: 1fr; } }
-ul.checks { list-style: none; padding: 0; margin: 0; }
-ul.checks li { padding: 10px 0 10px 30px; border-bottom: 1px solid var(--line); position: relative; }
-ul.checks li::before { content: ""; position: absolute; left: 4px; top: 17px; width: 12px; height: 7px; border-left: 2px solid var(--green); border-bottom: 2px solid var(--green); transform: rotate(-45deg); }
-ol.steps { padding-left: 22px; margin: 0; }
-ol.steps li { margin-bottom: 10px; }
-code { font: 14.5px var(--mono); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; }
-
-details { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 20px; margin-bottom: 10px; }
-summary { cursor: pointer; font-weight: 600; }
-details p { margin: 10px 0 0; color: var(--muted); }
-
-footer { border-top: 1px solid var(--line); padding: 32px 0 48px; color: var(--muted); font-size: 14px; }
-footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-footer a { color: var(--muted); }
-</style>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-
-<header class="top">
-  <div class="wrap">
-    <a class="brand" href="./" aria-label="Gauge home">
-      <img src="assets/gauge-icon-macos-256.png" width="32" height="32" alt="">
-      Gauge
-    </a>
-    <nav aria-label="Main">
-      <ul>
-        <li><a href="#features">Features</a></li>
-        <li><a href="#privacy">Privacy</a></li>
-        <li><a href="#faq">FAQ</a></li>
-        <li><a href="https://github.com/keval6706/gauge">GitHub</a></li>
-      </ul>
-    </nav>
-  </div>
-</header>
+<!-- site:nav -->
 
 <main id="main">
   <div class="hero wrap">
@@ -238,10 +96,10 @@ footer a { color: var(--muted); }
     <h1>Your Mac, at a glance.</h1>
     <p class="lede">Gauge is a free, open-source menu bar system monitor for macOS. CPU, memory, temperatures, fans, network, disk and battery, right where you look.</p>
     <div class="cta">
-      <a class="btn primary" href="https://github.com/keval6706/gauge/releases/latest">Download for Mac</a>
-      <a class="btn ghost" href="https://github.com/keval6706/gauge">View source on GitHub</a>
+      <a class="btn primary" href="download/">Download for Mac</a>
+      <a class="btn ghost" href="features/">See all features</a>
     </div>
-    <p class="meta">Version __VERSION__ · Free · Apple Silicon · macOS 14 Sonoma or later</p>
+    <!-- site:release -->
 
     <div class="menubar" role="img" aria-label="Illustration of Gauge items in the macOS menu bar: CPU 23 percent, memory 61 percent, temperature 58 degrees, network 1.2 megabytes per second down, battery 87 percent.">
       <span><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 1v4M15 1v4M9 19v4M15 19v4M1 9h4M1 15h4M19 9h4M19 15h4"/></svg><b>23%</b></span>
@@ -253,48 +111,49 @@ footer a { color: var(--muted); }
     <p class="caption">One menu bar item per statistic. Turn on only the ones you want.</p>
   </div>
 
-  <section id="features">
+  <section class="band" aria-labelledby="features-title">
     <div class="wrap">
-      <h2>Everything your Mac is doing, in the menu bar</h2>
+      <h2 id="features-title">Everything your Mac is doing, in the menu bar</h2>
       <p class="sub">Each item opens a dropdown with a live history graph and details. Pick a style per item (symbol and value, label and value, graph, ring or bar) and set a warning threshold that turns it red.</p>
       <div class="grid">
-        <article class="card">
+        <a class="card" href="features/#cpu">
           <h3><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 1v4M15 1v4M9 19v4M15 19v4M1 9h4M1 15h4M19 9h4M19 15h4"/></svg>CPU monitor</h3>
           <p>Total load, user and system history, per-core usage and the processes using the most CPU.</p>
-        </article>
-        <article class="card">
+        </a>
+        <a class="card" href="features/#memory">
           <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v10H3zM7 7v10M11 7v10M15 7v10"/></svg>Memory and pressure</h3>
           <p>Memory used, a pressure graph, the App, Wired and Compressed breakdown, swap and top processes by memory.</p>
-        </article>
-        <article class="card">
+        </a>
+        <a class="card" href="features/#temperature">
           <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/></svg>Temperatures and fans</h3>
           <p>The hottest CPU, GPU or SoC temperature and the fastest fan, with every sensor and fan grouped in one dropdown.</p>
-        </article>
-        <article class="card">
+        </a>
+        <a class="card" href="features/#network">
           <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M6 14l6 6 6-6"/></svg>Network speed</h3>
           <p>Download and upload rates, history, each Wi-Fi and Ethernet adapter, session totals and, if you want it, your public IP.</p>
-        </article>
-        <article class="card">
+        </a>
+        <a class="card" href="features/#disk">
           <h3><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/></svg>Disk usage</h3>
           <p>How full your startup disk is, read and write activity, and every mounted volume.</p>
-        </article>
-        <article class="card">
+        </a>
+        <a class="card" href="features/#battery">
           <h3><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 11v2"/></svg>Battery health</h3>
           <p>Charge, time remaining, health, cycle count and power details on MacBooks.</p>
-        </article>
+        </a>
       </div>
+      <p class="more"><a href="features/">Explore every feature</a></p>
     </div>
   </section>
 
-  <section>
+  <section class="band" aria-labelledby="native-title">
     <div class="wrap split">
       <div>
-        <h2>Native, light and built for Apple Silicon</h2>
+        <h2 id="native-title">Native, light and built for Apple Silicon</h2>
         <p class="sub">Gauge is written in Swift 6 with standard SwiftUI and AppKit controls, SF Symbols and system colors. It looks like part of macOS because it is built from the same parts.</p>
       </div>
       <ul class="checks">
         <li>Light and Dark mode, accent color, Reduce Transparency and Increase Contrast come from the system</li>
-        <li>A System Settings–style window with a page per item</li>
+        <li>VoiceOver labels on every item, and charts you can hear with Audio Graphs (<a href="accessibility/">accessibility</a>)</li>
         <li>Update every 1, 2 or 5 seconds; °C or °F; launch at login</li>
         <li>Up to 30 days of history, stored only on your Mac</li>
         <li>Signed with a Developer ID and notarized by Apple</li>
@@ -303,10 +162,10 @@ footer a { color: var(--muted); }
     </div>
   </section>
 
-  <section id="privacy">
+  <section class="band" aria-labelledby="privacy-title">
     <div class="wrap split">
       <div>
-        <h2>Private by design</h2>
+        <h2 id="privacy-title">Private by design</h2>
         <p class="sub">No analytics. No crash reporting. No account. Your readings never leave your Mac.</p>
       </div>
       <div>
@@ -315,61 +174,37 @@ footer a { color: var(--muted); }
           <li><strong>Update checks</strong> download a release feed from GitHub. No system profile is sent.</li>
           <li><strong>Public IP lookup</strong> is off by default and runs only while the Network dropdown is open.</li>
         </ul>
-        <p>History is kept in a local file you can clear or turn off in Settings at any time. <a href="https://github.com/keval6706/gauge#privacy">Read the full privacy details</a>.</p>
+        <p class="more"><a href="privacy/">Read how Gauge handles your data</a></p>
       </div>
     </div>
   </section>
 
-  <section id="install">
-    <div class="wrap split">
-      <div>
-        <h2>Install in a minute</h2>
-        <p class="sub">Requires an Apple Silicon Mac with macOS 14 Sonoma or later.</p>
-      </div>
-      <div>
-        <ol class="steps">
-          <li>Download the latest <code>Gauge.dmg</code> from <a href="https://github.com/keval6706/gauge/releases/latest">GitHub Releases</a>.</li>
-          <li>Open it and drag <strong>Gauge</strong> into <strong>Applications</strong>.</li>
-          <li>Open Gauge. Its items appear in the menu bar.</li>
-        </ol>
-        <p>Prefer to build it yourself? Clone the repository, open <code>App/Gauge.xcodeproj</code> in Xcode and press Run.</p>
-      </div>
-    </div>
-  </section>
-
-  <section id="faq">
+  <section class="band" aria-labelledby="next-title">
     <div class="wrap">
-      <h2>Frequently asked questions</h2>
-      <p class="sub">Something else? <a href="https://github.com/keval6706/gauge/issues">Open an issue on GitHub</a>.</p>
-      <details>
-        <summary>Is Gauge free?</summary>
-        <p>Yes. Gauge is free and open source under the MIT licence. There is no paid tier and no account.</p>
-      </details>
-      <details>
-        <summary>Which Macs does Gauge run on?</summary>
-        <p>Apple Silicon Macs (M1 and later) running macOS 14 Sonoma or later. Intel Macs are not supported.</p>
-      </details>
-      <details>
-        <summary>Does Gauge collect any data?</summary>
-        <p>No. Gauge has no analytics and no crash reporting. Readings and history stay on your Mac. It makes only two kinds of network request, update checks and an optional public IP lookup, and both need your consent.</p>
-      </details>
-      <details>
-        <summary>Can Gauge show CPU temperature and fan speed on an M-series Mac?</summary>
-        <p>Yes. Gauge reads the hottest CPU, GPU or SoC temperature and the fastest fan's speed, and lists every sensor and fan in its Sensors dropdown.</p>
-      </details>
-      <details>
-        <summary>Is Gauge signed and notarized?</summary>
-        <p>Yes. Releases are signed with an Apple Developer ID and notarized by Apple, and every release is built from the tagged source by a public GitHub Actions workflow.</p>
-      </details>
+      <h2 id="next-title">Get started</h2>
+      <p class="sub">Gauge is free for any Apple Silicon Mac with macOS 14 Sonoma or later.</p>
+      <div class="grid">
+        <a class="card" href="download/">
+          <h3>Download and install</h3>
+          <p>Requirements, the three install steps, first launch, and how to build Gauge from source.</p>
+        </a>
+        <a class="card" href="faq/">
+          <h3>Questions and answers</h3>
+          <p>Is it free, which Macs it supports, temperatures on Apple Silicon, history and updates.</p>
+        </a>
+        <a class="card" href="changelog/">
+          <h3>What's new</h3>
+          <p>Release notes for every version of Gauge.</p>
+        </a>
+        <a class="card" href="contributing/">
+          <h3>Contribute</h3>
+          <p>Add sensor labels for your Mac, fix a bug or build a feature. Gauge is MIT licensed.</p>
+        </a>
+      </div>
     </div>
   </section>
 </main>
 
-<footer>
-  <div class="wrap">
-    <span>Gauge is open source under the <a href="https://github.com/keval6706/gauge/blob/main/LICENSE">MIT licence</a>.</span>
-    <span><a href="https://github.com/keval6706/gauge/blob/main/CHANGELOG.md">Changelog</a> · <a href="https://github.com/keval6706/gauge/blob/main/CONTRIBUTING.md">Contribute</a> · <a href="https://github.com/keval6706/gauge/blob/main/SECURITY.md">Security</a></span>
-  </div>
-</footer>
+<!-- site:footer -->
 </body>
 </html>
