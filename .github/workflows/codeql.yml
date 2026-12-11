@@ -1,15 +1,18 @@
 name: CodeQL
 
-# Advanced CodeQL setup, so Swift is scanned too. GitHub's default setup builds Swift for
-# Intel, which Gauge refuses on purpose (CPrivateHID.h: "Gauge supports Apple Silicon
-# only"), so Swift and the C shim here build for arm64 on the same runner CI uses, with
-# Rosetta installed for CodeQL's Intel build tracer.
+# Advanced CodeQL setup, so Swift is scanned too.
+#
+# CodeQL can't trace builds on macOS 27 or with Xcode 27, and doesn't support Swift 6.4
+# (https://github.blog/changelog/2026-10-19-codeql-changes-for-macos-27-xcode-27-and-swift-6-4/).
+# So Swift builds on a macOS 26 runner with Xcode 26, not on the xcode-27 runner CI uses.
+# It builds for arm64, as Gauge supports Apple Silicon only (CPrivateHID.h), with Rosetta
+# installed for CodeQL's Intel build tracer.
 #
 # Swift covers Packages/GaugeKit, where most of Gauge's code lives. The app target under
-# App/Gauge isn't built here: CodeQL's tracer runs the compiler as an Intel process, and
-# Xcode 27's SwiftUI macro plugins (#Preview, @Entry, @State) are Apple Silicon only, so
-# code that uses them can't compile under it.
-# GitHub Actions workflows and the Python scripts need no build.
+# App/Gauge isn't built here: the tracer runs the compiler as an Intel process, and the
+# SwiftUI macro plugins (#Preview, @Entry, @State) are Apple Silicon only.
+# C/C++ (the CPrivateHID shim), GitHub Actions workflows and the Python scripts are scanned
+# without a build (build-mode: none).
 
 on:
   push:
@@ -46,11 +49,11 @@ jobs:
             build-mode: none
             runner: ubuntu-latest
           - language: c-cpp
-            build-mode: manual
-            runner: xcode-27
+            build-mode: none
+            runner: ubuntu-latest
           - language: swift
             build-mode: manual
-            runner: xcode-27
+            runner: macos-26
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -60,6 +63,15 @@ jobs:
         # Rosetta; the build itself still targets arm64.
         if: matrix.build-mode == 'manual'
         run: /usr/bin/pgrep -q oahd || sudo softwareupdate --install-rosetta --agree-to-license
+      - name: Select Xcode 26
+        # CodeQL can't trace Xcode 27 builds; use the newest Xcode 26 on the image.
+        if: matrix.build-mode == 'manual'
+        run: |
+          set -euo pipefail
+          XCODE="$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+          swift --version
       - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           languages: ${{ matrix.language }}
