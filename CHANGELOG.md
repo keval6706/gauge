@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- Menu bar items keep the same width as their values change, so items next to them no longer shift. Each value is right-aligned in room for its widest text, for example 100%, 100°C or 8,888 rpm, and Used and Free has room for amounts like 26.96 GB.
+- On a Mac with more than one display, Gauge's menu bar items now dim in the menu bar of the display that isn't active, like other icons.
+
 ## [1.0.0] - 2026-12-11
 
 The first stable release. It has everything in the 1.0.0 betas below.
