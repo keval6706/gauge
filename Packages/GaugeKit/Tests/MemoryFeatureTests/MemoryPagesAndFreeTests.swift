@@ -107,6 +107,23 @@ import Testing
         #expect(pair?.top.fraction == 0.4375)
     }
 
+    /// Used and Free keeps one width: its texts reserve room for two decimals just under
+    /// the Mac's memory and for "999.9 MB", not only for the whole amount ("16 GB").
+    @Test func usedFreeReservesItsWidestTexts() async {
+        let model = MemoryModel(reader: FakeMemoryReader([.success(memorySnapshot(at: 0))]))
+        await model.sample()
+        let reading = MemoryMonitor.usedFreeReading(model)
+        let expected = [
+            Formatters.bytes(Int64(16 * gib), style: .memory),
+            Formatters.bytes(Int64(Double(16 * gib) * 0.999), style: .memory),
+            Formatters.bytes(1_048_471_552, style: .memory),
+        ]
+        #expect(reading.pair?.reservedValueTexts == expected)
+        #expect(reading.reservedValueTexts == expected)
+        #expect(MemoryMonitor.reservedBytesTexts(physicalBytes: 32 * 1_073_741_824).contains("31.97 GB"))
+        #expect(MemoryMonitor.reservedBytesTexts(physicalBytes: 32 * 1_073_741_824).contains("999.9 MB"))
+    }
+
     @Test func countingInactiveAsFreeAppliesToTheNextSample() async throws {
         let preferences = try preferences()
         let monitor = MemoryMonitor(

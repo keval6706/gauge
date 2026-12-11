@@ -123,7 +123,7 @@ public struct MenuBarLabel: View {
                         size: appearance.textSize == .small ? Self.smallTextFontSize : 0)
                 }
                 if reading.valueLayout != .symbolOnly {
-                    valueText(reading.valueText)
+                    steadyValueText
                         .font(Self.valueFont(size: appearance.textSize, weight: appearance.textWeight))
                 }
             }
@@ -132,7 +132,7 @@ public struct MenuBarLabel: View {
             let size = Self.labelFontSize(appearance.textSize)
             VStack(alignment: .leading, spacing: 0) {
                 Text(item.caption).font(.system(size: size, weight: .medium))
-                valueText(reading.valueText)
+                steadyValueText
                     .font(.system(size: size, weight: Self.fontWeight(appearance.textWeight ?? .semibold)))
             }
         case .histogram:
@@ -156,7 +156,7 @@ public struct MenuBarLabel: View {
                 .dimmedWhenUnavailable(!reading.isAvailable)
                 .alignmentGuide(.capCentre) { $0[VerticalAlignment.center] }
             if Self.showsValueText(style: style, showValue: options.showValue) {
-                valueText(reading.valueText)
+                steadyValueText
                     .font(Self.valueFont)
                     .alignmentGuide(.capCentre) { $0[.firstTextBaseline] - halfCapHeight }
             }
@@ -221,6 +221,17 @@ public struct MenuBarLabel: View {
             .monospacedDigit()
             .lineLimit(1)
             .fixedSize()
+    }
+
+    /// The reading's value, right-aligned in a column as wide as the widest of it and the
+    /// reading's reserved texts, so the item keeps its width as the value changes.
+    private var steadyValueText: some View {
+        ZStack(alignment: .trailing) {
+            ForEach(Array(reading.reservedValueTexts.enumerated()), id: \.offset) { _, text in
+                Text(verbatim: text).monospacedDigit().lineLimit(1).fixedSize().hidden()
+            }
+            valueText(reading.valueText)
+        }
     }
 
     // MARK: - Typography
@@ -295,7 +306,7 @@ public struct MenuBarLabel: View {
     }
 
     /// The side of a Gauge icon set beside text of `fontSize` points.
-    static func gaugeSymbolSide(fontSize: CGFloat) -> CGFloat {
+    nonisolated static func gaugeSymbolSide(fontSize: CGFloat) -> CGFloat {
         (fontSize * 1.25).rounded()
     }
 

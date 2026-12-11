@@ -108,7 +108,7 @@ public final class DiskMonitor: Feature {
         let used = model.displayedStartupVolume?.usedFraction
         return MenuBarReading(
             valueText: used.map { Formatters.percent($0) }, fraction: used, history: model.usedHistory.elements,
-            historyRange: 0...1, warningValue: used)
+            historyRange: 0...1, warningValue: used, reservedValueTexts: [Formatters.percent(1)])
     }
 
     /// The popover detail view.

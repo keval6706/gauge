@@ -62,6 +62,7 @@ import Testing
         await monitor.model.sample()
         let reading = try #require(monitor.menuBarItems.first).reading()
         #expect(reading.valueText == Formatters.percent(0.4375))
+        #expect(reading.reservedValueTexts == [Formatters.percent(1)])
         #expect(reading.fraction == 0.4375)
         #expect(reading.history == [0.4375])
         #expect(reading.historyRange == 0...1)

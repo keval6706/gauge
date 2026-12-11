@@ -52,12 +52,17 @@ private func succeedingVolumes(_ count: Int = 20) -> FakeDiskReader {
     @Test func menuBarReadingShowsStartupUsedPercent() async throws {
         let m = try diskMonitor(reader: FakeDiskReader(startup: [.success(volumes([startup(used: 0.75)], at: 0))]))
         let item = try #require(m.menuBarItems.first)
-        #expect(item.reading() == MenuBarReading(valueText: nil, fraction: nil, history: [], warningValue: nil))
+        #expect(
+            item.reading()
+                == MenuBarReading(
+                    valueText: nil, fraction: nil, history: [], warningValue: nil,
+                    reservedValueTexts: [Formatters.percent(1)]))
         await m.model.sample()
         #expect(
             item.reading()
                 == MenuBarReading(
-                    valueText: Formatters.percent(0.75), fraction: 0.75, history: [0.75], warningValue: 0.75))
+                    valueText: Formatters.percent(0.75), fraction: 0.75, history: [0.75], warningValue: 0.75,
+                    reservedValueTexts: [Formatters.percent(1)]))
     }
 
     /// After a pause the next rates are measured afresh, not over the pause; the last rates stay.

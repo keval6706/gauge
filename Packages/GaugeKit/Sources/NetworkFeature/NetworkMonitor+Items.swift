@@ -83,15 +83,17 @@ extension NetworkMonitor {
     static func menuBarReading(_ model: NetworkModel, options: RateFormatOptions = .standard) -> MenuBarReading {
         let usage = model.displayedUsage
         let peak = model.chartPeak
+        let reserved = RateFormat.steadyWidthTexts(options: options)
         let pair = MenuBarPair(
             top: half(symbol: "arrow.down", label: "Download", rate: usage?.download, peak: peak, options: options),
             bottom: half(symbol: "arrow.up", label: "Upload", rate: usage?.upload, peak: peak, options: options),
-            reservedValueTexts: RateFormat.steadyWidthTexts(options: options))
+            reservedValueTexts: reserved)
         let history = zip(model.downloadHistory.elements, model.uploadHistory.elements).map { max($0, $1) }
         return MenuBarReading(
             valueText: usage.map { RateFormat.rate(max($0.download, $0.upload), options: options) },
             fraction: usage.map { max($0.download, $0.upload) / peak },
-            history: history, historyRange: 0...peak, warningValue: nil, pair: pair)
+            history: history, historyRange: 0...peak, warningValue: nil, pair: pair,
+            reservedValueTexts: reserved)
     }
 
     private static func half(

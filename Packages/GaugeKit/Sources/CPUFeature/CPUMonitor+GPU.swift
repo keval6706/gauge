@@ -31,7 +31,8 @@ extension CPUMonitor {
         let utilization = model.displayedGPU?.deviceUtilization
         return MenuBarReading(
             valueText: utilization.map { Formatters.percent($0) }, fraction: utilization,
-            history: model.gpuHistory.elements, historyRange: 0...1, warningValue: utilization)
+            history: model.gpuHistory.elements, historyRange: 0...1, warningValue: utilization,
+            reservedValueTexts: [Formatters.percent(1)])
     }
 
     /// The GPU history chart: utilisation on a fixed 0 to 100% axis.

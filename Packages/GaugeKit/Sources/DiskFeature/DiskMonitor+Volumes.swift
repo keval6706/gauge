@@ -29,7 +29,7 @@ extension DiskMonitor {
         let used = model.volume(uuid: uuid)?.usedFraction
         return MenuBarReading(
             valueText: used.map { Formatters.percent($0) }, fraction: used, history: model.volumeHistory(uuid: uuid),
-            historyRange: 0...1, warningValue: used)
+            historyRange: 0...1, warningValue: used, reservedValueTexts: [Formatters.percent(1)])
     }
 
     /// "Disks in the Menu Bar", below the Disk item's options.
