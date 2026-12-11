@@ -103,6 +103,7 @@ import os
         await monitor.model.sample()
         let reading = try item("temperature", of: monitor).reading()
         #expect(reading.valueText == Formatters.temperature(celsius: 52, unit: .fahrenheit))
+        #expect(reading.reservedValueTexts == [Formatters.temperature(celsius: 100, unit: .fahrenheit)])
         #expect(reading.warningValue == 52)
         #expect(reading.historyRange == 20...105)
         #expect(reading.history == [52])

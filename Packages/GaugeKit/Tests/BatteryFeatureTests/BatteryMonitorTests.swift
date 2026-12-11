@@ -144,7 +144,11 @@ private func deviceDefaults() -> UserDefaults {
     @Test func readingIsUnavailableUntilFirstSample() throws {
         let monitor = BatteryMonitor(reader: FakeBatteryReader([]))
         let item = try #require(monitor.menuBarItems.first)
-        #expect(item.reading() == MenuBarReading(valueText: nil, fraction: nil, history: [], warningValue: nil))
+        #expect(
+            item.reading()
+                == MenuBarReading(
+                    valueText: nil, fraction: nil, history: [], warningValue: nil,
+                    reservedValueTexts: [Formatters.percent(1)]))
     }
 
     @Test func openBatterySettingsItem() {

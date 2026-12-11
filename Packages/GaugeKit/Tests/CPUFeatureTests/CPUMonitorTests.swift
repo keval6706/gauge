@@ -67,7 +67,11 @@ import Testing
                 .success(snapshot(busy: 0, idle: 0, at: 0)), .success(snapshot(busy: 10, idle: 30, at: 1)),
             ]))
         let item = try #require(monitor.menuBarItems.first)
-        #expect(item.reading() == MenuBarReading(valueText: nil, fraction: nil, history: [], warningValue: nil))
+        #expect(
+            item.reading()
+                == MenuBarReading(
+                    valueText: nil, fraction: nil, history: [], warningValue: nil,
+                    reservedValueTexts: [Formatters.percent(1)]))
 
         await monitor.model.sample()
         await monitor.model.sample()
@@ -75,7 +79,7 @@ import Testing
             item.reading()
                 == MenuBarReading(
                     valueText: Formatters.percent(0.25), fraction: 0.25, history: [0.25], historyRange: 0...1,
-                    warningValue: 0.25))
+                    warningValue: 0.25, reservedValueTexts: [Formatters.percent(1)]))
     }
 
     @Test func startSamplesOnTicksAndStopUnsubscribes() async {

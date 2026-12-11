@@ -122,7 +122,8 @@ public final class SensorsMonitor: Feature {
         return MenuBarReading(
             valueText: celsius.map { Formatters.temperature(celsius: $0, unit: unit) },
             fraction: celsius.map(temperatureFraction), history: model.history.elements,
-            historyRange: temperatureRange, warningValue: celsius)
+            historyRange: temperatureRange, warningValue: celsius,
+            reservedValueTexts: [Formatters.temperature(celsius: 100, unit: unit)])
     }
 
     /// The Fans item's reading: the fastest fan's speed, with its share of its range as
@@ -132,7 +133,8 @@ public final class SensorsMonitor: Feature {
         let fraction = fan.flatMap(fanFraction)
         return MenuBarReading(
             valueText: fan.map { SensorFormat.rpm($0.rpm) }, fraction: fraction, history: model.fanHistory.elements,
-            historyRange: fanGraphRange(model.fans), warningValue: fraction)
+            historyRange: fanGraphRange(model.fans), warningValue: fraction,
+            reservedValueTexts: [SensorFormat.rpm(8888)])
     }
 
     /// The speeds the menu bar's fan graph spans: from 0 to the highest maximum speed of any

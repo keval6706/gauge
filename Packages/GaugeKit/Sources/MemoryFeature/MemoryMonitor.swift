@@ -124,12 +124,21 @@ public final class MemoryMonitor: Feature {
                 valueText: bytes.map(bytesText),
                 fraction: bytes.flatMap { bytes in physical.map { Double(bytes) / $0 } })
         }
+        let reserved = usage.map { reservedBytesTexts(physicalBytes: $0.physicalBytes) } ?? []
         let pair = MenuBarPair(
             top: half("square.fill", "Used", usage?.usedBytes), bottom: half("square", "Free", usage?.freeBytes),
-            reservedValueTexts: usage.map { [bytesText($0.physicalBytes)] } ?? [])
+            reservedValueTexts: reserved)
         return MenuBarReading(
             valueText: usage.map { bytesText($0.usedBytes) }, fraction: usage?.usedFraction,
-            history: model.history.elements, historyRange: 0...1, warningValue: nil, pair: pair)
+            history: model.history.elements, historyRange: 0...1, warningValue: nil, pair: pair,
+            reservedValueTexts: reserved)
+    }
+
+    /// Texts as wide as the widest amount of memory shown on a Mac with `physicalBytes`: all of
+    /// it ("32 GB"), just under it with two decimals ("31.97 GB"), and "999.9 MB".
+    static func reservedBytesTexts(physicalBytes: UInt64) -> [String] {
+        let justUnder = UInt64(Double(physicalBytes) * 0.999)
+        return [physicalBytes, justUnder, 1_048_471_552].map(bytesText)
     }
 
     private static func bytesText(_ bytes: UInt64) -> String {
@@ -144,7 +153,8 @@ public final class MemoryMonitor: Feature {
             used == nil ? nil : model.displayedPressure.map { $0 == .critical ? 1 : 0 }
         return MenuBarReading(
             valueText: used.map { Formatters.percent($0) }, fraction: used,
-            history: model.history.elements, historyRange: 0...1, warningValue: warningValue)
+            history: model.history.elements, historyRange: 0...1, warningValue: warningValue,
+            reservedValueTexts: [Formatters.percent(1)])
     }
 
     /// The popover detail view.

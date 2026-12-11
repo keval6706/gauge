@@ -38,6 +38,10 @@ public struct MenuBarReading: Sendable, Equatable {
     /// well, such as a flag emoji read as its country's name; `nil` reads ``valueText``.
     /// Already localized.
     public var spokenValue: String?
+    /// Texts as wide as the widest value this item shows, for example "100%". The value
+    /// text keeps the width of the widest of these and itself, right-aligned, so the item
+    /// doesn't change width as the value changes.
+    public var reservedValueTexts: [String]
 
     /// Creates a reading.
     public init(
@@ -53,7 +57,8 @@ public struct MenuBarReading: Sendable, Equatable {
         activity: MenuBarActivity? = nil,
         valueLayout: MenuBarValueLayout = .symbolAndText,
         isDimmed: Bool = false,
-        spokenValue: String? = nil
+        spokenValue: String? = nil,
+        reservedValueTexts: [String] = []
     ) {
         self.valueText = valueText
         self.fraction = fraction
@@ -68,6 +73,7 @@ public struct MenuBarReading: Sendable, Equatable {
         self.valueLayout = valueLayout
         self.isDimmed = isDimmed
         self.spokenValue = spokenValue
+        self.reservedValueTexts = reservedValueTexts
     }
 
     /// Whether there is a live value.

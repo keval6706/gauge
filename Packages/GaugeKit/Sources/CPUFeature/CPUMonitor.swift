@@ -170,7 +170,8 @@ public final class CPUMonitor: Feature {
         let top = loadScaleTop(coreCount: model.topology.coreCount, history: history + (load.map { [$0] } ?? []))
         return MenuBarReading(
             valueText: load.map { formatLoad($0) }, fraction: load.map { min($0 / top, 1) },
-            history: history, historyRange: 0...top, warningValue: load)
+            history: history, historyRange: 0...top, warningValue: load,
+            reservedValueTexts: [formatLoad(88.88)])
     }
 
     /// The top of a load graph's scale: the core count, or the highest of `history` above it.
@@ -189,7 +190,8 @@ public final class CPUMonitor: Feature {
         let total = model.displayedLoad?.total
         return MenuBarReading(
             valueText: total.map { Formatters.percent($0) }, fraction: total,
-            history: model.history.elements, historyRange: 0...1, warningValue: total)
+            history: model.history.elements, historyRange: 0...1, warningValue: total,
+            reservedValueTexts: [Formatters.percent(1)])
     }
 
     /// The popover detail view.

@@ -31,7 +31,8 @@ import Testing
         #expect(
             item.reading()
                 == MenuBarReading(
-                    valueText: Formatters.percent(0.75), fraction: 0.75, history: [0.75], warningValue: 0.75))
+                    valueText: Formatters.percent(0.75), fraction: 0.75, history: [0.75], warningValue: 0.75,
+                    reservedValueTexts: [Formatters.percent(1)]))
 
         m.model.invalidateVolumes()
         await m.model.sample()

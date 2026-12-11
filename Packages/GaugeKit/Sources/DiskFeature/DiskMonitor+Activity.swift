@@ -53,7 +53,7 @@ extension DiskMonitor {
         return MenuBarReading(
             valueText: busiest.map { Formatters.bytesPerSecond($0) }, fraction: busiest.map { min($0 / peak, 1) },
             history: history.map { max($0.readBytesPerSecond, $0.writeBytesPerSecond) }, historyRange: 0...peak,
-            warningValue: nil, pair: pair)
+            warningValue: nil, pair: pair, reservedValueTexts: reservedRateTexts)
     }
 
     /// The Disk Activity reading: the top dot filled while bytes were read during the last

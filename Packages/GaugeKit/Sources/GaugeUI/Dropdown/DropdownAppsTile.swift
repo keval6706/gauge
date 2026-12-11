@@ -44,7 +44,7 @@ extension ApplicationResolving {
 
 /// Finds apps with `NSWorkspace`.
 public struct WorkspaceApplications: ApplicationResolving {
-    private static let logger = Log.logger(category: "ui")
+    private nonisolated static let logger = Log.logger(category: "ui")
 
     /// Creates the resolver.
     public init() {}

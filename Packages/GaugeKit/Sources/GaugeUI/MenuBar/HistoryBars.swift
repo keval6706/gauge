@@ -59,9 +59,9 @@ public struct HistoryBars: View {
     }
 
     /// Bars in a regular-width histogram.
-    public static let barCount = 16
-    static let barWidth: CGFloat = 1.5
-    static let barGap: CGFloat = 0.5
+    public nonisolated static let barCount = 16
+    nonisolated static let barWidth: CGFloat = 1.5
+    nonisolated static let barGap: CGFloat = 0.5
     private static let height: CGFloat = 16
     private static let inset: CGFloat = 2
     private static let cornerRadius: CGFloat = 2.5

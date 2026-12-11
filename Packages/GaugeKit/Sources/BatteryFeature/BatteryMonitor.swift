@@ -125,7 +125,7 @@ public final class BatteryMonitor: Feature {
             history: model.history.elements, historyRange: 0...1,
             warningValue: snapshot?.isOnACPower == false ? charge : nil,
             symbolName: glyph?.symbolName, symbolOverlay: nil,
-            spokenStatus: glyph?.spokenStatus)
+            spokenStatus: glyph?.spokenStatus, reservedValueTexts: [Formatters.percent(1)])
     }
 
     /// The glyph for `snapshot`.

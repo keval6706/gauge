@@ -51,7 +51,8 @@ enum DeviceMenuBarItems {
         let pair = airPodsAsOne ? device.flatMap { airPodsPair($0, budsSymbol: symbol) } : nil
         return MenuBarReading(
             valueText: device.map { Formatters.percent($0.level) }, fraction: device?.level,
-            warningValue: device?.level, pair: pair, symbolName: symbol)
+            warningValue: device?.level, pair: pair, symbolName: symbol,
+            reservedValueTexts: [Formatters.percent(1)])
     }
 
     /// The earbuds (the lower one) over the case, for AirPods whose case level is known.
