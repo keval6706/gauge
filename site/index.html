@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gauge: Free Menu Bar System Monitor for Mac (Apple Silicon)</title>
+<meta name="description" content="Free, open-source menu bar system monitor for Mac. CPU, memory, temperature, fans, network, disk and battery at a glance. Native Swift for Apple Silicon.">
+<link rel="canonical" href="https://keval6706.github.io/gauge/">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="author" content="Keval G">
+<meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121216" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Gauge">
+<meta property="og:url" content="https://keval6706.github.io/gauge/">
+<meta property="og:title" content="Gauge: Your Mac, at a glance">
+<meta property="og:description" content="A free, open-source menu bar system monitor for macOS: CPU, memory, temperatures, fans, network, disk and battery. Native, private, Apple Silicon.">
+<meta property="og:image" content="https://keval6706.github.io/gauge/assets/og-image.jpg">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="The Gauge logo with the tagline: Your Mac, at a glance.">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Gauge: Your Mac, at a glance">
+<meta name="twitter:description" content="A free, open-source menu bar system monitor for macOS. Native Swift, Apple Silicon, no telemetry.">
+<meta name="twitter:image" content="https://keval6706.github.io/gauge/assets/og-image.jpg">
+
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="styles.css">
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://keval6706.github.io/gauge/#website",
+      "url": "https://keval6706.github.io/gauge/",
+      "name": "Gauge",
+      "description": "Free, open-source menu bar system monitor for macOS.",
+      "inLanguage": "en"
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://keval6706.github.io/gauge/#app",
+      "name": "Gauge",
+      "description": "A free, open-source menu bar system monitor for macOS. It shows CPU, memory, temperatures, fans, network, disk and battery in the menu bar, with a live graph and up to 30 days of history for each.",
+      "url": "https://keval6706.github.io/gauge/",
+      "applicationCategory": "UtilitiesApplication",
+      "operatingSystem": "macOS 14 Sonoma or later (Apple Silicon)",
+      "softwareVersion": "",
+      "downloadUrl": "https://github.com/keval6706/gauge/releases/latest",
+      "installUrl": "https://keval6706.github.io/gauge/download/",
+      "releaseNotes": "https://keval6706.github.io/gauge/changelog/",
+      "license": "https://opensource.org/licenses/MIT",
+      "isAccessibleForFree": true,
+      "image": "https://keval6706.github.io/gauge/assets/gauge-icon-macos-512.png",
+      "screenshot": "https://keval6706.github.io/gauge/assets/og-image.jpg",
+      "featureList": [
+        "CPU load with per-core usage and top processes",
+        "Memory used, memory pressure, swap and top processes",
+        "CPU, GPU and SoC temperatures and fan speeds",
+        "Network download and upload rates per adapter",
+        "Disk usage and read/write activity",
+        "Battery charge, health, cycle count and power",
+        "Up to 30 days of local history",
+        "No telemetry"
+      ],
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      },
+      "author": {
+        "@type": "Person",
+        "name": "Keval G",
+        "url": "https://github.com/keval6706"
+      },
+      "sameAs": ["https://github.com/keval6706/gauge"]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<!-- site:nav -->
+
+<main id="main">
+  <div class="hero wrap">
+    <img class="icon" src="assets/gauge-icon-macos-256.png" width="128" height="128" alt="Gauge app icon">
+    <h1>Your Mac, at a glance.</h1>
+    <p class="lede">Gauge is a free, open-source menu bar system monitor for macOS. CPU, memory, temperatures, fans, network, disk and battery, right where you look.</p>
+    <div class="cta">
+      <a class="btn primary" href="download/">Download for Mac</a>
+      <a class="btn ghost" href="features/">See all features</a>
+    </div>
+    <!-- site:release -->
+
+    <div class="menubar" role="img" aria-label="Illustration of Gauge items in the macOS menu bar: CPU 23 percent, memory 61 percent, temperature 58 degrees, network 1.2 megabytes per second down, battery 87 percent.">
+      <span><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 1v4M15 1v4M9 19v4M15 19v4M1 9h4M1 15h4M19 9h4M19 15h4"/></svg><b>23%</b></span>
+      <span><svg viewBox="0 0 24 24"><path d="M3 7h18v10H3zM7 7v10M11 7v10M15 7v10"/></svg><b>61%</b></span>
+      <span><svg viewBox="0 0 24 24"><path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/></svg><b>58°C</b></span>
+      <span><svg viewBox="0 0 24 24"><path d="M12 4v16M6 14l6 6 6-6"/></svg><b>1.2 MB/s</b></span>
+      <span><svg viewBox="0 0 24 24"><rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 11v2"/></svg><b>87%</b></span>
+    </div>
+    <p class="caption">One menu bar item per statistic. Turn on only the ones you want.</p>
+  </div>
+
+  <section class="band" aria-labelledby="features-title">
+    <div class="wrap">
+      <h2 id="features-title">Everything your Mac is doing, in the menu bar</h2>
+      <p class="sub">Each item opens a dropdown with a live history graph and details. Pick a style per item (symbol and value, label and value, graph, ring or bar) and set a warning threshold that turns it red.</p>
+      <div class="grid">
+        <a class="card" href="features/#cpu">
+          <h3><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 1v4M15 1v4M9 19v4M15 19v4M1 9h4M1 15h4M19 9h4M19 15h4"/></svg>CPU monitor</h3>
+          <p>Total load, user and system history, per-core usage and the processes using the most CPU.</p>
+        </a>
+        <a class="card" href="features/#memory">
+          <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v10H3zM7 7v10M11 7v10M15 7v10"/></svg>Memory and pressure</h3>
+          <p>Memory used, a pressure graph, the App, Wired and Compressed breakdown, swap and top processes by memory.</p>
+        </a>
+        <a class="card" href="features/#temperature">
+          <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/></svg>Temperatures and fans</h3>
+          <p>The hottest CPU, GPU or SoC temperature and the fastest fan, with every sensor and fan grouped in one dropdown.</p>
+        </a>
+        <a class="card" href="features/#network">
+          <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M6 14l6 6 6-6"/></svg>Network speed</h3>
+          <p>Download and upload rates, history, each Wi-Fi and Ethernet adapter, session totals and, if you want it, your public IP.</p>
+        </a>
+        <a class="card" href="features/#disk">
+          <h3><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/></svg>Disk usage</h3>
+          <p>How full your startup disk is, read and write activity, and every mounted volume.</p>
+        </a>
+        <a class="card" href="features/#battery">
+          <h3><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 11v2"/></svg>Battery health</h3>
+          <p>Charge, time remaining, health, cycle count and power details on MacBooks.</p>
+        </a>
+      </div>
+      <p class="more"><a href="features/">Explore every feature</a></p>
+    </div>
+  </section>
+
+  <section class="band" aria-labelledby="native-title">
+    <div class="wrap split">
+      <div>
+        <h2 id="native-title">Native, light and built for Apple Silicon</h2>
+        <p class="sub">Gauge is written in Swift 6 with standard SwiftUI and AppKit controls, SF Symbols and system colors. It looks like part of macOS because it is built from the same parts.</p>
+      </div>
+      <ul class="checks">
+        <li>Light and Dark mode, accent color, Reduce Transparency and Increase Contrast come from the system</li>
+        <li>VoiceOver labels on every item, and charts you can hear with Audio Graphs (<a href="accessibility/">accessibility</a>)</li>
+        <li>Update every 1, 2 or 5 seconds; °C or °F; launch at login</li>
+        <li>Up to 30 days of history, stored only on your Mac</li>
+        <li>Signed with a Developer ID and notarized by Apple</li>
+        <li>Built by a public GitHub Actions workflow from tagged source</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="band" aria-labelledby="privacy-title">
+    <div class="wrap split">
+      <div>
+        <h2 id="privacy-title">Private by design</h2>
+        <p class="sub">No analytics. No crash reporting. No account. Your readings never leave your Mac.</p>
+      </div>
+      <div>
+        <p>Gauge makes only two kinds of network request, and both ask first:</p>
+        <ul class="checks">
+          <li><strong>Update checks</strong> download a release feed from GitHub. No system profile is sent.</li>
+          <li><strong>Public IP lookup</strong> is off by default and runs only while the Network dropdown is open.</li>
+        </ul>
+        <p class="more"><a href="privacy/">Read how Gauge handles your data</a></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" aria-labelledby="next-title">
+    <div class="wrap">
+      <h2 id="next-title">Get started</h2>
+      <p class="sub">Gauge is free for any Apple Silicon Mac with macOS 14 Sonoma or later.</p>
+      <div class="grid">
+        <a class="card" href="download/">
+          <h3>Download and install</h3>
+          <p>Requirements, the three install steps, first launch, and how to build Gauge from source.</p>
+        </a>
+        <a class="card" href="faq/">
+          <h3>Questions and answers</h3>
+          <p>Is it free, which Macs it supports, temperatures on Apple Silicon, history and updates.</p>
+        </a>
+        <a class="card" href="changelog/">
+          <h3>What's new</h3>
+          <p>Release notes for every version of Gauge.</p>
+        </a>
+        <a class="card" href="contributing/">
+          <h3>Contribute</h3>
+          <p>Add sensor labels for your Mac, fix a bug or build a feature. Gauge is MIT licensed.</p>
+        </a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- site:footer -->
+</body>
+</html>

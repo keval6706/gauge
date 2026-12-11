@@ -1,0 +1,21 @@
+# Gauge
+
+> Gauge is a free, open-source (MIT) menu bar system monitor for macOS, written in Swift 6 for Apple Silicon Macs running macOS 14 Sonoma or later. It shows CPU, memory, temperatures, fans, network, disk and battery in the menu bar, with a live graph and up to 30 days of local history. It has no telemetry.
+
+## Pages
+
+- [Home](https://keval6706.github.io/gauge/): overview
+- [Features](https://keval6706.github.io/gauge/features/): every menu bar item and what its dropdown shows
+- [Download](https://keval6706.github.io/gauge/download/): requirements, install steps, building from source
+- [Privacy](https://keval6706.github.io/gauge/privacy/): no telemetry, local history, the two consented network requests
+- [FAQ](https://keval6706.github.io/gauge/faq/): common questions
+- [Changelog](https://keval6706.github.io/gauge/changelog/): release notes for every version
+- [Accessibility](https://keval6706.github.io/gauge/accessibility/): VoiceOver, keyboard and system settings support
+- [Security](https://keval6706.github.io/gauge/security/): how to report a vulnerability
+- [Contributing](https://keval6706.github.io/gauge/contributing/): build, test and contribute
+
+## Project
+
+- [Latest release](https://github.com/keval6706/gauge/releases/latest)
+- [Source code](https://github.com/keval6706/gauge)
+- [Architecture](https://github.com/keval6706/gauge/blob/main/docs/ARCHITECTURE.md)

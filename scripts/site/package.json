@@ -1,0 +1,14 @@
+{
+  "name": "gauge-website",
+  "private": true,
+  "description": "Builds the Gauge website (site/) into _site/. See scripts/site/build.mjs.",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "marked": "18.4.1"
+  }
+}

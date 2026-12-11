@@ -7,6 +7,8 @@
 
 Gauge is a free, open-source menu bar system monitor for macOS, written in Swift 6. It is built for Apple Silicon Macs running macOS 14 (Sonoma) or later.
 
+**Website:** [keval6706.github.io/gauge](https://keval6706.github.io/gauge/)
+
 <!-- Screenshot: add docs/images/screenshot.png and reference it here. -->
 *Screenshot coming soon.*
 
