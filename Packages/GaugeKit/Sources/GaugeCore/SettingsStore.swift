@@ -195,7 +195,7 @@ public final class SettingsStore {
     /// The appearance stored under `<prefix>.color`, `.graphWidth`, `.textSize` and `.textWeight`.
     func appearance(keyPrefix prefix: String) -> MenuBarAppearance {
         func value<Value: RawRepresentable<String>>(_ key: String) -> Value? {
-            defaults.string(forKey: "\(prefix).\(key)").flatMap(Value.init(rawValue:))
+            defaults.string(forKey: "\(prefix).\(key)").flatMap { Value(rawValue: $0) }
         }
         return MenuBarAppearance(
             color: defaults.string(forKey: "\(prefix).color").flatMap(RGBAColor.init(hex:)),

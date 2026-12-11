@@ -91,7 +91,7 @@ struct HistoryHoverLayer: View {
     }
 
     /// Space between the annotation and the top and bottom of the plot.
-    static let annotationInset: CGFloat = 4
+    nonisolated static let annotationInset: CGFloat = 4
 
     /// The tallest the annotation may be: the plot height less an inset above and below, so
     /// a label with many series is cut off inside the plot rather than covering the x-axis

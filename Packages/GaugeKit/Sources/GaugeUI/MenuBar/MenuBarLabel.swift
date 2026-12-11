@@ -288,9 +288,10 @@ public struct MenuBarLabel: View {
     static func gaugeSymbol(_ name: String, size: CGFloat) -> some View {
         let font = NSFont.menuBarFont(ofSize: size)
         let side = gaugeSymbolSide(fontSize: font.pointSize)
+        let capHeight = font.capHeight
         return GaugeSymbol(name)
             .frame(width: side, height: side)
-            .alignmentGuide(.firstTextBaseline) { dimensions in dimensions.height / 2 + font.capHeight / 2 }
+            .alignmentGuide(.firstTextBaseline) { dimensions in dimensions.height / 2 + capHeight / 2 }
     }
 
     /// The side of a Gauge icon set beside text of `fontSize` points.
