@@ -21,7 +21,7 @@ struct NetworkPublicAddressTile: View {
 
     /// The footnote, for example "From freeipapi.com · 2 min. ago"; just the service before
     /// the first answer.
-    static func sourceLine(
+    nonisolated static func sourceLine(
         service: PublicAddressService, updatedAt: Date?, now: Date = Date(), locale: Locale = .autoupdatingCurrent
     ) -> String {
         let from = String(localized: "From \(service.name)", bundle: .module, locale: locale)
