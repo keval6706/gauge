@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-11
+
+### Fixed
+
+- On a Mac with more than one display, Gauge no longer uses a full processor core all the time. In 1.1.0, drawing a menu bar item for the other display's menu bar made Gauge draw it again, without end.
+
 ## [1.1.0] - 2026-12-11
 
 ### Fixed
@@ -157,7 +163,8 @@ The first stable release. It has everything in the 1.0.0 betas below.
 - Temperature unit (Celsius or Fahrenheit) in Settings → General.
 - Added: Sparkle 2.10.1 update checks with consent on second launch; Settings → General → Updates; release workflow producing an unsigned .dmg and an EdDSA-signed appcast.
 
-[Unreleased]: https://github.com/keval6706/gauge/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/keval6706/gauge/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/keval6706/gauge/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/keval6706/gauge/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/keval6706/gauge/compare/v1.0.0-beta.7...v1.0.0
 [1.0.0-beta.7]: https://github.com/keval6706/gauge/compare/v1.0.0-beta.6...v1.0.0-beta.7
