@@ -72,6 +72,16 @@ jobs:
           sudo xcode-select -s "$XCODE"
           xcodebuild -version
           swift --version
+      - name: Build the dependencies first
+        # Before CodeQL starts tracing, so it only analyses Gauge's own code: compiling
+        # swift-collections and the other packages under the tracer is most of the time.
+        # Same flags as the traced build, so it reuses these.
+        if: matrix.build-mode == 'manual'
+        run: |
+          set -euo pipefail
+          for target in DequeModule ArgumentParser KeyboardShortcuts; do
+            swift build --package-path Packages/GaugeKit --arch arm64 --disable-sandbox --target "$target"
+          done
       - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           languages: ${{ matrix.language }}
