@@ -16,6 +16,8 @@ final class StatusItemImageMirror {
     private var changes: AnyCancellable?
     private var appearanceObservation: NSKeyValueObservation?
     private var isRenderScheduled = false
+    private var isAppearanceCheckScheduled = false
+    private var isDark: Bool?
 
     init(label: AnyView, button: NSStatusBarButton) {
         self.label = label
@@ -26,7 +28,7 @@ final class StatusItemImageMirror {
             MainActor.assumeIsolated { self?.scheduleRender() }
         }
         appearanceObservation = button.observe(\.effectiveAppearance) { [weak self] _, _ in
-            MainActor.assumeIsolated { self?.updateContent() }
+            MainActor.assumeIsolated { self?.scheduleAppearanceCheck() }
         }
         updateContent()
     }
@@ -44,9 +46,33 @@ final class StatusItemImageMirror {
         button?.image = nil
     }
 
+    /// Looks at the appearance after the current change has settled, not during it.
+    ///
+    /// To draw the item for another display's menu bar, macOS switches the button's
+    /// appearance and switches it back in one go, each time the image is set. Drawing a
+    /// new image for that would start the next such redraw, without end.
+    private func scheduleAppearanceCheck() {
+        guard !isAppearanceCheckScheduled else { return }
+        isAppearanceCheckScheduled = true
+        DispatchQueue.main.async { [weak self] in
+            MainActor.assumeIsolated { self?.checkAppearance() }
+        }
+    }
+
+    private func checkAppearance() {
+        isAppearanceCheckScheduled = false
+        guard let button, Self.isDark(button) != isDark else { return }
+        updateContent()
+    }
+
+    private static func isDark(_ button: NSStatusBarButton) -> Bool {
+        button.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+    }
+
     private func updateContent() {
         guard let button else { return }
-        let isDark = button.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        let isDark = Self.isDark(button)
+        self.isDark = isDark
         renderer.content = AnyView(label.environment(\.colorScheme, isDark ? .dark : .light))
         renderer.proposedSize = ProposedViewSize(width: nil, height: NSStatusBar.system.thickness)
         scheduleRender()
