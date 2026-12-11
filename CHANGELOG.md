@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-11
+
+The first stable release. It has everything in the 1.0.0 betas below.
+
+### Fixed
+
+- A timing test that sometimes failed on a busy machine now waits for the sampler instead of a fixed delay.
+
+### Added
+
+- An accessibility statement (ACCESSIBILITY.md) describing VoiceOver, keyboard and display support.
+
 ## [1.0.0-beta.7] - 2026-12-10
 
 ### Changed
@@ -138,7 +150,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Temperature unit (Celsius or Fahrenheit) in Settings → General.
 - Added: Sparkle 2.10.1 update checks with consent on second launch; Settings → General → Updates; release workflow producing an unsigned .dmg and an EdDSA-signed appcast.
 
-[Unreleased]: https://github.com/keval6706/gauge/compare/v1.0.0-beta.7...HEAD
+[Unreleased]: https://github.com/keval6706/gauge/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/keval6706/gauge/compare/v1.0.0-beta.7...v1.0.0
 [1.0.0-beta.7]: https://github.com/keval6706/gauge/compare/v1.0.0-beta.6...v1.0.0-beta.7
 [1.0.0-beta.6]: https://github.com/keval6706/gauge/compare/v1.0.0-beta.5...v1.0.0-beta.6
 [1.0.0-beta.5]: https://github.com/keval6706/gauge/compare/v1.0.0-beta.4...v1.0.0-beta.5
