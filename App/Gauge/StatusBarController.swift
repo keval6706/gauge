@@ -148,7 +148,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         guard let entry = entries[instance.id], let item = instance.item else { return }
         let options = item.options(in: settings, instanceID: instance.id)
         entry.statusItem.button?.setAccessibilityLabel(Self.accessibilityLabel(instance, item: item, options: options))
-        entry.hostingView.rootView = label(for: item, options: options, in: entry.statusItem)
+        entry.hostingView.setLabel(label(for: item, options: options, in: entry.statusItem))
     }
 
     /// Adds a status item for `instance` to the left of the existing ones.
@@ -165,9 +165,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
             button.setAccessibilityLabel(Self.accessibilityLabel(instance, item: item, options: options))
             button.target = self
             button.action = #selector(togglePopover(_:))
-            hostingView.frame = button.bounds
-            hostingView.autoresizingMask = [.width, .height]
-            button.addSubview(hostingView)
+            hostingView.show(in: button)
         }
         let (popover, popoverContent) = makePopover(for: feature, itemID: item.id)
         entries[instance.id] = Entry(
@@ -358,11 +356,6 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         }
         if let combined, combined.popover.isShown { combined.popover.performClose(sender) }
     }
-}
-
-/// Hosts a SwiftUI label inside a status item button without swallowing its clicks.
-final class StatusItemHostingView: NSHostingView<AnyView> {
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
 
 // MARK: - History

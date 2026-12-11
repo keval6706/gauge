@@ -1,0 +1,106 @@
+import AppKit
+import Combine
+import SwiftUI
+
+/// Draws a status item's SwiftUI label as its button's image.
+///
+/// macOS dims a status button's own image in the menu bar of a display that isn't active,
+/// as it does for every other app's icons, but not views laid over the button. So the
+/// label is rendered to an image whenever it changes, in the menu bar's light or dark
+/// appearance, and that image is what the menu bar shows.
+@MainActor
+final class StatusItemImageMirror {
+    private weak var button: NSStatusBarButton?
+    private var label: AnyView
+    private let renderer = ImageRenderer(content: AnyView(EmptyView()))
+    private var changes: AnyCancellable?
+    private var appearanceObservation: NSKeyValueObservation?
+    private var isRenderScheduled = false
+
+    init(label: AnyView, button: NSStatusBarButton) {
+        self.label = label
+        self.button = button
+        button.imagePosition = .imageOnly
+        button.imageScaling = .scaleNone
+        changes = renderer.objectWillChange.sink { [weak self] _ in
+            MainActor.assumeIsolated { self?.scheduleRender() }
+        }
+        appearanceObservation = button.observe(\.effectiveAppearance) { [weak self] _, _ in
+            MainActor.assumeIsolated { self?.updateContent() }
+        }
+        updateContent()
+    }
+
+    /// Shows `label` from now on.
+    func setLabel(_ label: AnyView) {
+        self.label = label
+        updateContent()
+    }
+
+    /// Stops drawing and clears the button's image.
+    func stop() {
+        changes = nil
+        appearanceObservation = nil
+        button?.image = nil
+    }
+
+    private func updateContent() {
+        guard let button else { return }
+        let isDark = button.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        renderer.content = AnyView(label.environment(\.colorScheme, isDark ? .dark : .light))
+        renderer.proposedSize = ProposedViewSize(width: nil, height: NSStatusBar.system.thickness)
+        scheduleRender()
+    }
+
+    /// Renders once after the current change, as `objectWillChange` fires before it.
+    private func scheduleRender() {
+        guard !isRenderScheduled else { return }
+        isRenderScheduled = true
+        DispatchQueue.main.async { [weak self] in
+            MainActor.assumeIsolated { self?.render() }
+        }
+    }
+
+    private func render() {
+        isRenderScheduled = false
+        guard let button else { return }
+        renderer.scale = button.window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
+        guard let image = renderer.nsImage else { return }
+        image.isTemplate = false
+        button.image = image
+    }
+}
+
+/// Hosts a SwiftUI label inside a status item button without swallowing its clicks.
+///
+/// The view itself is transparent: it keeps the item's width and VoiceOver value up to date,
+/// and ``StatusItemImageMirror`` draws the same label as the button's image, which macOS
+/// dims in the menu bar of a display that isn't active.
+final class StatusItemHostingView: NSHostingView<AnyView> {
+    private var mirror: StatusItemImageMirror?
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    /// Adds the view to `button`, filling it, and draws the label as the button's image.
+    func show(in button: NSStatusBarButton) {
+        frame = button.bounds
+        autoresizingMask = [.width, .height]
+        alphaValue = 0
+        button.addSubview(self)
+        mirror = StatusItemImageMirror(label: rootView, button: button)
+    }
+
+    /// Replaces the label, in the view and in the button's image.
+    func setLabel(_ label: AnyView) {
+        rootView = label
+        mirror?.setLabel(label)
+    }
+
+    override func viewDidMoveToSuperview() {
+        super.viewDidMoveToSuperview()
+        if superview == nil {
+            mirror?.stop()
+            mirror = nil
+        }
+    }
+}

@@ -25,9 +25,7 @@ extension StatusBarController {
             button.setAccessibilityLabel(String(localized: "Combined"))
             button.target = self
             button.action = #selector(combinedClicked(_:))
-            hostingView.frame = button.bounds
-            hostingView.autoresizingMask = [.width, .height]
-            button.addSubview(hostingView)
+            hostingView.show(in: button)
         }
         let item = CombinedStatusItem(
             statusItem: statusItem, hostingView: hostingView, emptyContent: combinedContent(features: []))
@@ -52,7 +50,7 @@ extension StatusBarController {
         guard signature != combined.signature else { return }
         combined.signature = signature
         combined.labelRebuilds += 1
-        combined.hostingView.rootView = combinedLabel(entries, in: combined.statusItem)
+        combined.hostingView.setLabel(combinedLabel(entries, in: combined.statusItem))
     }
 
     /// Takes the Combined item out of the menu bar, closing its dropdown.
