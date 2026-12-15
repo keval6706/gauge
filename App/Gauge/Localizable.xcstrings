@@ -115,6 +115,9 @@
     "Combined" : {
 
     },
+    "Combined has no readings to show, so it isn't in the menu bar. Tick at least one below." : {
+
+    },
     "Combined is off. Turn it on in the sidebar to show it in the menu bar." : {
 
     },

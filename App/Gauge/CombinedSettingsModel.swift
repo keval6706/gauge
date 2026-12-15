@@ -32,6 +32,7 @@ final class CombinedSettingsModel {
     init(features: [any Feature], settings: SettingsStore) {
         self.features = features
         self.settings = settings
+        addStarterReadingsIfNone()
         reload()
     }
 
@@ -54,11 +55,25 @@ final class CombinedSettingsModel {
         CombinedLayout.labelEntries(features: features, settings: settings)
     }
 
-    /// Turns the Combined item on or off.
+    /// Turns the Combined item on or off. Turned on with no readings saved, it starts with
+    /// ``CombinedLayout/starterEntries(features:settings:)``: with none it has nothing to draw,
+    /// so it would be on but missing from the menu bar.
     func setEnabled(_ isOn: Bool) {
         settings.isCombinedEnabled = isOn
+        addStarterReadingsIfNone()
         apply()
     }
+
+    /// Gives Combined its starter readings while it is on with none saved. Also run at
+    /// launch, for settings saved that way before Combined started with readings.
+    private func addStarterReadingsIfNone() {
+        guard settings.isCombinedEnabled, settings.combinedEntries.isEmpty else { return }
+        settings.combinedEntries = CombinedLayout.starterEntries(features: features, settings: settings)
+    }
+
+    /// Whether Combined is on but draws nothing (no reading chosen, or only readings of
+    /// modules that are off), so the menu bar doesn't show it.
+    var isOnWithoutReadings: Bool { isEnabled && labelEntries.isEmpty }
 
     // MARK: - Readings
 

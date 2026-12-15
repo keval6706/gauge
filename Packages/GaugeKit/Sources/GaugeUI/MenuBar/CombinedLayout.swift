@@ -43,6 +43,22 @@ public enum CombinedLayout {
         }
     }
 
+    /// The most readings ``starterEntries(features:settings:)`` picks.
+    public static let starterLimit = 3
+
+    /// The readings Combined starts with when it is turned on with none chosen, so it has
+    /// something to draw: the first present item with a Settings page of each available module that
+    /// is on, in its default style, in feature order, at most ``starterLimit``. Without them
+    /// the item would be on but absent from the menu bar.
+    public static func starterEntries(features: [any Feature], settings: SettingsStore) -> [CombinedEntry] {
+        let entries = modulesOn(features, settings).compactMap { feature in
+            feature.menuBarItems.first { $0.hasSettingsPage && $0.isPresent }.map { item in
+                CombinedEntry(templateID: item.id, style: item.resolvedStyle(nil))
+            }
+        }
+        return Array(entries.prefix(starterLimit))
+    }
+
     /// The saved readings to draw, left to right: those whose item exists, is present and
     /// belongs to a module that is on. A style the item doesn't support draws its default.
     public static func labelEntries(features: [any Feature], settings: SettingsStore) -> [CombinedLabelEntry] {
