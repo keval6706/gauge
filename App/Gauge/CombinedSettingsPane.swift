@@ -69,10 +69,16 @@ struct CombinedSettingsPane: View {
 
     private var menuBarSection: some View {
         Section {
-            ForEach(combined.rows) { row in
-                readingRow(row)
+            let ids = combined.rows.map(\.id)
+            DraggableRows(ids: ids, rowHeight: Self.rowHeight) { id in
+                if let row = combined.rows.first(where: { $0.id == id }) {
+                    readingRow(row)
+                }
             }
-            .onMove { combined.moveRows(fromOffsets: $0, toOffset: $1) }
+            .onMoveRow { id, index in
+                guard let source = ids.firstIndex(of: id) else { return }
+                combined.moveRows(fromOffsets: [source], toOffset: Self.listOffset(from: source, to: index))
+            }
         } header: {
             Text("In the Menu Bar")
         } footer: {
@@ -101,6 +107,7 @@ struct CombinedSettingsPane: View {
                 name
             }
             .settingsSwitch()
+            DragHandle()
         }
         .accessibilityActions {
             if isIncluded, let index = combined.includedIDs.firstIndex(of: row.id) {
@@ -114,6 +121,15 @@ struct CombinedSettingsPane: View {
         }
     }
 
+    /// Every reading and module row is the same height, so a drag distance maps to a place.
+    private static let rowHeight: CGFloat = 36
+
+    /// The `toOffset` a list's move takes for a row dragged from `source` to `index`: past
+    /// itself when moving down.
+    static func listOffset(from source: Int, to index: Int) -> Int {
+        index > source ? index + 1 : index
+    }
+
     private func optionsBinding(_ id: String) -> Binding<Bool> {
         Binding(get: { optionsEntryID == id }, set: { if !$0, optionsEntryID == id { optionsEntryID = nil } })
     }
@@ -122,10 +138,19 @@ struct CombinedSettingsPane: View {
 
     private var dropdownSection: some View {
         Section {
-            ForEach(Array(combined.dropdownRows.enumerated()), id: \.offset) { _, feature in
-                dropdownRow(feature)
+            let ids = combined.dropdownRows.map(\.featureID.rawValue)
+            DraggableRows(ids: ids, rowHeight: Self.rowHeight) { id in
+                if let feature = combined.dropdownRows.first(where: { $0.featureID.rawValue == id }) {
+                    HStack(spacing: 8) {
+                        dropdownRow(feature)
+                        DragHandle()
+                    }
+                }
             }
-            .onMove { combined.moveDropdownRows(fromOffsets: $0, toOffset: $1) }
+            .onMoveRow { id, index in
+                guard let source = ids.firstIndex(of: id) else { return }
+                combined.moveDropdownRows(fromOffsets: [source], toOffset: Self.listOffset(from: source, to: index))
+            }
         } header: {
             Text("In the Dropdown")
         } footer: {

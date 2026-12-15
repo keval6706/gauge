@@ -109,6 +109,17 @@ final class EditDropdownModelTests {
         #expect(model.draft.sections.map(\.id) == ["cores", "graph", "apps"])
     }
 
+    /// Dragging a section drops it at a place in the list, clamped to the ends.
+    @Test func draggingMovesASectionToAPlace() {
+        let model = makeModel()
+        model.moveSection("graph", to: 2)
+        #expect(model.draft.sections.map(\.id) == ["cores", "apps", "graph"])
+        model.moveSection("graph", to: 0)
+        #expect(model.draft.sections.map(\.id) == ["graph", "cores", "apps"])
+        model.moveSection("apps", to: 9)
+        #expect(model.draft.sections.map(\.id) == ["graph", "cores", "apps"])
+    }
+
     @Test func appsAreAddedFromTheirBundleOnceAndRemoved() {
         let model = makeModel()
         #expect(model.addApp(at: URL(filePath: "/Applications/Mail.app")))

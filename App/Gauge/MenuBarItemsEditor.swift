@@ -157,6 +157,9 @@ struct MenuBarItemsEditor: View {
             }
             .focusable()
             .focused($focusedID, equals: instance.id)
+            // No focus ring: clicking or dragging a tile focuses it, and the ring then
+            // outlined it. The × shows while it has focus instead.
+            .focusEffectDisabled()
             .onDeleteCommand { remove(instance.id) }
             .popover(isPresented: popoverBinding(instance.id), arrowEdge: .bottom) {
                 InstanceOptionsView(model: model, instanceID: instance.id)

@@ -48,6 +48,12 @@ final class EditDropdownModel: Identifiable {
         draft.sections = sections
     }
 
+    /// Moves a section to `index` in the list, clamped to the ends, as a drag drops it.
+    func moveSection(_ id: String, to index: Int) {
+        let order = MenuBarOrder.moving(id, to: index, in: draft.sections.map(\.id))
+        draft.sections = MenuBarOrder.arrange(draft.sections, id: \.id, savedOrder: order)
+    }
+
     /// Moves one section up (`offset` -1) or down (+1), for VoiceOver; nothing at either end.
     func moveSection(_ id: String, by offset: Int) {
         guard let index = draft.sections.firstIndex(where: { $0.id == id }) else { return }

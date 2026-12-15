@@ -39,30 +39,45 @@ struct EditDropdownSheet: View {
     private var sections: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Sections").font(.subheadline.weight(.semibold))
-            List {
-                ForEach(model.draft.sections) { state in
-                    sectionRow(state)
+            ScrollView {
+                DraggableRows(ids: model.draft.sections.map(\.id), rowHeight: Self.sectionRowHeight) { id in
+                    if let state = model.draft.sections.first(where: { $0.id == id }) {
+                        sectionRow(state)
+                    }
                 }
-                .onMove { model.move(fromOffsets: $0, toOffset: $1) }
+                .onMoveRow { model.moveSection($0, to: $1) }
+                .padding(.horizontal, 10)
             }
-            .listStyle(.bordered)
+            .background(Color(nsColor: .controlBackgroundColor), in: .rect(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.separator))
             Text("Drag sections to reorder them.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
     }
 
+    /// A section's name, a switch that shows or hides it, and a drag handle.
     private func sectionRow(_ state: DropdownSectionState) -> some View {
         let title = model.section(state.id)?.title ?? LocalizedStringResource(stringLiteral: state.id)
-        return Toggle(
-            isOn: Binding(get: { state.isShown }, set: { model.setShown($0, sectionID: state.id) })
-        ) {
+        return HStack(spacing: 8) {
             Text(title)
+                .foregroundStyle(state.isShown ? .primary : .secondary)
+            Spacer(minLength: 8)
+            Toggle(isOn: Binding(get: { state.isShown }, set: { model.setShown($0, sectionID: state.id) })) {
+                Text(title)
+            }
+            .toggleStyle(.switch)
+            .controlSize(.small)
+            .labelsHidden()
+            DragHandle()
         }
-        .toggleStyle(.checkbox)
+        .accessibilityElement(children: .contain)
         .accessibilityAction(named: Text("Move Up")) { model.moveSection(state.id, by: -1) }
         .accessibilityAction(named: Text("Move Down")) { model.moveSection(state.id, by: 1) }
     }
+
+    /// Every section row is the same height, so a drag distance maps straight to a place.
+    private static let sectionRowHeight: CGFloat = 32
 
     private var colors: some View {
         Section("Colours") {
@@ -96,16 +111,17 @@ struct EditDropdownSheet: View {
                 Button {
                     chooseApp()
                 } label: {
-                    Image(systemName: "plus")
+                    Image(systemName: "plus").frame(width: Self.appButtonSide, height: Self.appButtonSide)
                 }
                 .accessibilityLabel(Text("Add App"))
                 Button {
                     if let selected = model.selectedAppID { model.removeApp(selected) }
                 } label: {
-                    Image(systemName: "minus")
+                    Image(systemName: "minus").frame(width: Self.appButtonSide, height: Self.appButtonSide)
                 }
                 .accessibilityLabel(Text("Remove App"))
                 .disabled(model.selectedAppID == nil)
+                .help(Text("Select an app above to remove it."))
                 Spacer()
             }
         } header: {
@@ -116,6 +132,10 @@ struct EditDropdownSheet: View {
                 .foregroundStyle(.secondary)
         }
     }
+
+    /// The + and − buttons' symbol box: the same for both, so the shorter minus symbol
+    /// doesn't make a shorter button.
+    private static let appButtonSide: CGFloat = 14
 
     private func appIcon(_ app: ResolvedApplication) -> some View {
         let isSelected = model.selectedAppID == app.id
