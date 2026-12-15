@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.2.3] - 2026-12-15
+
+### Fixed
+
+- The Copy Address menu beside an address row in the Network dropdown no longer gets stuck open. Only one such menu shows at a time, and clicking anywhere outside it closes it. Before, moving between rows could leave two open that wouldn't close.
+
 ## [1.2.2] - 2026-12-15
 
 ### Changed
@@ -177,7 +183,8 @@ The first stable release. It has everything in the 1.0.0 betas below.
 - Temperature unit (Celsius or Fahrenheit) in Settings → General.
 - Added: Sparkle 2.10.1 update checks with consent on second launch; Settings → General → Updates; release workflow producing an unsigned .dmg and an EdDSA-signed appcast.
 
-[Unreleased]: https://github.com/keval6706/gauge/compare/v1.2.2...HEAD
+[Unreleased]: https://github.com/keval6706/gauge/compare/v1.2.3...HEAD
+[1.2.3]: https://github.com/keval6706/gauge/compare/v1.2.2...v1.2.3
 [1.2.2]: https://github.com/keval6706/gauge/compare/v1.2.1...v1.2.2
 [1.2.1]: https://github.com/keval6706/gauge/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/keval6706/gauge/compare/v1.1.0...v1.2.0
