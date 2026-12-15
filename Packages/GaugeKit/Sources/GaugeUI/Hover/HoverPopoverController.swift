@@ -12,14 +12,15 @@ public enum HoverPopoverTiming {
 /// A popover shown beside the dropdown after the pointer rests on an anchor inside it, like a
 /// submenu (``HoverPopoverState``): it opens after ``HoverPopoverTiming/showDelay`` and closes
 /// when the pointer has left both the anchor and the popover for
-/// ``HoverPopoverTiming/graceDelay``, on Esc (the first Esc only), when the dropdown closes, or
-/// when told to.
+/// ``HoverPopoverTiming/graceDelay``, on Esc (the first Esc only), on a click anywhere outside
+/// it, when another hover popover opens (``HoverPopoverRegistry``), when the dropdown closes,
+/// or when told to.
 ///
 /// It is a popover of its own, so it has exactly the dropdown's background. It closes only
 /// when told to, so the dropdown stays open, and the dropdown gets the keyboard back when it
 /// closes. Its content takes the first click and is dropped when it closes.
 @MainActor
-public final class HoverPopoverController<Content: View> {
+public final class HoverPopoverController<Content: View>: HoverPopoverDismissing {
     /// Called when the popover appears or disappears.
     public var onVisibilityChange: ((Bool) -> Void)?
 
@@ -30,6 +31,7 @@ public final class HoverPopoverController<Content: View> {
     private weak var dropdownWindow: NSWindow?
     private var pending: Task<Void, Never>?
     private var keyMonitor: Any?
+    private var clickMonitors: [Any] = []
     private var dropdownObserver: (any NSObjectProtocol)?
     private let side: HoverPopoverSide
     private let makeContent: @MainActor (_ visibleFrame: CGRect) -> Content?
@@ -58,6 +60,7 @@ public final class HoverPopoverController<Content: View> {
     isolated deinit {
         pending?.cancel()
         if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
+        clickMonitors.forEach(NSEvent.removeMonitor)
         if let dropdownObserver { NotificationCenter.default.removeObserver(dropdownObserver) }
         popover?.close()
     }
@@ -81,10 +84,13 @@ public final class HoverPopoverController<Content: View> {
         pending = nil
         if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
         keyMonitor = nil
+        clickMonitors.forEach(NSEvent.removeMonitor)
+        clickMonitors = []
         if let dropdownObserver { NotificationCenter.default.removeObserver(dropdownObserver) }
         dropdownObserver = nil
         guard let popover else { return }
         self.popover = nil
+        HoverPopoverRegistry.didDismiss(self)
         state.didDismiss()
         popover.close()
         if let dropdownWindow, dropdownWindow.isVisible { dropdownWindow.makeKey() }
@@ -130,6 +136,7 @@ public final class HoverPopoverController<Content: View> {
         controller.view = host
         // Hug the content: no space beyond it.
         controller.preferredContentSize = size
+        HoverPopoverRegistry.willShow(self)
         let popover = NumberedPopover(number: state.didShow())
         popover.contentViewController = controller
         popover.contentSize = size
@@ -150,8 +157,24 @@ public final class HoverPopoverController<Content: View> {
         onVisibilityChange?(true)
     }
 
-    /// Esc goes to the popover first; the popover closes with the dropdown.
+    /// Esc goes to the popover first; a click outside the popover, in Gauge or another app,
+    /// closes it, as with a menu; the popover closes with the dropdown.
     private func watch(dropdown window: NSWindow) {
+        let clicks: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+        let local = NSEvent.addLocalMonitorForEvents(matching: clicks) { [weak self] event in
+            let clickWindow = event.window
+            MainActor.assumeIsolated {
+                guard let self, let popoverWindow = self.popover?.contentViewController?.view.window,
+                    clickWindow !== popoverWindow
+                else { return }
+                self.dismiss()
+            }
+            return event
+        }
+        let global = NSEvent.addGlobalMonitorForEvents(matching: clicks) { [weak self] _ in
+            MainActor.assumeIsolated { self?.dismiss() }
+        }
+        clickMonitors = [local, global].compactMap(\.self)
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             let keyCode = event.keyCode
             let used = MainActor.assumeIsolated { self?.handleKeyDown(keyCode: keyCode) == true }
