@@ -115,7 +115,7 @@
     "Combined" : {
 
     },
-    "Combined has no readings to show, so it isn't in the menu bar. Tick at least one below." : {
+    "Combined has no readings to show, so it isn't in the menu bar. Turn at least one on below." : {
 
     },
     "Combined is off. Turn it on in the sidebar to show it in the menu bar." : {
@@ -400,7 +400,7 @@
     "This module is off. Turn it on in the sidebar to show its items." : {
 
     },
-    "Tick the readings to show, left to right; drag to reorder. Modules that are off are left out." : {
+    "Turn on the readings to show, left to right; drag to reorder. Modules that are off are left out." : {
 
     },
     "Update frequency" : {

@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- On the Combined page, readings and dropdown modules are turned on and off with switches instead of checkboxes.
+- The Settings window can be made taller by dragging its edge, so long pages show more at once. It keeps its width and can't be made shorter than it opens.
+
 ## [1.2.1] - 2026-12-15
 
 ### Fixed
