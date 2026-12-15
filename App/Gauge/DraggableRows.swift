@@ -1,0 +1,135 @@
+import AppKit
+import GaugeCore
+import SwiftUI
+
+/// Rows of equal height that are reordered by dragging one anywhere along its length: it
+/// lifts and follows the pointer, the other rows slide aside to show where it will go, and
+/// it settles there on release. Menu Bar Order and Edit Dropdown's sections both use it, so
+/// they move the same way.
+///
+/// The rows are drawn by this view rather than as list rows, so the drag is a plain gesture:
+/// it can't miss a drop target, and nothing leaves the window.
+struct DraggableRows<Row: View>: View {
+    /// The rows' ids, in order.
+    let ids: [String]
+    /// Every row's height, so a drag distance maps straight to a place.
+    let rowHeight: CGFloat
+    /// A row's content.
+    let row: (_ id: String) -> Row
+    /// Moves the row with `id` to `index`, when a drag ends; set with ``onMoveRow(perform:)``.
+    private var onMove: (_ id: String, _ index: Int) -> Void = { _, _ in }
+
+    /// Rows for `ids`, each `rowHeight` tall, drawn by `row`.
+    init(ids: [String], rowHeight: CGFloat, @ViewBuilder row: @escaping (_ id: String) -> Row) {
+        self.ids = ids
+        self.rowHeight = rowHeight
+        self.row = row
+    }
+
+    /// Calls `action` with a dragged row's id and the place it was dropped at.
+    func onMoveRow(perform action: @escaping (_ id: String, _ index: Int) -> Void) -> Self {
+        var copy = self
+        copy.onMove = action
+        return copy
+    }
+
+    /// The row being dragged: where it started and how far the pointer has moved.
+    private struct Drag: Equatable {
+        let id: String
+        let start: Int
+        var offset: CGFloat
+    }
+
+    @State private var drag: Drag?
+
+    var body: some View {
+        let order = displayedOrder
+        VStack(spacing: 0) {
+            ForEach(Array(order.enumerated()), id: \.element) { index, id in
+                draggableRow(id, isLast: index == order.count - 1)
+            }
+        }
+        .coordinateSpace(.named(Self.space))
+        .animation(.snappy(duration: 0.2), value: order)
+    }
+
+    /// The order on screen: the given one, with the dragged row at the place it would drop.
+    private var displayedOrder: [String] {
+        guard let drag else { return ids }
+        return MenuBarOrder.moving(drag.id, to: dropIndex(drag), in: ids)
+    }
+
+    private func dropIndex(_ drag: Drag) -> Int {
+        MenuBarOrder.dropIndex(from: drag.start, offset: drag.offset, rowHeight: rowHeight, count: ids.count)
+    }
+
+    private func draggableRow(_ id: String, isLast: Bool) -> some View {
+        let isDragged = drag?.id == id
+        return row(id)
+            .frame(height: rowHeight)
+            .overlay(alignment: .bottom) {
+                if !isLast && !isDragged { Divider() }
+            }
+            .background {
+                if isDragged {
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(Color(nsColor: .controlBackgroundColor))
+                        .padding(.horizontal, -Self.liftInset)
+                        .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
+                }
+            }
+            .offset(y: isDragged ? liftedOffset : 0)
+            .zIndex(isDragged ? 1 : 0)
+            // The dragged row tracks the pointer exactly; only the others animate.
+            .transaction { if isDragged { $0.animation = nil } }
+            .contentShape(.rect)
+            // Set on every pointer move rather than pushed and popped, so the cursor can't
+            // get stuck when a drag ends over another row.
+            .onContinuousHover { phase in
+                switch phase {
+                case .active: (drag == nil ? NSCursor.openHand : NSCursor.closedHand).set()
+                case .ended: if drag == nil { NSCursor.arrow.set() }
+                }
+            }
+            .gesture(dragGesture(id))
+    }
+
+    /// The dragged row's offset from its place in the displayed order, so it stays under
+    /// the pointer while the order changes beneath it.
+    private var liftedOffset: CGFloat {
+        guard let drag else { return 0 }
+        return drag.offset - CGFloat(dropIndex(drag) - drag.start) * rowHeight
+    }
+
+    private func dragGesture(_ id: String) -> some Gesture {
+        DragGesture(minimumDistance: 3, coordinateSpace: .named(Self.space))
+            .onChanged { value in
+                if drag == nil, let start = ids.firstIndex(of: id) {
+                    drag = Drag(id: id, start: start, offset: 0)
+                }
+                NSCursor.closedHand.set()
+                drag?.offset = value.translation.height
+            }
+            .onEnded { _ in
+                guard let finished = drag else { return }
+                NSCursor.openHand.set()
+                withAnimation(.snappy(duration: 0.2)) {
+                    onMove(finished.id, dropIndex(finished))
+                    drag = nil
+                }
+            }
+    }
+
+    private static var space: String { "draggableRows" }
+    /// How far the lifted row's card reaches past the row's content on each side.
+    private static var liftInset: CGFloat { 6 }
+}
+
+/// The handle at the end of a draggable row, showing it can be dragged.
+struct DragHandle: View {
+    var body: some View {
+        Image(systemName: "line.3.horizontal")
+            .foregroundStyle(.tertiary)
+            .accessibilityHidden(true)
+    }
+}

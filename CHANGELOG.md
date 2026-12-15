@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-15
+
+### Changed
+
+- Edit Dropdown, on every module's page, shows or hides each section with a switch instead of a checkbox. A section that is off is dimmed.
+- Sections in Edit Dropdown, and the readings and modules on the Combined page, are reordered the same way as Menu Bar Order in General: drag a row anywhere along it (each has a handle), it follows the pointer, and the other rows make room.
+
+### Fixed
+
+- In Edit Dropdown's Apps Row, the + and − buttons are the same size. The − button is dimmed until you select an app, and says so when you point at it.
+- A tile in Menu Bar Items no longer gets a coloured outline after you click or drag it.
+
 ## [1.2.3] - 2026-12-15
 
 ### Fixed
@@ -183,7 +195,8 @@ The first stable release. It has everything in the 1.0.0 betas below.
 - Temperature unit (Celsius or Fahrenheit) in Settings → General.
 - Added: Sparkle 2.10.1 update checks with consent on second launch; Settings → General → Updates; release workflow producing an unsigned .dmg and an EdDSA-signed appcast.
 
-[Unreleased]: https://github.com/keval6706/gauge/compare/v1.2.3...HEAD
+[Unreleased]: https://github.com/keval6706/gauge/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/keval6706/gauge/compare/v1.2.3...v1.3.0
 [1.2.3]: https://github.com/keval6706/gauge/compare/v1.2.2...v1.2.3
 [1.2.2]: https://github.com/keval6706/gauge/compare/v1.2.1...v1.2.2
 [1.2.1]: https://github.com/keval6706/gauge/compare/v1.2.0...v1.2.1
