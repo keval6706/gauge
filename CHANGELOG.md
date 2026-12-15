@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- Turning on Combined now puts it in the menu bar. Before, it started with no readings, so nothing appeared. It now starts with one reading from each module that is on, up to three. Settings saved with Combined on and no readings get the same readings at launch. If you untick every reading, its page says why Combined isn't in the menu bar.
+- In General → Hotkeys, Edit… opens the Edit Hotkey sheet again. Before, it opened a small empty sheet with no buttons, which blocked the Settings window.
+
 ## [1.2.0] - 2026-12-11
 
 ### Fixed

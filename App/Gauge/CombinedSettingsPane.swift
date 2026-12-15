@@ -57,6 +57,10 @@ struct CombinedSettingsPane: View {
                 Text("Combined is off. Turn it on in the sidebar to show it in the menu bar.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
+            } else if combined.isOnWithoutReadings {
+                Text("Combined has no readings to show, so it isn't in the menu bar. Tick at least one below.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
             }
         }
     }

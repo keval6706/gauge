@@ -95,6 +95,37 @@ final class CombinedItemTests {
         #expect(model.dropdownIDs == [AlphaID.id])
     }
 
+    /// Regression: turning Combined on with no readings left it on but out of the menu bar.
+    @Test func turningOnWithNoReadingsStartsWithOnePerModuleAndShowsTheItem() {
+        let model = CombinedSettingsModel(features: features, settings: settings)
+        let controller = controller()
+        model.onChange = { controller.reload() }
+        #expect(model.includedIDs.isEmpty)
+        model.setEnabled(true)
+        #expect(model.includedIDs == ["a1:value", "b1:value"])
+        #expect(!model.isOnWithoutReadings)
+        #expect(controller.combined != nil)
+        // Off and on again keeps the user's own readings.
+        model.setIncluded(false, entry: CombinedEntry(templateID: "a1", style: .value))
+        model.setEnabled(false)
+        model.setEnabled(true)
+        #expect(model.includedIDs == ["b1:value"])
+        // Unticking every reading leaves it on but drawing nothing, which the page says.
+        model.setIncluded(false, entry: CombinedEntry(templateID: "b1", style: .value))
+        #expect(model.isOnWithoutReadings)
+        #expect(controller.combined == nil)
+    }
+
+    /// Settings saved on with no readings, before the fix, get the starter readings at launch.
+    @Test func settingsSavedOnWithNoReadingsGetStarterReadingsAtLaunch() {
+        settings.isCombinedEnabled = true
+        let model = CombinedSettingsModel(features: features, settings: settings)
+        #expect(model.includedIDs == ["a1:value", "b1:value"])
+        settings.isCombinedEnabled = false
+        settings.combinedEntries = []
+        #expect(CombinedSettingsModel(features: features, settings: settings).includedIDs.isEmpty)
+    }
+
     // MARK: - Menu bar
 
     /// Off by default; on, one status item, and the features it shows run without items of their own.
@@ -215,6 +246,17 @@ final class CombinedItemTests {
         let module = hotkeys.editModel(for: AlphaID.id)
         module.record(Hotkey(carbonKeyCode: 41, carbonModifiers: 2048))
         #expect(module.conflictingName == "dropdown.combined")
+    }
+
+    /// Regression: General → Hotkeys kept the edited dropdown's name in its own state, which
+    /// the sheet read as nil, so Edit… opened an empty sheet that couldn't be closed. The
+    /// name now travels with the draft, in the sheet's item.
+    @Test func theHotkeysSheetItemCarriesItsNameAndDraft() {
+        let hotkeys = DropdownHotkeys(featureIDs: [AlphaID.id], store: MemoryHotkeyStore())
+        let draft = hotkeys.combinedEditModel()
+        let edit = HotkeysSettingsSection.Edit(name: HotkeysSettingsSection.combinedName, model: draft)
+        #expect(String(localized: edit.name) == "Combined")
+        #expect(edit.model === draft && edit.id == draft.id)
     }
 
     /// Waits up to two seconds, letting the run loop turn, for `condition` to hold.

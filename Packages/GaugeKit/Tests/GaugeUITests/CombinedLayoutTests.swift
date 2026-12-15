@@ -143,6 +143,34 @@ import Testing
         #expect(instances.first?.isShown == true)
     }
 
+    /// Regression: Combined turned on with no readings was on but missing from the menu bar.
+    @Test func starterEntriesAreTheFirstPresentItemOfEachModuleThatIsOn() throws {
+        let (d, name) = try testDefaults()
+        defer { d.removePersistentDomain(forName: name) }
+        let s = SettingsStore(defaults: d)
+        let starters = CombinedLayout.starterEntries(features: features, settings: s)
+        #expect(starters.map(\.id) == ["a:value", "net:value"])
+        s.combinedEntries = starters
+        s.isCombinedEnabled = true
+        #expect(MenuBarLayout.instances(features: features, settings: s).contains { $0.isCombined && $0.isShown })
+        // An absent item is skipped for the module's next one; a module that is off adds none.
+        let absentFirst: [any Feature] = [CombinedFeature(["a", "b"], absent: ["a"]), SecondFeature()]
+        let skipped = CombinedLayout.starterEntries(features: absentFirst, settings: s)
+        #expect(skipped.map(\.id) == ["b:value", "net:value"])
+        s.setModuleEnabled(false, SecondFeature.id)
+        #expect(CombinedLayout.starterEntries(features: features, settings: s).map(\.id) == ["a:value"])
+        s.setModuleEnabled(false, CombinedFeature.id)
+        #expect(CombinedLayout.starterEntries(features: features, settings: s).isEmpty)
+    }
+
+    @Test func starterEntriesStopAtTheLimit() throws {
+        let (d, name) = try testDefaults()
+        defer { d.removePersistentDomain(forName: name) }
+        let s = SettingsStore(defaults: d)
+        let many: [any Feature] = Array(repeating: SecondFeature(), count: CombinedLayout.starterLimit + 2)
+        #expect(CombinedLayout.starterEntries(features: many, settings: s).count == CombinedLayout.starterLimit)
+    }
+
     @Test func theSummaryIsTheFirstShownSection() {
         #expect(DropdownSummary.tiles(["graph", "cores"], isSummary: true) == ["graph"])
         #expect(DropdownSummary.tiles(["graph", "cores"], isSummary: false) == ["graph", "cores"])

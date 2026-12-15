@@ -8,23 +8,28 @@ import SwiftUI
 struct HotkeysSettingsSection: View {
     let model: SettingsModel
     @Environment(DropdownHotkeys.self) private var hotkeys
-    /// The Edit Hotkey sheet's draft while the sheet is open.
-    @State private var edit: HotkeyEditModel?
-    /// The name of the dropdown the open sheet edits.
-    @State private var editedName: LocalizedStringResource?
+    /// The open Edit Hotkey sheet: the dropdown it edits and its draft.
+    @State private var edit: Edit?
+
+    /// What the Edit Hotkey sheet needs, in one item. The name must travel with the draft:
+    /// a separate `@State` read only inside the sheet's content isn't tracked by the body,
+    /// so the content saw it as nil and drew an empty sheet with no way to close it.
+    struct Edit: Identifiable {
+        let name: LocalizedStringResource
+        let model: HotkeyEditModel
+        var id: HotkeyEditModel.ID { model.id }
+    }
 
     var body: some View {
         Section {
             ForEach(model.modules) { module in
                 let name = type(of: module.feature).displayName
                 row(name: name, shortcut: hotkeys.hotkeys[module.id]) {
-                    editedName = name
-                    edit = hotkeys.editModel(for: module.id)
+                    edit = Edit(name: name, model: hotkeys.editModel(for: module.id))
                 }
             }
             row(name: Self.combinedName, shortcut: hotkeys.combinedHotkey) {
-                editedName = Self.combinedName
-                edit = hotkeys.combinedEditModel()
+                edit = Edit(name: Self.combinedName, model: hotkeys.combinedEditModel())
             }
         } header: {
             Text("Hotkeys")
@@ -34,9 +39,8 @@ struct HotkeysSettingsSection: View {
                 .foregroundStyle(.secondary)
         }
         .sheet(item: $edit) { edit in
-            if let editedName {
-                EditHotkeySheet(moduleName: editedName, model: edit, moduleNameForHotkey: model.moduleName(forHotkey:))
-            }
+            EditHotkeySheet(
+                moduleName: edit.name, model: edit.model, moduleNameForHotkey: model.moduleName(forHotkey:))
         }
     }
 
