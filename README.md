@@ -37,14 +37,6 @@ Gauge is a free, open-source menu bar system monitor for macOS, written in Swift
 2. Open the `.dmg` and drag **Gauge** into **Applications**.
 3. Open Gauge from Applications. Its icon appears in the menu bar.
 
-### First launch
-
-Releases are signed with the Apple Developer ID of **WEED POS LLC** and notarized by Apple, so macOS shows that name as Gauge's developer (for example when you turn on Launch at Login). The first time you open Gauge, macOS asks whether to open an app downloaded from the internet. Click **Open**. You only see this once.
-
-Releases before 1.0.0-beta.3 are not signed. If macOS says it "could not verify" one of those, click **Done**, open **System Settings > Privacy & Security**, and click **Open Anyway** next to the message about Gauge. Better still, download the latest release.
-
-Every release is built by a public [GitHub Actions workflow](.github/workflows/release.yml) from the tagged source. You can also [build it yourself](#build-in-3-steps).
-
 ## Build in 3 steps
 
 1. `git clone` this repository, then run `scripts/bootstrap.sh` (installs the optional lint tool through Homebrew; skip it if you only want to run the app).
