@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.2.2] - 2026-12-15
+
 ### Changed
 
 - On the Combined page, readings and dropdown modules are turned on and off with switches instead of checkboxes.
@@ -175,7 +177,8 @@ The first stable release. It has everything in the 1.0.0 betas below.
 - Temperature unit (Celsius or Fahrenheit) in Settings → General.
 - Added: Sparkle 2.10.1 update checks with consent on second launch; Settings → General → Updates; release workflow producing an unsigned .dmg and an EdDSA-signed appcast.
 
-[Unreleased]: https://github.com/keval6706/gauge/compare/v1.2.1...HEAD
+[Unreleased]: https://github.com/keval6706/gauge/compare/v1.2.2...HEAD
+[1.2.2]: https://github.com/keval6706/gauge/compare/v1.2.1...v1.2.2
 [1.2.1]: https://github.com/keval6706/gauge/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/keval6706/gauge/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/keval6706/gauge/compare/v1.0.0...v1.1.0
