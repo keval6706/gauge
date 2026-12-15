@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-15
+
 ### Fixed
 
 - Turning on Combined now puts it in the menu bar. Before, it started with no readings, so nothing appeared. It now starts with one reading from each module that is on, up to three. Settings saved with Combined on and no readings get the same readings at launch. If you untick every reading, its page says why Combined isn't in the menu bar.
@@ -168,7 +170,8 @@ The first stable release. It has everything in the 1.0.0 betas below.
 - Temperature unit (Celsius or Fahrenheit) in Settings → General.
 - Added: Sparkle 2.10.1 update checks with consent on second launch; Settings → General → Updates; release workflow producing an unsigned .dmg and an EdDSA-signed appcast.
 
-[Unreleased]: https://github.com/keval6706/gauge/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/keval6706/gauge/compare/v1.2.1...HEAD
+[1.2.1]: https://github.com/keval6706/gauge/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/keval6706/gauge/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/keval6706/gauge/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/keval6706/gauge/compare/v1.0.0-beta.7...v1.0.0
