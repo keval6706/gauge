@@ -3,7 +3,7 @@ import GaugeUI
 import HotkeyKit
 import SwiftUI
 
-/// The Combined page: a live preview of the Combined item, the readings it shows (checkbox,
+/// The Combined page: a live preview of the Combined item, the readings it shows (switch,
 /// drag to reorder, options), the modules its dropdown stacks, and its hotkey.
 struct CombinedSettingsPane: View {
     let model: SettingsModel
@@ -58,7 +58,7 @@ struct CombinedSettingsPane: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
             } else if combined.isOnWithoutReadings {
-                Text("Combined has no readings to show, so it isn't in the menu bar. Tick at least one below.")
+                Text("Combined has no readings to show, so it isn't in the menu bar. Turn at least one on below.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
@@ -76,7 +76,7 @@ struct CombinedSettingsPane: View {
         } header: {
             Text("In the Menu Bar")
         } footer: {
-            Text("Tick the readings to show, left to right; drag to reorder. Modules that are off are left out.")
+            Text("Turn on the readings to show, left to right; drag to reorder. Modules that are off are left out.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
         }
@@ -86,10 +86,8 @@ struct CombinedSettingsPane: View {
         let isIncluded = combined.isIncluded(row.id)
         let name = Text("\(Text(row.item.title)), \(Text(row.entry.style.displayName))")
         return HStack {
-            Toggle(isOn: Binding(get: { isIncluded }, set: { combined.setIncluded($0, entry: row.entry) })) {
-                name
-            }
-            .toggleStyle(.checkbox)
+            name
+                .accessibilityHidden(true)
             Spacer()
             if isIncluded {
                 Button("Options…") { optionsEntryID = row.id }
@@ -99,6 +97,10 @@ struct CombinedSettingsPane: View {
                         InstanceOptionsView(model: model, combinedEntryID: row.id)
                     }
             }
+            Toggle(isOn: Binding(get: { isIncluded }, set: { combined.setIncluded($0, entry: row.entry) })) {
+                name
+            }
+            .settingsSwitch()
         }
         .accessibilityActions {
             if isIncluded, let index = combined.includedIDs.firstIndex(of: row.id) {
@@ -145,7 +147,8 @@ struct CombinedSettingsPane: View {
                     .frame(width: 15, height: 15)
             }
         }
-        .toggleStyle(.checkbox)
+        .toggleStyle(.switch)
+        .controlSize(.mini)
         .accessibilityActions {
             if isIncluded, let index = combined.dropdownIDs.firstIndex(of: id) {
                 if index > 0 {
@@ -185,5 +188,16 @@ struct CombinedSettingsPane: View {
                 moduleName: HotkeysSettingsSection.combinedName, model: edit,
                 moduleNameForHotkey: model.moduleName(forHotkey:))
         }
+    }
+}
+
+extension View {
+    /// The small switch Settings uses beside a row's own label: the label stays for
+    /// VoiceOver but isn't drawn twice.
+    fileprivate func settingsSwitch() -> some View {
+        toggleStyle(.switch)
+            .controlSize(.mini)
+            .labelsHidden()
+            .fixedSize()
     }
 }

@@ -65,6 +65,7 @@ struct SettingsWindowTracker: NSViewRepresentable {
 /// The AppKit side of `SettingsWindowTracker`.
 final class SettingsWindowTrackerView: NSView {
     private var closeObserver: (any NSObjectProtocol)?
+    private var styleObservation: NSKeyValueObservation?
 
     /// Gives the window an empty unified toolbar, as System Settings has: the toolbar
     /// strip with the page name, the window buttons inside the sidebar and the larger
@@ -82,11 +83,24 @@ final class SettingsWindowTrackerView: NSView {
         window.toolbar = toolbar
     }
 
+    /// Keeps the window resizable. Its content sets the limits (as wide as it opens, no
+    /// shorter, as tall as the screen allows), but SwiftUI takes `.resizable` off a
+    /// `Settings` scene's window after configuring it, so it is put back whenever it goes.
+    private func keepResizable(_ window: NSWindow) {
+        window.styleMask.insert(.resizable)
+        styleObservation = window.observe(\.styleMask) { window, _ in
+            MainActor.assumeIsolated {
+                if !window.styleMask.contains(.resizable) { window.styleMask.insert(.resizable) }
+            }
+        }
+    }
+
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         stopObserving()
         guard let window else { return }
         Self.adoptUnifiedToolbar(window)
+        keepResizable(window)
         NSApp.setActivationPolicy(.regular)
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
@@ -109,5 +123,6 @@ final class SettingsWindowTrackerView: NSView {
             NotificationCenter.default.removeObserver(closeObserver)
         }
         closeObserver = nil
+        styleObservation = nil
     }
 }
