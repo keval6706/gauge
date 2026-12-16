@@ -119,7 +119,7 @@ struct SoundAppRow: View {
     private var percent: some View {
         HStack(spacing: 1) {
             if isBoosted { Image(systemName: "bolt.fill").font(.caption2) }
-            Text(verbatim: Formatters.percent(volume))
+            Text(verbatim: AppAudioRules.percentText(volume))
                 .monospacedDigit()
         }
         .foregroundStyle(isBoosted ? Color.orange : Color.secondary)
