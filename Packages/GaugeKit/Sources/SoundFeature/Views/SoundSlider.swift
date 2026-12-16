@@ -18,7 +18,7 @@ struct SoundSlider: View {
     var style: Style = .large
     /// The symbol inside a large slider's filled end.
     var symbol: String?
-    /// A value to mark on a compact slider; the fill past it is orange.
+    /// A value to mark (100%); the fill past it is orange, for a boost.
     var mark: Double?
     /// Draws the fill grey, for muted.
     var isDimmed = false
@@ -69,12 +69,28 @@ struct SoundSlider: View {
 
     private func large(width: CGFloat) -> some View {
         let knob = Self.largeHeight
-        let fill = knob + (width - knob) * fraction
+        let usable = max(width - knob, 0)
+        let fill = knob + usable * CGFloat(fraction)
+        let markX = markFraction.map { knob / 2 + usable * CGFloat($0) }
+        let boosting = !isDimmed && markX.map { fill - knob / 2 > $0 } == true
         return ZStack(alignment: .leading) {
-            Capsule().fill(.primary.opacity(0.1))
-            Capsule()
-                .fill(isDimmed ? AnyShapeStyle(.secondary) : AnyShapeStyle(Color.accentColor))
-                .frame(width: fill)
+            Capsule().fill(.primary.opacity(0.13))
+            HStack(spacing: 0) {
+                Rectangle()
+                    .fill(isDimmed ? AnyShapeStyle(.tertiary) : AnyShapeStyle(Color.accentColor))
+                    .frame(width: boosting ? markX ?? fill : fill)
+                if boosting, let markX {
+                    Rectangle().fill(Color.orange).frame(width: fill - markX)
+                }
+            }
+            .frame(width: fill, alignment: .leading)
+            .clipShape(Capsule())
+            if let markX {
+                Capsule()
+                    .fill(.black.opacity(0.25))
+                    .frame(width: 2, height: 16)
+                    .offset(x: markX - 1)
+            }
             if let symbol {
                 Image(systemName: symbol)
                     .font(.system(size: 11, weight: .semibold))
@@ -84,13 +100,18 @@ struct SoundSlider: View {
             }
             Circle()
                 .fill(.white)
-                .shadow(color: .black.opacity(0.22), radius: 1.5, y: 0.5)
-                .overlay(Circle().strokeBorder(.black.opacity(0.06), lineWidth: 0.5))
-                .frame(width: knob - 4, height: knob - 4)
-                .offset(x: fill - knob + 2)
-                .opacity(fraction > 0.04 ? 1 : 0)
+                .shadow(color: .black.opacity(0.3), radius: 1.5, y: 0.5)
+                .frame(width: knob - 2, height: knob - 2)
+                .offset(x: fill - knob + 1)
         }
         .frame(height: knob)
+    }
+
+    /// Where ``mark`` sits along the slider, 0...1.
+    private var markFraction: Double? {
+        let span = range.upperBound - range.lowerBound
+        guard let mark, span > 0 else { return nil }
+        return min(max((mark - range.lowerBound) / span, 0), 1)
     }
 
     // MARK: - Compact

@@ -5,10 +5,29 @@ import SystemKit
 /// A device in the Output or Microphone list, as in Control Center: a round icon, filled with
 /// the accent colour when the device is in use, its name and how it connects. Click to use it.
 struct SoundDeviceRow: View {
-    let device: AudioDevice
+    let name: String
+    let kind: LocalizedStringResource?
     let symbol: String
     let isSelected: Bool
     let action: () -> Void
+
+    /// A row for `device`, captioned with how it connects.
+    init(device: AudioDevice, symbol: String, isSelected: Bool, action: @escaping () -> Void) {
+        self.init(
+            name: device.name, kind: Self.kind(device.transport), symbol: symbol, isSelected: isSelected, action: action
+        )
+    }
+
+    /// A row named `name`, such as Default Output.
+    init(
+        name: String, kind: LocalizedStringResource?, symbol: String, isSelected: Bool, action: @escaping () -> Void
+    ) {
+        self.name = name
+        self.kind = kind
+        self.symbol = symbol
+        self.isSelected = isSelected
+        self.action = action
+    }
 
     @State private var isHovering = false
 
@@ -24,10 +43,10 @@ struct SoundDeviceRow: View {
                 }
                 .frame(width: 26, height: 26)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(verbatim: device.name)
+                    Text(verbatim: name)
                         .lineLimit(1)
                         .truncationMode(.middle)
-                    if let kind = SoundDeviceRow.kind(device.transport) {
+                    if let kind {
                         Text(kind)
                             .font(.caption)
                             .foregroundStyle(.secondary)

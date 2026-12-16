@@ -6,7 +6,7 @@ import SystemKit
 /// The Sound dropdown: the output in use and its volume, then the outputs to switch to.
 struct SoundDetailView: View {
     enum TileKind: String, Equatable {
-        case volume, outputs, mixer, input, apps
+        case outputs, mixer, input, apps
     }
 
     let model: SoundModel
@@ -33,7 +33,6 @@ struct SoundDetailView: View {
                 id: \.self
             ) { tile in
                 switch tile {
-                case .volume: SoundVolumeTile(model: model)
                 case .outputs: SoundOutputsTile(model: model)
                 case .mixer: SoundAppsTile(appAudio: appAudio, outputs: model.outputs)
                 case .input: SoundMicrophoneTile(microphone: microphone)
@@ -55,65 +54,94 @@ struct SoundDetailView: View {
     }
 }
 
-/// The output's volume as a Control Center slider; click the speaker to mute.
-struct SoundVolumeTile: View {
+/// A round button beside a slider: the speaker or microphone, which mutes. Filled red while
+/// `isActive` (Mic Mute on).
+struct SoundRoundButton: View {
+    let symbol: String
+    var isActive = false
+    let label: Text
+    let action: () -> Void
+    @State private var isHovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(isActive ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+                .frame(width: 28, height: 28)
+                .background {
+                    Circle().fill(
+                        isActive
+                            ? AnyShapeStyle(Color.red)
+                            : AnyShapeStyle(.primary.opacity(isHovering ? 0.1 : 0)))
+                }
+                .contentTransition(.symbolEffect(.replace))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .background { HoverTracker { hovering, _ in isHovering = hovering } }
+        .help(label)
+        .accessibilityLabel(label)
+    }
+}
+
+/// The output: its volume (the speaker mutes), then the devices; the one in use is filled.
+struct SoundOutputsTile: View {
     let model: SoundModel
     /// The slider's value while it is dragged, so the knob doesn't jump back between reads.
     @State private var dragged: Double?
 
     var body: some View {
         Tile(
-            title: LocalizedStringResource("Volume", bundle: .soundFeature),
+            title: LocalizedStringResource("Output", bundle: .soundFeature),
             qualifier: model.isMuted ? String(localized: "Muted", bundle: .module) : nil
         ) {
-            if model.canSetVolume {
-                SoundSlider(
-                    value: volume, symbol: SoundRules.speakerSymbol(volume: model.volume, isMuted: model.isMuted),
-                    isDimmed: model.isMuted, label: Text("Volume", bundle: .module),
-                    onSymbolTap: model.canMute ? { model.toggleMute() } : nil,
-                    onEditingChanged: { editing in if !editing { dragged = nil } })
-            } else {
-                Text(
-                    model.current == nil ? "No output device." : "This device's volume is set on the device itself.",
-                    bundle: .module
-                )
-                .font(.callout)
-                .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 10) {
+                volume
+                if model.outputs.isEmpty {
+                    Text("No output devices.", bundle: .module).font(.callout).foregroundStyle(.secondary)
+                } else {
+                    VStack(alignment: .leading, spacing: 1) {
+                        ForEach(model.outputs) { device in
+                            let isCurrent = device.uid == model.current?.uid
+                            SoundDeviceRow(
+                                device: device,
+                                symbol: SoundRules.deviceSymbol(
+                                    device, isHeadphones: isCurrent && model.isCurrentHeadphones),
+                                isSelected: isCurrent
+                            ) { model.select(device) }
+                        }
+                    }
+                }
             }
         }
     }
 
-    private var volume: Binding<Double> {
+    @ViewBuilder private var volume: some View {
+        if model.canSetVolume {
+            HStack(spacing: 8) {
+                SoundRoundButton(
+                    symbol: SoundRules.speakerSymbol(volume: model.volume, isMuted: model.isMuted),
+                    label: Text(model.isMuted ? "Unmute" : "Mute", bundle: .module)
+                ) { model.toggleMute() }
+                .disabled(!model.canMute)
+                SoundSlider(
+                    value: volumeBinding, isDimmed: model.isMuted, label: Text("Output volume", bundle: .module),
+                    onEditingChanged: { editing in if !editing { dragged = nil } })
+            }
+        } else if model.current != nil {
+            Text("This device's volume is set on the device itself.", bundle: .module)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private var volumeBinding: Binding<Double> {
         Binding(
             get: { dragged ?? Double(model.volume ?? 0) },
             set: { value in
                 dragged = value
                 model.setVolume(Float(value))
             })
-    }
-}
-
-/// The outputs; the one in use is filled. Click one to play through it.
-struct SoundOutputsTile: View {
-    let model: SoundModel
-
-    var body: some View {
-        Tile(title: LocalizedStringResource("Output", bundle: .soundFeature)) {
-            if model.outputs.isEmpty {
-                Text("No output devices.", bundle: .module).font(.callout).foregroundStyle(.secondary)
-            } else {
-                VStack(alignment: .leading, spacing: 1) {
-                    ForEach(model.outputs) { device in
-                        let isCurrent = device.uid == model.current?.uid
-                        SoundDeviceRow(
-                            device: device,
-                            symbol: SoundRules.deviceSymbol(
-                                device, isHeadphones: isCurrent && model.isCurrentHeadphones),
-                            isSelected: isCurrent
-                        ) { model.select(device) }
-                    }
-                }
-            }
-        }
     }
 }

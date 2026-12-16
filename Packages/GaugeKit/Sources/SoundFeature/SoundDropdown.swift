@@ -6,7 +6,6 @@ import SwiftUI
 enum SoundDropdown {
     /// The sections, top to bottom by default.
     static let sections = [
-        DropdownSection(id: "volume", title: resource("Volume")),
         DropdownSection(id: "outputs", title: resource("Output")),
         DropdownSection(id: "mixer", title: resource("App Volume")),
         DropdownSection(id: "input", title: resource("Microphone")),
