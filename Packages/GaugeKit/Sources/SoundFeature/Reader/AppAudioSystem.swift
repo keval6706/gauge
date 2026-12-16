@@ -20,8 +20,10 @@ protocol AppAudioRoute: AnyObject {
     var processObjectIDs: [AudioObjectID] { get }
     /// The output played through.
     var outputUID: String { get }
-    /// Sets the gain, 0...2.
-    func setVolume(_ volume: Float)
+    /// The frames of the app's audio played so far; it stops counting when the route is stuck.
+    var renderedFrames: UInt64 { get }
+    /// Sets the gain, 0...4.
+    func setGain(_ gain: Float)
     /// Stops routing; the app plays as before.
     func stop()
 }
@@ -35,9 +37,14 @@ protocol AppAudioSystem: AnyObject {
     func processes() -> [AudioProcess]
     /// The app `process` belongs to, or nil for one that isn't an app's.
     func identity(of process: AudioProcess) -> AppIdentity?
-    /// Starts routing `processObjectIDs` to `outputUID` at `volume`.
-    func route(processObjectIDs: [AudioObjectID], outputUID: String, volume: Float) throws -> any AppAudioRoute
-    /// Calls `handler` when the process list changes, until ``stopListening()``.
+    /// Starts routing `processObjectIDs`, which play to `appDevices`, to `outputUID` at `gain`;
+    /// `onConfigurationChange` is called when the route needs rebuilding for a new format.
+    func route(
+        processObjectIDs: [AudioObjectID], appDevices: [AudioObjectID], outputUID: String, gain: Float,
+        onConfigurationChange: @escaping @MainActor () -> Void
+    ) throws -> any AppAudioRoute
+    /// Calls `handler` when processes come and go or start or stop playing, until
+    /// ``stopListening()``.
     func listen(_ handler: @escaping @MainActor () -> Void)
     /// Stops ``listen(_:)``.
     func stopListening()
@@ -47,6 +54,8 @@ protocol AppAudioSystem: AnyObject {
 @MainActor
 final class SystemAppAudio: AppAudioSystem {
     private var token: AudioListenerToken?
+    private var processTokens: [AudioObjectID: [AudioListenerToken]] = [:]
+    private var handler: (@MainActor () -> Void)?
     private let ownPID = ProcessInfo.processInfo.processIdentifier
 
     var isSupported: Bool {
@@ -110,20 +119,53 @@ final class SystemAppAudio: AppAudioSystem {
             .map { app, id in AppIdentity(id: id, name: app.localizedName ?? id, bundleURL: app.bundleURL) }
     }
 
-    func route(processObjectIDs: [AudioObjectID], outputUID: String, volume: Float) throws -> any AppAudioRoute {
+    func route(
+        processObjectIDs: [AudioObjectID], appDevices: [AudioObjectID], outputUID: String, gain: Float,
+        onConfigurationChange: @escaping @MainActor () -> Void
+    ) throws -> any AppAudioRoute {
         guard #available(macOS 14.2, *) else { throw SystemKitError.commandFailed("process taps need macOS 14.2") }
-        return TapRoute(
-            router: try ProcessTapRouter(processObjectIDs: processObjectIDs, outputUID: outputUID, volume: volume))
+        let changed: @Sendable () -> Void = {
+            DispatchQueue.main.async { MainActor.assumeIsolated { onConfigurationChange() } }
+        }
+        let router = try ProcessTapRouter(
+            processObjectIDs: processObjectIDs, appDevices: appDevices, outputUID: outputUID, gain: gain,
+            onConfigurationChange: changed)
+        return TapRoute(router: router)
     }
 
+    /// Listens to the process list and, for each process, whether it plays and where; a change
+    /// to the list subscribes the new processes.
     func listen(_ handler: @escaping @MainActor () -> Void) {
         guard #available(macOS 14.2, *) else { return }
-        token = AudioProcesses.listen { MainActor.assumeIsolated { handler() } }
+        self.handler = handler
+        token = AudioProcesses.listen { MainActor.assumeIsolated { [weak self] in self?.processesChanged() } }
+        subscribeProcesses()
     }
 
     func stopListening() {
         token?.cancel()
         token = nil
+        for token in processTokens.values.flatMap({ $0 }) { token.cancel() }
+        processTokens = [:]
+        handler = nil
+    }
+
+    private func processesChanged() {
+        subscribeProcesses()
+        handler?()
+    }
+
+    private func subscribeProcesses() {
+        guard #available(macOS 14.2, *) else { return }
+        let ids = Set(AudioProcesses.all().map(\.objectID))
+        for id in processTokens.keys where !ids.contains(id) {
+            for token in processTokens.removeValue(forKey: id) ?? [] { token.cancel() }
+        }
+        for id in ids where processTokens[id] == nil {
+            processTokens[id] = AudioProcesses.listen(process: id) {
+                MainActor.assumeIsolated { [weak self] in self?.handler?() }
+            }
+        }
     }
 }
 
@@ -139,7 +181,8 @@ private final class TapRoute: AppAudioRoute {
 
     var processObjectIDs: [AudioObjectID] { router.processObjectIDs }
     var outputUID: String { router.outputUID }
-    func setVolume(_ volume: Float) { router.setVolume(volume) }
+    var renderedFrames: UInt64 { router.renderedFrames }
+    func setGain(_ gain: Float) { router.setGain(gain) }
     func stop() { router.stop() }
 }
 
@@ -150,7 +193,10 @@ final class NoAppAudio: AppAudioSystem {
     func processes() -> [AudioProcess] { [] }
     func identity(of process: AudioProcess) -> AppIdentity? { nil }
 
-    func route(processObjectIDs: [AudioObjectID], outputUID: String, volume: Float) throws -> any AppAudioRoute {
+    func route(
+        processObjectIDs: [AudioObjectID], appDevices: [AudioObjectID], outputUID: String, gain: Float,
+        onConfigurationChange: @escaping @MainActor () -> Void
+    ) throws -> any AppAudioRoute {
         throw SystemKitError.commandFailed("no per-app audio")
     }
 

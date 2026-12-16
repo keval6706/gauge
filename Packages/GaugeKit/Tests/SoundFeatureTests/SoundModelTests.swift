@@ -52,6 +52,18 @@ final class FakeSoundHardware: SoundHardware {
     func canSetVolume(_ id: AudioObjectID, scope: AudioScope) -> Bool { volume(id, scope: scope) != nil }
     func canMute(_ id: AudioObjectID, scope: AudioScope) -> Bool { isMuted(id, scope: scope) != nil }
     func isHeadphones(_ device: AudioDevice) -> Bool { headphones.contains(device.id) }
+    var effectsID: AudioObjectID?
+    var recording: Set<AudioObjectID> = []
+    var displayVolumes: [String: Float] = [:]
+    func displayVolume(_ device: AudioDevice) -> Float? { displayVolumes[device.uid] }
+    func setDisplayVolume(_ volume: Float, _ device: AudioDevice) -> Bool {
+        guard displayVolumes[device.uid] != nil else { return false }
+        displayVolumes[device.uid] = volume
+        return true
+    }
+    func recordingDevices() -> Set<AudioObjectID> { recording }
+    func soundEffectsDevice() -> AudioObjectID? { effectsID }
+    func setSoundEffectsDevice(_ id: AudioObjectID) throws { effectsID = id }
 
     func observe(key: String, device: AudioObjectID?, scope: AudioScope, onChange: @escaping @MainActor () -> Void) {
         if scope == .output { observedOutputs.append(device) }

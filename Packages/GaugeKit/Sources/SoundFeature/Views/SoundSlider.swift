@@ -49,6 +49,7 @@ struct SoundSlider: View {
         .onGeometryChange(for: CGFloat.self, of: \.size.width) { gestureWidth = $0 }
         .contentShape(.rect)
         .gesture(drag)
+        .modifier(SliderScrolling(value: $value, range: range) { onEditingChanged(false) })
         .opacity(isEnabled ? 1 : 0.45)
         .accessibilityElement()
         .accessibilityLabel(label)

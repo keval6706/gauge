@@ -100,3 +100,13 @@ The public `IOHIDEventSystemClientCreateSimpleClient` was tried as a replacement
 **Where.** `Packages/GaugeKit/Sources/SystemKit/Audio/ProcessOwner.swift` (`ProcessOwner.responsiblePID(for:)`) looks the symbol up with `dlsym` at first use; `SystemAppAudio.identity(of:)` in the Sound module is the only caller.
 
 **If Apple removes or changes it.** `dlsym` finds nothing and `responsiblePID(for:)` returns nil, so the mixer falls back to the app around the helper's executable and to bundle-id prefixes. Chrome's helpers still resolve that way; WebKit processes would then be listed under their own name.
+
+## IOAVServiceCreateWithService, IOAVServiceReadI2C, IOAVServiceWriteI2C (private)
+
+**What.** IOKit functions that open an external display's DisplayPort/HDMI link (its `DCPAVServiceProxy` registry entry) on Apple silicon and send DDC/CI messages over its I2C channel. The display's product name comes from the public `DisplayAttributes` property of its `AppleCLCD2` entry.
+
+**Why.** Many monitors play sound through their own speakers, but macOS has no volume control for them, so the Sound dropdown's slider and the menu bar volume would be stuck. DDC/CI's "Audio speaker volume" (VCP 0x62) sets the monitor's own level. No public API reaches the display's DDC channel on Apple silicon.
+
+**Where.** `Packages/GaugeKit/Sources/SystemKit/Display/DisplaySpeakers.swift` looks the symbols up with `dlsym` at first use; `SystemSoundHardware.displayVolume(_:)` and `setDisplayVolume(_:_:)` in the Sound module are the only callers, and only for an HDMI, DisplayPort or Thunderbolt output that has no volume control of its own.
+
+**If Apple removes or changes them.** `dlsym` finds nothing and no display speakers are found, so such an output shows no volume, as before. A display that doesn't answer DDC is treated the same way. Nothing crashes.

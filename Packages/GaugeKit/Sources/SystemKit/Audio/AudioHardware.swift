@@ -7,7 +7,7 @@ import Foundation
 /// otherwise its channels (1 and 2 for stereo): many USB and Bluetooth devices only have
 /// per-channel controls.
 public enum AudioHardware {
-    private static let system = AudioObjectID(kAudioObjectSystemObject)
+    static let system = AudioObjectID(kAudioObjectSystemObject)
     private static let main = kAudioObjectPropertyElementMain
     /// The channel elements tried when a device has no main volume or mute control.
     static let channels: [AudioObjectPropertyElement] = [1, 2]
@@ -150,7 +150,7 @@ public enum AudioHardware {
         AudioObjectPropertyAddress(mSelector: selector, mScope: scope, mElement: element)
     }
 
-    private static func has(_ id: AudioObjectID, _ address: AudioObjectPropertyAddress) -> Bool {
+    static func has(_ id: AudioObjectID, _ address: AudioObjectPropertyAddress) -> Bool {
         var address = address
         return AudioObjectHasProperty(id, &address)
     }
@@ -161,7 +161,7 @@ public enum AudioHardware {
         return AudioObjectIsPropertySettable(id, &address, &settable) == noErr && settable.boolValue
     }
 
-    private static func value<T: BitwiseCopyable>(_ id: AudioObjectID, _ address: AudioObjectPropertyAddress) throws
+    static func value<T: BitwiseCopyable>(_ id: AudioObjectID, _ address: AudioObjectPropertyAddress) throws
         -> T
     {
         var address = address
@@ -175,7 +175,7 @@ public enum AudioHardware {
         return pointer.pointee
     }
 
-    private static func setValue<T: BitwiseCopyable>(
+    static func setValue<T: BitwiseCopyable>(
         _ value: T, _ id: AudioObjectID, _ address: AudioObjectPropertyAddress
     ) throws {
         var address = address
@@ -187,7 +187,7 @@ public enum AudioHardware {
         }
     }
 
-    private static func array<T: BitwiseCopyable>(_ id: AudioObjectID, _ address: AudioObjectPropertyAddress) throws
+    static func array<T: BitwiseCopyable>(_ id: AudioObjectID, _ address: AudioObjectPropertyAddress) throws
         -> [T]
     {
         var address = address
@@ -207,7 +207,7 @@ public enum AudioHardware {
         return Array(UnsafeBufferPointer(start: buffer, count: Int(size) / MemoryLayout<T>.stride))
     }
 
-    private static func string(_ id: AudioObjectID, _ address: AudioObjectPropertyAddress) -> String? {
+    static func string(_ id: AudioObjectID, _ address: AudioObjectPropertyAddress) -> String? {
         var address = address
         var size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
         var result: Unmanaged<CFString>?

@@ -1,3 +1,4 @@
+import AppKit
 import CoreAudio
 import Foundation
 import GaugeCore
@@ -6,6 +7,10 @@ import SystemKit
 
 /// The mixer: the apps using audio, each one's volume, mute and output, and keeping their
 /// audio routed to match. Only apps the user changed are routed; the rest play untouched.
+///
+/// The list follows Core Audio as it changes (processes coming and going, starting and stopping),
+/// with bursts of changes merged into one refresh. Routing, and its recovery from format
+/// changes, sleep and stuck routes, is in `AppAudioModel+Routing.swift`.
 @MainActor
 @Observable
 final class AppAudioModel {
@@ -20,36 +25,64 @@ final class AppAudioModel {
         let isRunning: Bool
         let setting: AppAudioSetting
         let isPinned: Bool
-        /// Whether the app plays through a device of its own (a call's echo cancellation, a
-        /// virtual device), so Gauge leaves it alone.
-        var managesOwnAudio = false
+        /// How the mixer treats it.
+        var kind: AppAudioKind = .normal
+        /// For a call app, whether the user allowed volume control.
+        var allowsControl = false
+
+        /// Whether Gauge never touches it (a pro-audio host, Zoom).
+        var managesOwnAudio: Bool { kind == .ownAudio }
+        /// Whether its volume and output can be changed here.
+        var isControllable: Bool { kind == .normal || (kind == .callApp && allowsControl) }
     }
 
-    private static let logger = Log.logger(category: "sound")
+    /// An app's processes, grouped under the app they play for.
+    typealias Group = (identity: AppIdentity, processes: [AudioProcess])
+
+    static let logger = Log.logger(category: "sound")
     private static let settingsKey = "sound.apps.settings"
     private static let pinnedKey = "sound.apps.pinned"
-    /// How often the list is read while the dropdown is open or an app is routed, for apps
-    /// starting and stopping playback, which Core Audio reports only per process.
-    static let refreshInterval: TimeInterval = 2
+    private static let callAppsKey = "sound.apps.callAppsAllowed"
+    private static let hiddenKey = "sound.apps.hidden"
+    private static let arrangementKey = "sound.apps.order"
+    private static let hidesInactiveKey = "sound.apps.hideInactive"
+    /// The shortest gap between two refreshes; changes inside it are merged into one.
+    static let refreshGap: TimeInterval = 0.2
 
-    /// The apps to show: those playing, pinned, or changed and running, pinned first.
+    /// The apps to show, pinned first, in the user's order: every app with audio, or with
+    /// ``hidesInactiveApps`` only those playing, pinned or changed. Hidden apps aren't listed.
     private(set) var apps: [App] = []
+    /// Apps hidden from the list, name by id; they play untouched until shown again.
+    private(set) var hiddenApps: [String: String]
+    /// Whether apps that aren't playing are left out of the list (unless pinned or changed).
+    var hidesInactiveApps: Bool {
+        didSet {
+            defaults.set(hidesInactiveApps, forKey: Self.hidesInactiveKey)
+            refresh()
+        }
+    }
     /// Apps whose audio couldn't be routed, by name; shown with a hint about the permission.
-    private(set) var failedApps: [String] = []
+    var failedApps: [String] = []
 
     /// Whether per-app audio works on this Mac.
     var isSupported: Bool { system.isSupported }
 
-    @ObservationIgnored private let system: any AppAudioSystem
+    @ObservationIgnored let system: any AppAudioSystem
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let outputs: @MainActor () -> AppAudioOutputs
     @ObservationIgnored private var settings: [String: AppAudioSetting]
     @ObservationIgnored private var pinned: [String]
-    @ObservationIgnored private var routes: [String: any AppAudioRoute] = [:]
-    @ObservationIgnored private var failed: Set<String> = []
-    @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private var callAppsAllowed: Set<String>
+    @ObservationIgnored private var arrangement: [String]
+    @ObservationIgnored var routes: [String: RouteRecord] = [:]
+    @ObservationIgnored var failed: Set<String> = []
+    @ObservationIgnored var recovery = RouteRecovery()
+    @ObservationIgnored var watchTimer: Timer?
     @ObservationIgnored private var isListening = false
     @ObservationIgnored private var isDetailOpen = false
+    @ObservationIgnored private var lastRefresh = Date.distantPast
+    @ObservationIgnored private var refreshPending = false
+    @ObservationIgnored private var wakeObserver: (any NSObjectProtocol)?
 
     init(
         system: any AppAudioSystem, defaults: UserDefaults = .standard,
@@ -61,6 +94,13 @@ final class AppAudioModel {
         let data = defaults.data(forKey: Self.settingsKey)
         settings = data.flatMap { try? JSONDecoder().decode([String: AppAudioSetting].self, from: $0) } ?? [:]
         pinned = defaults.stringArray(forKey: Self.pinnedKey) ?? []
+        callAppsAllowed = Set(defaults.stringArray(forKey: Self.callAppsKey) ?? [])
+        hiddenApps = defaults.dictionary(forKey: Self.hiddenKey) as? [String: String] ?? [:]
+        arrangement = defaults.stringArray(forKey: Self.arrangementKey) ?? []
+        hidesInactiveApps = defaults.flag(forKey: Self.hidesInactiveKey, default: false)
+        wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
+        ) { [weak self] _ in MainActor.assumeIsolated { self?.didWake() } }
     }
 
     /// Starts applying saved settings when any app has one, so app volumes hold from launch
@@ -75,38 +115,80 @@ final class AppAudioModel {
         refresh()
     }
 
+    /// Refreshes now, or once the shortest gap has passed if one just ran, so a single change
+    /// shows at once and a burst costs one refresh.
+    func requestRefresh() {
+        guard !refreshPending else { return }
+        let wait = Self.refreshGap - Date.now.timeIntervalSince(lastRefresh)
+        guard wait > 0 else {
+            refresh()
+            return
+        }
+        refreshPending = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
+            MainActor.assumeIsolated {
+                self?.refreshPending = false
+                self?.refresh()
+            }
+        }
+    }
+
     /// Reads the processes again, updates the list and the routes.
     func refresh() {
         guard system.isSupported else { return }
-        let devices = outputs()
-        var groups: [String: (identity: AppIdentity, processes: [AudioProcess])] = [:]
+        lastRefresh = .now
+        var groups: [String: Group] = [:]
         for process in system.processes() {
-            guard let identity = system.identity(of: process) else { continue }
+            let identity = system.identity(of: process) ?? Self.otherAudio
             groups[identity.id, default: (identity, [])].processes.append(process)
         }
-        let ownAudio = Set(
-            groups.filter { Self.managesOwnAudio($0.value.processes, devices) }.map(\.key))
-        updateRoutes(groups, devices: devices, skipping: ownAudio)
-        let shown = groups.values.filter { group in
-            group.processes.contains(where: \.isPlaying) || pinned.contains(group.identity.id)
-                || AppAudioRules.needsRoute(setting(group.identity.id))
-        }
-        let listed = shown.map { group in
-            App(
-                id: group.identity.id, name: group.identity.name, bundleURL: group.identity.bundleURL,
-                isPlaying: group.processes.contains(where: \.isPlaying), isRunning: true,
-                setting: setting(group.identity.id), isPinned: pinned.contains(group.identity.id),
-                managesOwnAudio: ownAudio.contains(group.identity.id))
-        }
-        apps = AppAudioRules.ordered(listed, id: \.id, name: \.name, pinned: pinned)
-        updateTimer()
+        let listed = groups.values.compactMap(app)
+        let untouchable = Set(
+            groups.keys.filter { id in
+                let name = groups[id]?.identity.name ?? id
+                return hiddenApps[id] != nil
+                    || !Self.isControllable(AppAudioRules.kind(id: id, name: name), allowed: isCallAppAllowed(id))
+            })
+        updateRoutes(groups, devices: outputs(), skipping: untouchable)
+        apps = AppAudioRules.ordered(
+            listed, id: \.id, name: \.name, pinned: Set(pinned), arrangement: arrangement)
+        updateListening()
+    }
+
+    /// Sound no app owns, filed under one row.
+    private static var otherAudio: AppIdentity {
+        AppIdentity(
+            id: AppAudioRules.otherAudioID, name: String(localized: "Other Audio", bundle: .module), bundleURL: nil)
+    }
+
+    /// The row for `group`, or nil if it isn't shown.
+    private func app(_ group: Group) -> App? {
+        let id = group.identity.id
+        let isPlaying = group.processes.contains(where: \.isPlaying)
+        let isKept = isPlaying || pinned.contains(id) || AppAudioRules.needsRoute(setting(id))
+        guard hiddenApps[id] == nil else { return nil }
+        // Other Audio is many processes that come and go: shown only while it matters.
+        guard isKept || (!hidesInactiveApps && id != AppAudioRules.otherAudioID) else { return nil }
+        return App(
+            id: id, name: group.identity.name, bundleURL: group.identity.bundleURL, isPlaying: isPlaying,
+            isRunning: true, setting: setting(id), isPinned: pinned.contains(id),
+            kind: AppAudioRules.kind(id: id, name: group.identity.name), allowsControl: isCallAppAllowed(id))
+    }
+
+    private func isCallAppAllowed(_ id: String) -> Bool { callAppsAllowed.contains(id.lowercased()) }
+
+    private static func isControllable(_ kind: AppAudioKind, allowed: Bool) -> Bool {
+        kind == .normal || (kind == .callApp && allowed)
     }
 
     // MARK: - Changes
 
-    /// Sets `app`'s volume, 0...2.
-    func setVolume(_ volume: Double, app id: String) {
+    /// Sets `app`'s volume, 0...2 on the slider. A typed volume that brings the app back to
+    /// normal also hands its audio straight back, as Reset does; a drag through 100% keeps
+    /// the route, which would drop out if released mid-sound.
+    func setVolume(_ volume: Double, app id: String, typed: Bool = false) {
         change(id) { $0.volume = min(max(volume, 0), AppAudioRules.maximumVolume) }
+        if typed, setting(id) == .standard { routes.removeValue(forKey: id)?.route.stop() }
     }
 
     /// Mutes or unmutes `app`.
@@ -119,8 +201,10 @@ final class AppAudioModel {
         change(id) { $0.outputUID = uid }
     }
 
-    /// Puts `app` back to 100%, unmuted, on the default output.
+    /// Puts `app` back to 100%, unmuted, on the default output, and hands its audio straight
+    /// back to macOS.
     func reset(app id: String) {
+        routes.removeValue(forKey: id)?.route.stop()
         change(id) { $0 = .standard }
     }
 
@@ -131,17 +215,54 @@ final class AppAudioModel {
         refresh()
     }
 
+    /// Allows or stops volume control for call app `id`. Stopping hands its audio straight back;
+    /// its saved volume and output are kept for when it is allowed again.
+    func toggleCallAppControl(app id: String) {
+        let key = id.lowercased()
+        if callAppsAllowed.remove(key) == nil {
+            callAppsAllowed.insert(key)
+        } else {
+            routes.removeValue(forKey: id)?.route.stop()
+        }
+        defaults.set(callAppsAllowed.sorted(), forKey: Self.callAppsKey)
+        refresh()
+    }
+
+    /// Hides `app` from the list; it plays untouched, its settings kept, until shown again.
+    func hide(app id: String) {
+        hiddenApps[id] = apps.first { $0.id == id }?.name ?? id
+        defaults.set(hiddenApps, forKey: Self.hiddenKey)
+        routes.removeValue(forKey: id)?.route.stop()
+        refresh()
+    }
+
+    /// Lists `app` again, with its saved settings.
+    func show(app id: String) {
+        hiddenApps[id] = nil
+        defaults.set(hiddenApps, forKey: Self.hiddenKey)
+        refresh()
+    }
+
+    /// Moves `app` to `index` among the listed apps of its group (pinned or not).
+    func move(app id: String, to index: Int) {
+        let isPinned = pinned.contains(id)
+        let group = apps.filter { $0.isPinned == isPinned }.map(\.id)
+        guard group.contains(id) else { return }
+        arrangement = AppAudioRules.arrangement(arrangement, moving: id, to: index, among: group)
+        defaults.set(arrangement, forKey: Self.arrangementKey)
+        refresh()
+    }
+
     /// Stops every route, for when Gauge quits; the apps play as before.
     func stopAll() {
-        for route in routes.values { route.stop() }
+        for record in routes.values { record.route.stop() }
         routes = [:]
-        timer?.invalidate()
-        timer = nil
+        stopWatching()
         system.stopListening()
         isListening = false
     }
 
-    private func setting(_ id: String) -> AppAudioSetting { settings[id] ?? .standard }
+    func setting(_ id: String) -> AppAudioSetting { settings[id] ?? .standard }
 
     private func change(_ id: String, _ update: (inout AppAudioSetting) -> Void) {
         var setting = setting(id)
@@ -152,72 +273,29 @@ final class AppAudioModel {
         refresh()
     }
 
-    // MARK: - Routing
+    // MARK: - Listening
 
-    /// Whether every process of an app that is playing somewhere plays to its own device.
-    private static func managesOwnAudio(_ processes: [AudioProcess], _ devices: AppAudioOutputs) -> Bool {
-        let playing = processes.filter { !$0.outputDeviceIDs.isEmpty }
-        return !playing.isEmpty
-            && playing.allSatisfy {
-                AppAudioRules.managesOwnAudio(
-                    outputDeviceIDs: $0.outputDeviceIDs, listed: devices.transports, defaultID: devices.defaultID)
-            }
-    }
-
-    private func updateRoutes(
-        _ groups: [String: (identity: AppIdentity, processes: [AudioProcess])], devices: AppAudioOutputs,
-        skipping ownAudio: Set<String>
-    ) {
-        let connected = devices.connected
-        let defaultUID = devices.defaultUID
-        for id in routes.keys
-        where groups[id] == nil || !AppAudioRules.needsRoute(setting(id)) || ownAudio.contains(id) {
-            routes.removeValue(forKey: id)?.stop()
-        }
-        for (id, group) in groups {
-            let setting = setting(id)
-            guard AppAudioRules.needsRoute(setting), !failed.contains(id), !ownAudio.contains(id),
-                let output = AppAudioRules.output(for: setting, connected: connected, defaultUID: defaultUID)
-            else { continue }
-            let objects = group.processes.map(\.objectID).sorted()
-            let gain = AppAudioRules.gain(setting)
-            if let route = routes[id], route.processObjectIDs.sorted() == objects, route.outputUID == output {
-                route.setVolume(gain)
-                continue
-            }
-            routes.removeValue(forKey: id)?.stop()
-            do {
-                routes[id] = try system.route(processObjectIDs: objects, outputUID: output, volume: gain)
-            } catch {
-                failed.insert(id)
-                Self.logger.error(
-                    "Couldn't route \(id, privacy: .public): \(String(describing: error), privacy: .public)")
-            }
-        }
-        failedApps = groups.filter { failed.contains($0.key) }.map(\.value.identity.name).sorted()
-    }
-
-    /// Keeps the list current while the dropdown shows or any app is routed, and listens for
-    /// processes coming and going.
-    private func updateTimer() {
+    /// Follows Core Audio while the dropdown shows or any app is routed.
+    private func updateListening() {
         let active = isDetailOpen || !routes.isEmpty
         if active, !isListening {
             isListening = true
-            system.listen { [weak self] in self?.refresh() }
+            system.listen { [weak self] in self?.requestRefresh() }
+        } else if !active, isListening {
+            system.stopListening()
+            isListening = false
         }
-        if active, timer == nil {
-            let timer = Timer(timeInterval: Self.refreshInterval, repeats: true) { [weak self] _ in
-                MainActor.assumeIsolated { self?.refresh() }
-            }
-            RunLoop.main.add(timer, forMode: .common)
-            self.timer = timer
-        } else if !active {
-            timer?.invalidate()
-            timer = nil
-            if isListening {
-                system.stopListening()
-                isListening = false
-            }
+        updateWatching()
+    }
+
+    /// After sleep: routes get a fresh chance, the list is read again, and once more a moment
+    /// later, when devices have come back.
+    private func didWake() {
+        recovery = RouteRecovery()
+        for key in routes.keys { routes[key]?.lastFrames = nil }
+        refresh()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+            MainActor.assumeIsolated { self?.refresh() }
         }
     }
 }

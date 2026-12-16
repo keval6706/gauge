@@ -2,6 +2,7 @@ import AppKit
 import GaugeCore
 import GaugeUI
 import SwiftUI
+import SystemKit
 
 /// The output device in use, its volume and mute, and switching between outputs.
 ///
@@ -29,6 +30,11 @@ public final class SoundMonitor: Feature {
     let microphone: MicrophoneModel
     let appAudio: AppAudioModel
     let preferences: SoundPreferences
+    /// Device priority for outputs and for microphones.
+    let outputPriority: DevicePriorityModel
+    let inputPriority: DevicePriorityModel
+    private let hud = SoundHUD()
+    private let volumeKeys = VolumeKeySteps()
     /// The dropdown's sections and apps row, edited in Edit Dropdown.
     public let dropdownCustomization: DropdownCustomization?
 
@@ -36,6 +42,7 @@ public final class SoundMonitor: Feature {
     public convenience init() {
         self.init(hardware: SystemSoundHardware(), appSystem: SystemAppAudio(), preferences: SoundPreferences())
         appAudio.startIfNeeded()
+        updateVolumeKeys(prompting: false)
     }
 
     init(
@@ -55,7 +62,26 @@ public final class SoundMonitor: Feature {
         }
         self.preferences = preferences
         self.dropdownCustomization = SoundDropdown.customization(settings: settings)
+        outputPriority = DevicePriorityModel(scope: .output, defaults: defaults) { [weak hardware] uid in
+            try Self.select(uid, scope: .output, on: hardware)
+        }
+        inputPriority = DevicePriorityModel(scope: .input, defaults: defaults) { [weak hardware] uid in
+            try Self.select(uid, scope: .input, on: hardware)
+        }
         model.onHeadphonesDisconnected = { [weak self] in self?.headphonesDisconnected() }
+        model.onDevicesRead = { [weak self] devices, current in
+            self?.outputPriority.devicesRead(devices, currentUID: current)
+        }
+        microphone.onDevicesRead = { [weak self] devices, current in
+            self?.inputPriority.devicesRead(devices, currentUID: current)
+        }
+        preferences.onFinerVolumeStepsChanged = { [weak self] in self?.updateVolumeKeys(prompting: true) }
+        microphone.priorityDecides = { [weak self] in self?.inputPriority.isEnabled ?? false }
+        microphone.onMicMuteChanged = { [weak self] muted in
+            self?.hud.show(
+                symbol: muted ? "mic.slash.fill" : "mic.fill",
+                text: String(localized: muted ? "Mic Mute On" : "Mic Mute Off", bundle: .module))
+        }
     }
 
     /// Every Mac has an audio system.
@@ -108,7 +134,10 @@ public final class SoundMonitor: Feature {
     }
 
     public var settingsView: AnyView? {
-        AnyView(SoundSettingsView(preferences: preferences))
+        AnyView(
+            SoundSettingsView(
+                preferences: preferences, appAudio: appAudio, model: model, microphone: microphone,
+                outputPriority: outputPriority, inputPriority: inputPriority))
     }
 
     public var menuItems: [DropdownMenuItem] {
@@ -172,11 +201,28 @@ public final class SoundMonitor: Feature {
     func selectNextOutput() {
         // The model only follows changes while an item shows, so read the outputs first.
         model.refresh()
-        model.selectNextOutput()
+        model.selectNextOutput(cycle: preferences.cycleOutputs)
     }
 
     private func headphonesDisconnected() {
         guard preferences.lowersOnHeadphonesDisconnect else { return }
         model.lowerVolume(to: Float(preferences.disconnectVolume))
+    }
+
+    /// Starts or stops finer volume steps to match the setting; asks for Accessibility
+    /// permission when turned on without it.
+    func updateVolumeKeys(prompting: Bool) {
+        guard preferences.finerVolumeSteps else {
+            volumeKeys.stop()
+            preferences.volumeKeysNeedPermission = false
+            return
+        }
+        preferences.volumeKeysNeedPermission = !(VolumeKeySteps.isAllowed(prompting: prompting) && volumeKeys.start())
+    }
+
+    /// Makes the device with `uid` the default for `scope`.
+    private static func select(_ uid: String, scope: AudioScope, on hardware: (any SoundHardware)?) throws {
+        guard let hardware, let device = hardware.devices(scope).first(where: { $0.uid == uid }) else { return }
+        try hardware.setDefaultDevice(device.id, scope: scope)
     }
 }

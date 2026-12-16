@@ -6,6 +6,34 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-16
+
+### Added
+
+- App Volume lists every app with audio, not only ones playing. A Sound setting hides apps that aren't playing. Right-click an app to pin it or hide it; hidden apps can be shown again in Sound settings. Drag apps into your own order. An Other Audio row shows sound that no app owns.
+- Click an app's percent to type its volume. Scroll or swipe up and down over a volume slider to change it.
+- Discord and Teams are left alone unless you turn on Allow Volume Control on their page.
+- Next Sound Output can move only between the outputs you tick in Sound settings.
+- Priority lists for outputs and microphones: when a device connects or disconnects, the first connected one in the list is used.
+- Sound effects, such as alerts, can play through a different output.
+- Clicking a microphone makes it preferred, and Gauge switches back to it when macOS changes the input.
+- Mic Mute shows Mic Mute On or Off on screen, stays on after a relaunch, and warns when an input won't go silent. An option lets a call app's own unmute button turn it off.
+- Finer volume key steps (needs Accessibility permission).
+- A volume slider for monitor speakers that macOS can't control, on Apple silicon.
+
+### Changed
+
+- App volume follows a curve that sounds even: 50% is clearly quieter, and 200% is a real boost. Boosted audio is kept clean by turning down only the loud peaks.
+- Outputs with more than two channels keep every channel, and apps no longer play quieter on them. A one-channel output gets both sides.
+- The app list follows changes as they happen. Reset only shows when an app has been changed.
+- Setting the output to 0% also mutes it. When headphones reconnect, the speakers get their volume back.
+
+### Fixed
+
+- An app's audio is rebuilt after sleep, a format change or a stuck stream. If that keeps failing, the app plays untouched rather than going silent.
+- Dragging an app's volume through 100% no longer cuts the sound.
+- If an app's chosen output is unplugged, its page says it plays through the default until that output is back.
+
 ## [1.4.0] - 2026-12-16
 
 ### Added
@@ -205,7 +233,8 @@ The first stable release. It has everything in the 1.0.0 betas below.
 - Temperature unit (Celsius or Fahrenheit) in Settings → General.
 - Added: Sparkle 2.10.1 update checks with consent on second launch; Settings → General → Updates; release workflow producing an unsigned .dmg and an EdDSA-signed appcast.
 
-[Unreleased]: https://github.com/keval6706/gauge/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/keval6706/gauge/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/keval6706/gauge/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/keval6706/gauge/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/keval6706/gauge/compare/v1.2.3...v1.3.0
 [1.2.3]: https://github.com/keval6706/gauge/compare/v1.2.2...v1.2.3
