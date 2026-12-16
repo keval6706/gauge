@@ -55,47 +55,35 @@ struct SoundDetailView: View {
     }
 }
 
-/// The volume slider with a mute button, or why the volume can't be set here.
+/// The output's volume as a Control Center slider; click the speaker to mute.
 struct SoundVolumeTile: View {
     let model: SoundModel
-    /// The slider's value while it is dragged, so the thumb doesn't jump back between reads.
+    /// The slider's value while it is dragged, so the knob doesn't jump back between reads.
     @State private var dragged: Double?
 
     var body: some View {
-        Tile(title: LocalizedStringResource("Volume", bundle: .soundFeature)) {
+        Tile(
+            title: LocalizedStringResource("Volume", bundle: .soundFeature),
+            qualifier: model.isMuted ? String(localized: "Muted", bundle: .module) : nil
+        ) {
             if model.canSetVolume {
-                HStack(spacing: 8) {
-                    Button {
-                        model.toggleMute()
-                    } label: {
-                        Image(systemName: SoundRules.speakerSymbol(volume: model.volume, isMuted: model.isMuted))
-                            .frame(width: 20)
-                    }
-                    .buttonStyle(.borderless)
-                    .disabled(!model.canMute)
-                    .help(Text(model.isMuted ? "Unmute" : "Mute", bundle: .module))
-                    .accessibilityLabel(Text(model.isMuted ? "Unmute" : "Mute", bundle: .module))
-                    Slider(value: sliderValue, in: 0...1) { editing in
-                        if !editing { dragged = nil }
-                    }
-                    .accessibilityLabel(Text("Volume", bundle: .module))
-                    Text(verbatim: Formatters.percent(dragged ?? Double(model.volume ?? 0)))
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                        .frame(minWidth: 40, alignment: .trailing)
-                }
+                SoundSlider(
+                    value: volume, symbol: SoundRules.speakerSymbol(volume: model.volume, isMuted: model.isMuted),
+                    isDimmed: model.isMuted, label: Text("Volume", bundle: .module),
+                    onSymbolTap: model.canMute ? { model.toggleMute() } : nil,
+                    onEditingChanged: { editing in if !editing { dragged = nil } })
             } else {
                 Text(
-                    model.current == nil
-                        ? "No output device." : "This device's volume is set on the device itself.",
+                    model.current == nil ? "No output device." : "This device's volume is set on the device itself.",
                     bundle: .module
                 )
+                .font(.callout)
                 .foregroundStyle(.secondary)
             }
         }
     }
 
-    private var sliderValue: Binding<Double> {
+    private var volume: Binding<Double> {
         Binding(
             get: { dragged ?? Double(model.volume ?? 0) },
             set: { value in
@@ -105,46 +93,27 @@ struct SoundVolumeTile: View {
     }
 }
 
-/// The outputs, with a check on the one in use; click one to play through it.
+/// The outputs; the one in use is filled. Click one to play through it.
 struct SoundOutputsTile: View {
     let model: SoundModel
 
     var body: some View {
-        Tile(title: LocalizedStringResource("Output Device", bundle: .soundFeature)) {
+        Tile(title: LocalizedStringResource("Output", bundle: .soundFeature)) {
             if model.outputs.isEmpty {
-                Text("No output devices.", bundle: .module).foregroundStyle(.secondary)
+                Text("No output devices.", bundle: .module).font(.callout).foregroundStyle(.secondary)
             } else {
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 1) {
                     ForEach(model.outputs) { device in
-                        row(device)
+                        let isCurrent = device.uid == model.current?.uid
+                        SoundDeviceRow(
+                            device: device,
+                            symbol: SoundRules.deviceSymbol(
+                                device, isHeadphones: isCurrent && model.isCurrentHeadphones),
+                            isSelected: isCurrent
+                        ) { model.select(device) }
                     }
                 }
             }
         }
-    }
-
-    private func row(_ device: AudioDevice) -> some View {
-        let isCurrent = device.uid == model.current?.uid
-        let isHeadphones = isCurrent && model.isCurrentHeadphones
-        return Button {
-            model.select(device)
-        } label: {
-            HStack(spacing: 8) {
-                Image(systemName: SoundRules.deviceSymbol(device, isHeadphones: isHeadphones))
-                    .frame(width: 18)
-                    .foregroundStyle(.secondary)
-                Text(verbatim: device.name)
-                    .lineLimit(1)
-                Spacer(minLength: 8)
-                if isCurrent {
-                    Image(systemName: "checkmark")
-                        .foregroundStyle(Color.accentColor)
-                }
-            }
-            .contentShape(.rect)
-            .padding(.vertical, 3)
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(isCurrent ? [.isSelected] : [])
     }
 }
