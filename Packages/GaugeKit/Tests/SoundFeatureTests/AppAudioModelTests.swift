@@ -209,5 +209,9 @@ struct AppAudioModelTests {
         #expect(AppAudioRules.gain(AppAudioSetting(volume: 0.7, isMuted: true)) == 0)
         #expect(AppAudioRules.isBoosted(1.4))
         #expect(!AppAudioRules.isBoosted(1))
+        let english = Locale(identifier: "en_US")
+        #expect(AppAudioRules.percentText(1.4, locale: english) == "140%")
+        #expect(AppAudioRules.percentText(0.65, locale: english) == "65%")
+        #expect(AppAudioRules.percentText(9, locale: english) == "200%")
     }
 }

@@ -35,6 +35,12 @@ enum AppAudioRules {
         return defaultUID
     }
 
+    /// `volume` as a whole percent, past 100% too: "140%".
+    static func percentText(_ volume: Double, locale: Locale = .autoupdatingCurrent) -> String {
+        let clamped = min(max(volume.isFinite ? volume : 0, 0), maximumVolume)
+        return clamped.formatted(.percent.precision(.fractionLength(0)).locale(locale))
+    }
+
     /// Whether `volume` is a boost past 100%.
     static func isBoosted(_ volume: Double) -> Bool { volume > 1.005 }
 
