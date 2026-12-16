@@ -5,6 +5,7 @@ import GaugeUI
 import MemoryFeature
 import NetworkFeature
 import SensorsFeature
+import SoundFeature
 
 /// The one list of features the app hosts.
 ///
@@ -14,6 +15,9 @@ import SensorsFeature
 public enum FeatureRegistry {
     /// Creates one instance of every feature, in menu bar order.
     @MainActor public static func makeAll() -> [any Feature] {
-        [CPUMonitor(), MemoryMonitor(), SensorsMonitor(), NetworkMonitor(), DiskMonitor(), BatteryMonitor()]
+        [
+            CPUMonitor(), MemoryMonitor(), SensorsMonitor(), NetworkMonitor(), DiskMonitor(), BatteryMonitor(),
+            SoundMonitor(),
+        ]
     }
 }

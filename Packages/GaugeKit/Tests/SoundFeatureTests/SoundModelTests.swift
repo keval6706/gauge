@@ -1,0 +1,198 @@
+import CoreAudio
+import Foundation
+import GaugeCore
+import SystemKit
+import Testing
+
+@testable import SoundFeature
+
+/// An audio system held in memory: devices, the defaults, volumes and mutes on each side.
+@MainActor
+final class FakeSoundHardware: SoundHardware {
+    var outputs: [AudioDevice]
+    var inputs: [AudioDevice] = []
+    var defaultID: AudioObjectID?
+    var defaultInputID: AudioObjectID?
+    var volumes: [AudioObjectID: Float] = [:]
+    var mutes: [AudioObjectID: Bool] = [:]
+    var inputVolumes: [AudioObjectID: Float] = [:]
+    var inputMutes: [AudioObjectID: Bool] = [:]
+    var headphones: Set<AudioObjectID> = []
+    private(set) var observedOutputs: [AudioObjectID?] = []
+    private var observers: [String: @MainActor () -> Void] = [:]
+
+    init(outputs: [AudioDevice], defaultID: AudioObjectID?) {
+        self.outputs = outputs
+        self.defaultID = defaultID
+    }
+
+    func devices(_ scope: AudioScope) -> [AudioDevice] { scope == .output ? outputs : inputs }
+    func defaultDevice(_ scope: AudioScope) -> AudioObjectID? { scope == .output ? defaultID : defaultInputID }
+
+    func setDefaultDevice(_ id: AudioObjectID, scope: AudioScope) throws {
+        if scope == .output { defaultID = id } else { defaultInputID = id }
+    }
+
+    func volume(_ id: AudioObjectID, scope: AudioScope) -> Float? {
+        scope == .output ? volumes[id] : inputVolumes[id]
+    }
+
+    func setVolume(_ volume: Float, _ id: AudioObjectID, scope: AudioScope) throws {
+        if scope == .output { volumes[id] = volume } else { inputVolumes[id] = volume }
+    }
+
+    func isMuted(_ id: AudioObjectID, scope: AudioScope) -> Bool? {
+        scope == .output ? mutes[id] : inputMutes[id]
+    }
+
+    func setMuted(_ muted: Bool, _ id: AudioObjectID, scope: AudioScope) throws {
+        if scope == .output { mutes[id] = muted } else { inputMutes[id] = muted }
+    }
+
+    func canSetVolume(_ id: AudioObjectID, scope: AudioScope) -> Bool { volume(id, scope: scope) != nil }
+    func canMute(_ id: AudioObjectID, scope: AudioScope) -> Bool { isMuted(id, scope: scope) != nil }
+    func isHeadphones(_ device: AudioDevice) -> Bool { headphones.contains(device.id) }
+
+    func observe(key: String, device: AudioObjectID?, scope: AudioScope, onChange: @escaping @MainActor () -> Void) {
+        if scope == .output { observedOutputs.append(device) }
+        observers[key] = onChange
+    }
+
+    func stopObserving(key: String) { observers[key] = nil }
+
+    /// What Core Audio does when something changes outside Gauge.
+    func report() {
+        for observer in observers.values { observer() }
+    }
+}
+
+/// Pins the model: it reads and follows the system, switches outputs, sets volume and mute,
+/// and lowers the volume when headphones disconnect.
+@MainActor
+struct SoundModelTests {
+    private let speakers = device(1, "Speakers", transport: .builtIn)
+    private let airPods = device(3, "AirPods", transport: .bluetooth)
+
+    private func hardware() -> FakeSoundHardware {
+        let hardware = FakeSoundHardware(outputs: [speakers, airPods], defaultID: 1)
+        hardware.volumes = [1: 0.5, 3: 0.8]
+        hardware.mutes = [1: false, 3: false]
+        hardware.headphones = [3]
+        return hardware
+    }
+
+    @Test func readsTheCurrentOutput() {
+        let model = SoundModel(hardware: hardware())
+        model.start()
+        #expect(model.current == speakers)
+        #expect(model.volume == 0.5)
+        #expect(model.canSetVolume)
+        #expect(model.outputs == [speakers, airPods])
+    }
+
+    @Test func followsChangesMadeElsewhere() {
+        let hardware = hardware()
+        let model = SoundModel(hardware: hardware)
+        model.start()
+        hardware.volumes[1] = 0.1
+        hardware.report()
+        #expect(model.volume == 0.1)
+        hardware.defaultID = 3
+        hardware.report()
+        #expect(model.current == airPods)
+        #expect(hardware.observedOutputs == [1, 3])
+    }
+
+    @Test func stoppingStopsFollowing() {
+        let hardware = hardware()
+        let model = SoundModel(hardware: hardware)
+        model.start()
+        model.stop()
+        hardware.volumes[1] = 0.1
+        hardware.report()
+        #expect(model.volume == 0.5)
+    }
+
+    @Test func switchesToTheNextOutput() {
+        let hardware = hardware()
+        let model = SoundModel(hardware: hardware)
+        model.start()
+        model.selectNextOutput()
+        #expect(hardware.defaultID == 3)
+        #expect(model.current == airPods)
+    }
+
+    @Test func settingTheVolumeUnmutes() {
+        let hardware = hardware()
+        hardware.mutes[1] = true
+        let model = SoundModel(hardware: hardware)
+        model.start()
+        model.setVolume(0.3)
+        #expect(hardware.volumes[1] == 0.3)
+        #expect(hardware.mutes[1] == false)
+    }
+
+    @Test func togglesMute() {
+        let hardware = hardware()
+        let model = SoundModel(hardware: hardware)
+        model.start()
+        model.toggleMute()
+        #expect(model.isMuted)
+        model.toggleMute()
+        #expect(!model.isMuted)
+    }
+
+    @Test func aDeviceWithoutVolumeControlShowsNoVolume() {
+        let hardware = hardware()
+        hardware.volumes[1] = nil
+        let model = SoundModel(hardware: hardware)
+        model.start()
+        #expect(model.volume == nil)
+        #expect(!model.canSetVolume)
+        model.setVolume(0.4)
+        #expect(hardware.volumes[1] == nil)
+    }
+
+    @Test func headphonesDisconnectingLowersTheVolumeWhenTurnedOn() throws {
+        let hardware = hardware()
+        hardware.defaultID = 3
+        let preferences = SoundPreferences(defaults: try #require(UserDefaults(suiteName: #function)))
+        preferences.lowersOnHeadphonesDisconnect = true
+        preferences.disconnectVolume = 0.25
+        hardware.volumes[1] = 0.9
+        let monitor = SoundMonitor(hardware: hardware, preferences: preferences, settings: SettingsStore())
+        monitor.model.start()
+        // The AirPods turn off: they leave the list and macOS falls back to the speakers.
+        hardware.outputs = [speakers]
+        hardware.defaultID = 1
+        hardware.report()
+        #expect(hardware.volumes[1] == 0.25)
+    }
+
+    @Test func headphonesDisconnectingLeavesTheVolumeWhenOff() throws {
+        let hardware = hardware()
+        hardware.defaultID = 3
+        let preferences = SoundPreferences(defaults: try #require(UserDefaults(suiteName: #function)))
+        preferences.lowersOnHeadphonesDisconnect = false
+        hardware.volumes[1] = 0.9
+        let monitor = SoundMonitor(hardware: hardware, preferences: preferences, settings: SettingsStore())
+        monitor.model.start()
+        hardware.outputs = [speakers]
+        hardware.defaultID = 1
+        hardware.report()
+        #expect(hardware.volumes[1] == 0.9)
+    }
+
+    @Test func theMenuBarShowsThePercentAndMute() {
+        let hardware = hardware()
+        let model = SoundModel(hardware: hardware)
+        model.start()
+        var reading = SoundMonitor.menuBarReading(model)
+        #expect(reading.valueText == Formatters.percent(0.5))
+        #expect(reading.symbolName == "speaker.wave.2.fill")
+        model.toggleMute()
+        reading = SoundMonitor.menuBarReading(model)
+        #expect(reading.symbolName == "speaker.slash.fill")
+        #expect(reading.fraction == 0)
+    }
+}

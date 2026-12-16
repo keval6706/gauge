@@ -1,0 +1,182 @@
+import AppKit
+import GaugeCore
+import GaugeUI
+import SwiftUI
+
+/// The output device in use, its volume and mute, and switching between outputs.
+///
+/// Unlike the other modules it doesn't sample on the shared timer: Core Audio reports every
+/// change, so the model follows those while the module is started.
+public final class SoundMonitor: Feature {
+    /// Stable identifier, `"sound"`.
+    public static let id: FeatureID = "sound"
+    /// User-visible name.
+    public static let displayName = LocalizedStringResource("Sound", bundle: .soundFeature)
+    /// SF Symbol shown in Settings.
+    public static let symbolName = "speaker.wave.2.fill"
+
+    /// The Volume item's id.
+    static let volumeItemID = "sound.volume"
+    /// Bundle identifier of Audio MIDI Setup, in the dropdown's apps row by default.
+    static let audioMIDISetupBundleID = "com.apple.audio.AudioMIDISetup"
+    static let soundSettingsURL =
+        URL(string: "x-apple.systempreferences:com.apple.Sound-Settings.extension")
+        ?? URL(fileURLWithPath: "/System/Applications/System Settings.app")
+
+    private static let logger = Log.logger(category: "sound")
+
+    let model: SoundModel
+    let microphone: MicrophoneModel
+    let appAudio: AppAudioModel
+    let preferences: SoundPreferences
+    /// The dropdown's sections and apps row, edited in Edit Dropdown.
+    public let dropdownCustomization: DropdownCustomization?
+
+    /// Creates the feature on the real audio system.
+    public convenience init() {
+        self.init(hardware: SystemSoundHardware(), appSystem: SystemAppAudio(), preferences: SoundPreferences())
+        appAudio.startIfNeeded()
+    }
+
+    init(
+        hardware: any SoundHardware, appSystem: any AppAudioSystem = NoAppAudio(), preferences: SoundPreferences,
+        settings: SettingsStore = SettingsStore(), defaults: UserDefaults = .standard
+    ) {
+        self.model = SoundModel(hardware: hardware)
+        self.microphone = MicrophoneModel(hardware: hardware, defaults: defaults)
+        self.appAudio = AppAudioModel(system: appSystem, defaults: defaults) { [weak hardware] in
+            guard let hardware else { return AppAudioOutputs() }
+            let outputs = hardware.devices(.output)
+            let defaultID = hardware.defaultDevice(.output)
+            return AppAudioOutputs(
+                connected: Set(outputs.map(\.uid)), defaultUID: outputs.first { $0.id == defaultID }?.uid,
+                defaultID: defaultID,
+                transports: Dictionary(outputs.map { ($0.id, $0.transport) }, uniquingKeysWith: { first, _ in first }))
+        }
+        self.preferences = preferences
+        self.dropdownCustomization = SoundDropdown.customization(settings: settings)
+        model.onHeadphonesDisconnected = { [weak self] in self?.headphonesDisconnected() }
+    }
+
+    /// Every Mac has an audio system.
+    public var isAvailable: Bool { true }
+
+    /// The Volume item, off until added.
+    public var menuBarItems: [MenuBarItem] {
+        let volume = MenuBarItem(
+            id: Self.volumeItemID, title: LocalizedStringResource("Volume", bundle: .soundFeature),
+            caption: Self.displayName,
+            summary: LocalizedStringResource("The volume of the output in use.", bundle: .soundFeature),
+            symbolName: Self.symbolName, tint: .pink, defaultEnabled: false,
+            supportedStyles: [.value, .labelValue, .bar, .ring],
+            reading: { [model] in Self.menuBarReading(model) })
+        let mic = MenuBarItem(
+            id: Self.micItemID, title: LocalizedStringResource("Microphone", bundle: .soundFeature),
+            caption: LocalizedStringResource("Mic", bundle: .soundFeature),
+            summary: LocalizedStringResource("Shows when Mic Mute is on.", bundle: .soundFeature),
+            symbolName: "mic.fill", tint: .orange, defaultEnabled: false, supportedStyles: [.value],
+            reading: { [microphone] in Self.micReading(microphone) })
+        return [volume, mic]
+    }
+
+    /// The Microphone item's id.
+    static let micItemID = "sound.mic"
+
+    /// A microphone, crossed out while Mic Mute is on; the symbol alone, read as on or muted.
+    static func micReading(_ microphone: MicrophoneModel) -> MenuBarReading {
+        let muted = microphone.isMicMuted
+        return MenuBarReading(
+            valueText: String(localized: muted ? "Muted" : "On", bundle: .module), fraction: nil, warningValue: nil,
+            symbolName: muted ? "mic.slash.fill" : "mic.fill", valueLayout: .symbolOnly)
+    }
+
+    /// The volume as a percent, with a speaker that shows it and mute.
+    static func menuBarReading(_ model: SoundModel) -> MenuBarReading {
+        let volume = model.volume
+        let shown = model.isMuted ? 0 : volume
+        return MenuBarReading(
+            valueText: volume.map { Formatters.percent(Double($0)) }, fraction: shown.map(Double.init),
+            warningValue: nil, symbolName: SoundRules.speakerSymbol(volume: volume, isMuted: model.isMuted),
+            spokenStatus: model.isMuted ? String(localized: "muted", bundle: .module) : nil,
+            reservedValueTexts: [Formatters.percent(1)])
+    }
+
+    public var detailView: AnyView {
+        AnyView(
+            SoundDetailView(
+                model: model, microphone: microphone, appAudio: appAudio, customization: dropdownCustomization))
+    }
+
+    public var settingsView: AnyView? {
+        AnyView(SoundSettingsView(preferences: preferences))
+    }
+
+    public var menuItems: [DropdownMenuItem] {
+        let openSettings = DropdownMenuItem(
+            id: "soundSettings", title: LocalizedStringResource("Open Sound Settings…", bundle: .soundFeature)
+        ) {
+            if !NSWorkspace.shared.open(Self.soundSettingsURL) {
+                Self.logger.error("Couldn't open Sound Settings")
+            }
+        }
+        return [openSettings]
+    }
+
+    /// Next Sound Output: switches to the next output, wrapping round.
+    public var shortcuts: [FeatureShortcut] {
+        let nextOutput = FeatureShortcut(
+            id: Self.nextOutputShortcutID, title: LocalizedStringResource("Next Sound Output", bundle: .soundFeature)
+        ) { [weak self] in self?.selectNextOutput() }
+        let micMute = FeatureShortcut(
+            id: Self.micMuteShortcutID, title: LocalizedStringResource("Mic Mute", bundle: .soundFeature)
+        ) { [weak self] in self?.toggleMicMute() }
+        return [nextOutput, micMute]
+    }
+
+    /// The Mic Mute shortcut's saved name.
+    static let micMuteShortcutID = "sound.micMute"
+
+    /// The Next Sound Output shortcut's saved name.
+    static let nextOutputShortcutID = "sound.nextOutput"
+
+    /// Sound records no history.
+    public func historyValues() -> [HistoryValue] { [] }
+
+    /// Starts following the audio system; the shared timer isn't used.
+    public func start(sampler: Sampler) {
+        model.start()
+        microphone.start()
+    }
+
+    public func stop() {
+        model.stop()
+        microphone.stop()
+    }
+
+    public func detailDidOpen() {
+        model.refresh()
+        microphone.refresh()
+        appAudio.setDetailOpen(true)
+    }
+
+    /// Turns Mic Mute on or off, for its shortcut and the dropdown.
+    func toggleMicMute() {
+        microphone.toggleMicMute()
+    }
+
+    public func detailDidClose() {
+        appAudio.setDetailOpen(false)
+    }
+
+    /// Switches to the next output, for the Next Output shortcut.
+    func selectNextOutput() {
+        // The model only follows changes while an item shows, so read the outputs first.
+        model.refresh()
+        model.selectNextOutput()
+    }
+
+    private func headphonesDisconnected() {
+        guard preferences.lowersOnHeadphonesDisconnect else { return }
+        model.lowerVolume(to: Float(preferences.disconnectVolume))
+    }
+}

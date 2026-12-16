@@ -90,3 +90,13 @@ The public `IOHIDEventSystemClientCreateSimpleClient` was tried as a replacement
 ## Probing
 
 `swift run --package-path Packages/GaugeKit sensor-probe` lists SMC keys with their type and value, and `--hid` lists the HID temperature sensors.
+
+## responsibility_get_pid_responsible_for_pid (private)
+
+**What.** A `libsystem` function that returns the process macOS holds responsible for another one: the app for its helpers and XPC services. Activity Monitor groups processes the same way.
+
+**Why.** The Sound mixer lists apps playing audio, but much audio plays from helpers: Chrome's audio service, and the WebKit processes that work for Safari, Mail or an app's web view. Some of these aren't running applications and don't sit inside their app's bundle, so neither `NSRunningApplication` nor the executable's path says whose they are.
+
+**Where.** `Packages/GaugeKit/Sources/SystemKit/Audio/ProcessOwner.swift` (`ProcessOwner.responsiblePID(for:)`) looks the symbol up with `dlsym` at first use; `SystemAppAudio.identity(of:)` in the Sound module is the only caller.
+
+**If Apple removes or changes it.** `dlsym` finds nothing and `responsiblePID(for:)` returns nil, so the mixer falls back to the app around the helper's executable and to bundle-id prefixes. Chrome's helpers still resolve that way; WebKit processes would then be listed under their own name.
