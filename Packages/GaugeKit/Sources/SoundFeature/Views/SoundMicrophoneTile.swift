@@ -35,23 +35,20 @@ struct SoundMicrophoneTile: View {
 
     @ViewBuilder private var level: some View {
         let symbol = microphone.isMicMuted ? "mic.slash.fill" : "mic.fill"
-        if microphone.canSetVolume {
-            SoundSlider(
-                value: levelBinding, symbol: symbol, isDimmed: microphone.isMicMuted,
-                label: Text("Input level", bundle: .module), onSymbolTap: { microphone.toggleMicMute() },
-                onEditingChanged: { editing in if !editing { dragged = nil } })
-        } else {
-            Button {
+        let label = Text(microphone.isMicMuted ? "Turn Off Mic Mute" : "Mic Mute", bundle: .module)
+        HStack(spacing: 8) {
+            SoundRoundButton(symbol: symbol, isActive: microphone.isMicMuted, label: label) {
                 microphone.toggleMicMute()
-            } label: {
-                Label {
-                    Text(microphone.isMicMuted ? "Turn Off Mic Mute" : "Mic Mute", bundle: .module)
-                } icon: {
-                    Image(systemName: symbol)
-                }
-                .frame(maxWidth: .infinity)
             }
-            .controlSize(.large)
+            if microphone.canSetVolume {
+                SoundSlider(
+                    value: levelBinding, isDimmed: microphone.isMicMuted, label: Text("Input level", bundle: .module),
+                    onEditingChanged: { editing in if !editing { dragged = nil } })
+            } else {
+                Text("This input's level is set on the device itself.", bundle: .module)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
         }
     }
 
