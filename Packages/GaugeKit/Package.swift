@@ -45,8 +45,9 @@ let package = Package(
         .target(
             name: "CPrivateHID",
             linkerSettings: [.linkedFramework("IOKit")]),
+        .target(name: "CAtomicFloat"),
         .target(
-            name: "SystemKit", dependencies: ["CPrivateHID"],
+            name: "SystemKit", dependencies: ["CPrivateHID", "CAtomicFloat"],
             linkerSettings: [
                 .linkedFramework("SystemConfiguration"), .linkedFramework("CoreWLAN"),
                 .linkedFramework("DiskArbitration"), .linkedFramework("CoreAudio"),
