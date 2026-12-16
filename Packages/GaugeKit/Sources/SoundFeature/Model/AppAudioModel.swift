@@ -20,6 +20,9 @@ final class AppAudioModel {
         let isRunning: Bool
         let setting: AppAudioSetting
         let isPinned: Bool
+        /// Whether the app plays through a device of its own (a call's echo cancellation, a
+        /// virtual device), so Gauge leaves it alone.
+        var managesOwnAudio = false
     }
 
     private static let logger = Log.logger(category: "sound")
@@ -39,7 +42,7 @@ final class AppAudioModel {
 
     @ObservationIgnored private let system: any AppAudioSystem
     @ObservationIgnored private let defaults: UserDefaults
-    @ObservationIgnored private let outputs: @MainActor () -> (connected: Set<String>, defaultUID: String?)
+    @ObservationIgnored private let outputs: @MainActor () -> AppAudioOutputs
     @ObservationIgnored private var settings: [String: AppAudioSetting]
     @ObservationIgnored private var pinned: [String]
     @ObservationIgnored private var routes: [String: any AppAudioRoute] = [:]
@@ -50,7 +53,7 @@ final class AppAudioModel {
 
     init(
         system: any AppAudioSystem, defaults: UserDefaults = .standard,
-        outputs: @escaping @MainActor () -> (connected: Set<String>, defaultUID: String?)
+        outputs: @escaping @MainActor () -> AppAudioOutputs
     ) {
         self.system = system
         self.defaults = defaults
@@ -75,12 +78,15 @@ final class AppAudioModel {
     /// Reads the processes again, updates the list and the routes.
     func refresh() {
         guard system.isSupported else { return }
+        let devices = outputs()
         var groups: [String: (identity: AppIdentity, processes: [AudioProcess])] = [:]
         for process in system.processes() {
             guard let identity = system.identity(of: process) else { continue }
             groups[identity.id, default: (identity, [])].processes.append(process)
         }
-        updateRoutes(groups)
+        let ownAudio = Set(
+            groups.filter { Self.managesOwnAudio($0.value.processes, devices) }.map(\.key))
+        updateRoutes(groups, devices: devices, skipping: ownAudio)
         let shown = groups.values.filter { group in
             group.processes.contains(where: \.isPlaying) || pinned.contains(group.identity.id)
                 || AppAudioRules.needsRoute(setting(group.identity.id))
@@ -89,7 +95,8 @@ final class AppAudioModel {
             App(
                 id: group.identity.id, name: group.identity.name, bundleURL: group.identity.bundleURL,
                 isPlaying: group.processes.contains(where: \.isPlaying), isRunning: true,
-                setting: setting(group.identity.id), isPinned: pinned.contains(group.identity.id))
+                setting: setting(group.identity.id), isPinned: pinned.contains(group.identity.id),
+                managesOwnAudio: ownAudio.contains(group.identity.id))
         }
         apps = AppAudioRules.ordered(listed, id: \.id, name: \.name, pinned: pinned)
         updateTimer()
@@ -147,14 +154,29 @@ final class AppAudioModel {
 
     // MARK: - Routing
 
-    private func updateRoutes(_ groups: [String: (identity: AppIdentity, processes: [AudioProcess])]) {
-        let (connected, defaultUID) = outputs()
-        for id in routes.keys where groups[id] == nil || !AppAudioRules.needsRoute(setting(id)) {
+    /// Whether every process of an app that is playing somewhere plays to its own device.
+    private static func managesOwnAudio(_ processes: [AudioProcess], _ devices: AppAudioOutputs) -> Bool {
+        let playing = processes.filter { !$0.outputDeviceIDs.isEmpty }
+        return !playing.isEmpty
+            && playing.allSatisfy {
+                AppAudioRules.managesOwnAudio(
+                    outputDeviceIDs: $0.outputDeviceIDs, listed: devices.transports, defaultID: devices.defaultID)
+            }
+    }
+
+    private func updateRoutes(
+        _ groups: [String: (identity: AppIdentity, processes: [AudioProcess])], devices: AppAudioOutputs,
+        skipping ownAudio: Set<String>
+    ) {
+        let connected = devices.connected
+        let defaultUID = devices.defaultUID
+        for id in routes.keys
+        where groups[id] == nil || !AppAudioRules.needsRoute(setting(id)) || ownAudio.contains(id) {
             routes.removeValue(forKey: id)?.stop()
         }
         for (id, group) in groups {
             let setting = setting(id)
-            guard AppAudioRules.needsRoute(setting), !failed.contains(id),
+            guard AppAudioRules.needsRoute(setting), !failed.contains(id), !ownAudio.contains(id),
                 let output = AppAudioRules.output(for: setting, connected: connected, defaultUID: defaultUID)
             else { continue }
             let objects = group.processes.map(\.objectID).sorted()
@@ -198,4 +220,17 @@ final class AppAudioModel {
             }
         }
     }
+}
+
+/// The outputs as the mixer needs them: which are connected, which is the default, and how
+/// each listed device connects.
+struct AppAudioOutputs: Equatable {
+    /// The connected outputs' uids.
+    var connected: Set<String> = []
+    /// The default output's uid.
+    var defaultUID: String?
+    /// The default output's id.
+    var defaultID: AudioObjectID?
+    /// Every listed device's transport, by id.
+    var transports: [AudioObjectID: AudioTransport] = [:]
 }

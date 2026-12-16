@@ -49,10 +49,14 @@ final class FakeAppAudio: AppAudioSystem {
     func listen(_ handler: @escaping @MainActor () -> Void) {}
     func stopListening() {}
 
-    func add(_ objectID: AudioObjectID, app id: String, name: String, playing: Bool = true) {
+    func add(
+        _ objectID: AudioObjectID, app id: String, name: String, playing: Bool = true, devices: [AudioObjectID] = []
+    ) {
         running.append(
             (
-                AudioProcess(objectID: objectID, pid: pid_t(objectID), bundleID: id, isPlaying: playing),
+                AudioProcess(
+                    objectID: objectID, pid: pid_t(objectID), bundleID: id, isPlaying: playing,
+                    outputDeviceIDs: devices),
                 AppIdentity(id: id, name: name, bundleURL: nil)
             ))
     }
@@ -69,7 +73,11 @@ struct AppAudioModelTests {
     private func model(_ system: FakeAppAudio, _ defaults: UserDefaults, defaultUID: String? = "speakers")
         -> AppAudioModel
     {
-        AppAudioModel(system: system, defaults: defaults) { (["speakers", "airpods"], defaultUID) }
+        AppAudioModel(system: system, defaults: defaults) {
+            AppAudioOutputs(
+                connected: ["speakers", "airpods"], defaultUID: defaultUID, defaultID: 100,
+                transports: [100: .builtIn, 101: .bluetooth, 102: .virtual])
+        }
     }
 
     private func system() -> FakeAppAudio {
@@ -200,6 +208,37 @@ struct AppAudioModelTests {
         model.setVolume(0.5, app: "com.spotify.client")
         #expect(model.apps.isEmpty)
         #expect(system.routes.isEmpty)
+    }
+
+    /// An app playing through a device of its own (a call's voice processing device, which the
+    /// device list doesn't show) is listed as managing its own audio, and never routed.
+    @Test func anAppOnItsOwnDeviceIsLeftAlone() throws {
+        let system = system()
+        system.add(7, app: "us.zoom.xos", name: "zoom.us", devices: [999])
+        let model = model(system, try defaults())
+        model.setVolume(0.5, app: "us.zoom.xos")
+        #expect(model.apps.first { $0.id == "us.zoom.xos" }?.managesOwnAudio == true)
+        #expect(system.live.isEmpty)
+    }
+
+    @Test func anAppOnTheDefaultOutputIsRoutedAsUsual() throws {
+        let system = system()
+        system.add(7, app: "com.example.Player", name: "Player", devices: [100])
+        let model = model(system, try defaults())
+        model.setVolume(0.5, app: "com.example.Player")
+        #expect(model.apps.first { $0.id == "com.example.Player" }?.managesOwnAudio == false)
+        #expect(system.live.count == 1)
+    }
+
+    @Test func ownAudioIsPrivateOrVirtualDevicesOtherThanTheDefault() {
+        let listed: [UInt32: AudioTransport] = [100: .builtIn, 102: .virtual, 103: .aggregate]
+        #expect(AppAudioRules.managesOwnAudio(outputDeviceIDs: [999], listed: listed, defaultID: 100))
+        #expect(AppAudioRules.managesOwnAudio(outputDeviceIDs: [102], listed: listed, defaultID: 100))
+        #expect(AppAudioRules.managesOwnAudio(outputDeviceIDs: [103, 999], listed: listed, defaultID: 100))
+        #expect(!AppAudioRules.managesOwnAudio(outputDeviceIDs: [100], listed: listed, defaultID: 100))
+        #expect(!AppAudioRules.managesOwnAudio(outputDeviceIDs: [102], listed: listed, defaultID: 102))
+        #expect(!AppAudioRules.managesOwnAudio(outputDeviceIDs: [100, 999], listed: listed, defaultID: 100))
+        #expect(!AppAudioRules.managesOwnAudio(outputDeviceIDs: [], listed: listed, defaultID: 100))
     }
 
     @Test func rulesDecideRoutingGainAndBoost() {

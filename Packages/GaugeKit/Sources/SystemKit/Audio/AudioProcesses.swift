@@ -11,13 +11,19 @@ public struct AudioProcess: Sendable, Equatable {
     public let bundleID: String
     /// Whether it is playing audio now.
     public let isPlaying: Bool
+    /// The devices it is playing to now, which may be private ones (a call's voice processing)
+    /// that the device list doesn't show.
+    public let outputDeviceIDs: [AudioObjectID]
 
     /// Creates a process description.
-    public init(objectID: AudioObjectID, pid: pid_t, bundleID: String, isPlaying: Bool) {
+    public init(
+        objectID: AudioObjectID, pid: pid_t, bundleID: String, isPlaying: Bool, outputDeviceIDs: [AudioObjectID] = []
+    ) {
         self.objectID = objectID
         self.pid = pid
         self.bundleID = bundleID
         self.isPlaying = isPlaying
+        self.outputDeviceIDs = outputDeviceIDs
     }
 }
 
@@ -39,7 +45,18 @@ public enum AudioProcesses {
     private static func process(_ id: AudioObjectID) -> AudioProcess? {
         guard let pid: pid_t = read(id, kAudioProcessPropertyPID) else { return nil }
         let running: UInt32 = read(id, kAudioProcessPropertyIsRunningOutput) ?? 0
-        return AudioProcess(objectID: id, pid: pid, bundleID: bundleID(id) ?? "", isPlaying: running != 0)
+        return AudioProcess(
+            objectID: id, pid: pid, bundleID: bundleID(id) ?? "", isPlaying: running != 0,
+            outputDeviceIDs: outputDevices(id))
+    }
+
+    private static func outputDevices(_ id: AudioObjectID) -> [AudioObjectID] {
+        var address = AudioHardware.address(kAudioProcessPropertyDevices, kAudioObjectPropertyScopeOutput)
+        var size: UInt32 = 0
+        guard AudioObjectGetPropertyDataSize(id, &address, 0, nil, &size) == noErr, size > 0 else { return [] }
+        var ids = [AudioObjectID](repeating: 0, count: Int(size) / MemoryLayout<AudioObjectID>.size)
+        guard AudioObjectGetPropertyData(id, &address, 0, nil, &size, &ids) == noErr else { return [] }
+        return ids
     }
 
     private static func read<T: BitwiseCopyable>(_ id: AudioObjectID, _ selector: AudioObjectPropertySelector) -> T? {
