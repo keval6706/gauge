@@ -103,10 +103,19 @@ struct SoundAppListRow: View {
                                 .truncationMode(.middle)
                         }
                     }
-                    SoundLevelBar(volume: app.setting.volume, isMuted: app.setting.isMuted)
+                    if app.isControllable {
+                        SoundLevelBar(volume: app.setting.volume, isMuted: app.setting.isMuted)
+                    } else {
+                        Text("Volume control is off to prevent echo.", bundle: .module)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
                 }
-                SoundAppText.percent(app.setting)
-                    .frame(width: 44, alignment: .trailing)
+                if app.isControllable {
+                    SoundAppText.percent(app.setting)
+                        .frame(width: 44, alignment: .trailing)
+                }
                 Image(systemName: "chevron.right")
                     .font(.system(size: 9, weight: .semibold))
                     .foregroundStyle(.tertiary)
@@ -127,8 +136,8 @@ struct SoundAppListRow: View {
     }
 }
 
-/// An app Gauge leaves alone because it plays through a device of its own, such as a call's
-/// echo cancellation: its icon and name, and a note instead of a level.
+/// An app Gauge leaves alone because it runs its own audio engine (a pro-audio host, Zoom):
+/// its icon and name, and a note instead of a level.
 struct SoundOwnAudioRow: View {
     let app: AppAudioModel.App
 
@@ -176,58 +185,99 @@ struct SoundAppPage: View {
             .padding(.bottom, 10)
             header
                 .padding(.bottom, 12)
-            SoundSlider(
-                value: volumeBinding, range: 0...AppAudioRules.maximumVolume, mark: 1, isDimmed: app.setting.isMuted,
-                label: Text("\(app.name) volume", bundle: .module),
-                onEditingChanged: { editing in if !editing { dragged = nil } })
-            HStack {
-                Text(verbatim: AppAudioRules.percentText(0))
-                Spacer()
-                Text(verbatim: AppAudioRules.percentText(1))
-                Spacer()
-                Text(verbatim: AppAudioRules.percentText(AppAudioRules.maximumVolume))
+            if app.kind == .callApp { callAppSection }
+            if app.isControllable {
+                controls
+            } else {
+                pinButton
             }
-            .font(.system(size: 10))
-            .foregroundStyle(.tertiary)
-            .padding(.top, 5)
-            .padding(.bottom, 12)
-            HStack(spacing: 6) {
-                SoundToggleButton(
-                    title: Text(app.setting.isMuted ? "Unmute" : "Mute", bundle: .module), isOn: app.setting.isMuted,
-                    onColor: .red
-                ) { appAudio.toggleMute(app: app.id) }
-                SoundToggleButton(
-                    title: Text(app.isPinned ? "Pinned" : "Pin to Top", bundle: .module), isOn: app.isPinned,
-                    onColor: .accentColor
-                ) { appAudio.togglePin(app: app.id) }
-            }
-            .padding(.bottom, 14)
-            Text("Play Through", bundle: .module)
-                .font(.caption.smallCaps().weight(.semibold))
-                .foregroundStyle(.secondary)
-                .padding(.bottom, 4)
-            VStack(alignment: .leading, spacing: 1) {
-                SoundDeviceRow(
-                    name: String(localized: "Default Output", bundle: .module), kind: nil,
-                    symbol: "speaker.wave.2.fill", isSelected: app.setting.outputUID == nil
-                ) { appAudio.setOutput(nil, app: app.id) }
-                ForEach(outputs) { device in
-                    SoundDeviceRow(
-                        device: device, symbol: SoundRules.deviceSymbol(device, isHeadphones: false),
-                        isSelected: app.setting.outputUID == device.uid
-                    ) { appAudio.setOutput(device.uid, app: app.id) }
-                }
-            }
-            Button {
-                appAudio.reset(app: app.id)
-            } label: {
-                Text("Reset to 100% and Default Output", bundle: .module)
-            }
-            .buttonStyle(.link)
-            .font(.callout)
-            .disabled(app.setting == .standard)
-            .padding(.top, 10)
         }
+    }
+
+    /// The slider, Mute and Pin, the outputs and Reset.
+    @ViewBuilder private var controls: some View {
+        SoundSlider(
+            value: volumeBinding, range: 0...AppAudioRules.maximumVolume, mark: 1, isDimmed: app.setting.isMuted,
+            label: Text("\(app.name) volume", bundle: .module),
+            onEditingChanged: { editing in if !editing { dragged = nil } })
+        HStack {
+            Text(verbatim: AppAudioRules.percentText(0))
+            Spacer()
+            Text(verbatim: AppAudioRules.percentText(1))
+            Spacer()
+            Text(verbatim: AppAudioRules.percentText(AppAudioRules.maximumVolume))
+        }
+        .font(.system(size: 10))
+        .foregroundStyle(.tertiary)
+        .padding(.top, 5)
+        .padding(.bottom, 12)
+        HStack(spacing: 6) {
+            SoundToggleButton(
+                title: Text(app.setting.isMuted ? "Unmute" : "Mute", bundle: .module), isOn: app.setting.isMuted,
+                onColor: .red
+            ) { appAudio.toggleMute(app: app.id) }
+            SoundToggleButton(
+                title: Text(app.isPinned ? "Pinned" : "Pin to Top", bundle: .module), isOn: app.isPinned,
+                onColor: .accentColor
+            ) { appAudio.togglePin(app: app.id) }
+        }
+        .padding(.bottom, 14)
+        Text("Play Through", bundle: .module)
+            .font(.caption.smallCaps().weight(.semibold))
+            .foregroundStyle(.secondary)
+            .padding(.bottom, 4)
+        VStack(alignment: .leading, spacing: 1) {
+            SoundDeviceRow(
+                name: String(localized: "Default Output", bundle: .module), kind: nil,
+                symbol: "speaker.wave.2.fill", isSelected: app.setting.outputUID == nil
+            ) { appAudio.setOutput(nil, app: app.id) }
+            ForEach(outputs) { device in
+                SoundDeviceRow(
+                    device: device, symbol: SoundRules.deviceSymbol(device, isHeadphones: false),
+                    isSelected: app.setting.outputUID == device.uid
+                ) { appAudio.setOutput(device.uid, app: app.id) }
+            }
+        }
+        Button {
+            appAudio.reset(app: app.id)
+        } label: {
+            Text("Reset to 100% and Default Output", bundle: .module)
+        }
+        .buttonStyle(.link)
+        .font(.callout)
+        .disabled(app.setting == .standard)
+        .padding(.top, 10)
+    }
+
+    private var pinButton: some View {
+        SoundToggleButton(
+            title: Text(app.isPinned ? "Pinned" : "Pin to Top", bundle: .module), isOn: app.isPinned,
+            onColor: .accentColor
+        ) { appAudio.togglePin(app: app.id) }
+    }
+
+    /// For a call app: why its volume control is off, or a reminder while it is on, and the
+    /// switch.
+    private var callAppSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(
+                app.allowsControl
+                    ? "Turn this off before sharing audio in a call, or others may hear an echo."
+                    : "Volume control is off so that people on a call don't hear an echo when you share audio.",
+                bundle: .module
+            )
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+            let allowed = Binding(
+                get: { app.allowsControl }, set: { _ in appAudio.toggleCallAppControl(app: app.id) })
+            Toggle(isOn: allowed) {
+                Text("Allow Volume Control", bundle: .module)
+            }
+            .toggleStyle(.switch)
+            .controlSize(.small)
+        }
+        .padding(.bottom, 14)
     }
 
     private var header: some View {
@@ -268,121 +318,5 @@ struct SoundAppPage: View {
                 dragged = snapped
                 appAudio.setVolume(snapped, app: app.id)
             })
-    }
-}
-
-/// A pill-shaped toggle filled with `onColor` while on.
-private struct SoundToggleButton: View {
-    let title: Text
-    let isOn: Bool
-    let onColor: Color
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            title
-                .font(.callout)
-                .foregroundStyle(isOn ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
-                .frame(maxWidth: .infinity, minHeight: 28)
-                .background(
-                    isOn ? AnyShapeStyle(onColor) : AnyShapeStyle(.primary.opacity(0.1)),
-                    in: RoundedRectangle(cornerRadius: 8, style: .continuous)
-                )
-                .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(isOn ? [.isSelected] : [])
-    }
-}
-
-/// A thin bar showing an app's level: blue to 100%, orange past it, grey when muted.
-struct SoundLevelBar: View {
-    let volume: Double
-    let isMuted: Bool
-
-    var body: some View {
-        GeometryReader { geometry in
-            let width = geometry.size.width
-            let share = min(max(volume / AppAudioRules.maximumVolume, 0), 1)
-            let half = width / 2
-            ZStack(alignment: .leading) {
-                Capsule().fill(.primary.opacity(0.13))
-                HStack(spacing: 0) {
-                    Rectangle()
-                        .fill(isMuted ? AnyShapeStyle(.tertiary) : AnyShapeStyle(Color.accentColor))
-                        .frame(width: min(width * share, half))
-                    if !isMuted, width * share > half {
-                        Rectangle().fill(Color.orange).frame(width: width * share - half)
-                    }
-                }
-                .clipShape(Capsule())
-            }
-        }
-        .frame(height: 3)
-        .accessibilityHidden(true)
-    }
-}
-
-/// An app's icon, greyed while muted, with a green dot while it plays.
-struct SoundAppIcon: View {
-    let app: AppAudioModel.App
-    let size: CGFloat
-
-    var body: some View {
-        Group {
-            if let url = app.bundleURL {
-                Image(nsImage: NSWorkspace.shared.icon(forFile: url.path(percentEncoded: false)))
-                    .resizable()
-                    .interpolation(.high)
-            } else {
-                Image(systemName: "app.fill").resizable().foregroundStyle(.secondary)
-            }
-        }
-        .frame(width: size, height: size)
-        .saturation(app.setting.isMuted ? 0 : 1)
-        .opacity(app.setting.isMuted ? 0.5 : 1)
-        .overlay(alignment: .bottomTrailing) {
-            if app.isPlaying && !app.setting.isMuted {
-                Circle()
-                    .fill(.green)
-                    .frame(width: size / 3.2, height: size / 3.2)
-                    .overlay(Circle().strokeBorder(.background, lineWidth: 1.5))
-                    .offset(x: 2, y: 2)
-            }
-        }
-        .accessibilityHidden(true)
-    }
-}
-
-/// Words and colours shared by the list and the page.
-enum SoundAppText {
-    /// The output's name when the app isn't on the default output.
-    static func customOutput(_ app: AppAudioModel.App, outputs: [AudioDevice]) -> String? {
-        guard let uid = app.setting.outputUID else { return nil }
-        return outputs.first { $0.uid == uid }?.name
-    }
-
-    /// The percent, orange and bold when boosted, red "Muted" when muted.
-    static func percent(_ setting: AppAudioSetting) -> some View {
-        Text(
-            verbatim: setting.isMuted
-                ? String(localized: "Muted", bundle: .module) : AppAudioRules.percentText(setting.volume)
-        )
-        .font(.callout)
-        .fontWeight(AppAudioRules.isBoosted(setting.volume) && !setting.isMuted ? .semibold : .regular)
-        .monospacedDigit()
-        .foregroundStyle(color(volume: setting.volume, isMuted: setting.isMuted, plain: .secondary))
-    }
-
-    /// Red when muted, orange when boosted, else `plain`.
-    static func color(volume: Double, isMuted: Bool, plain: HierarchicalShapeStyle) -> AnyShapeStyle {
-        if isMuted { return AnyShapeStyle(Color.red) }
-        if AppAudioRules.isBoosted(volume) { return AnyShapeStyle(Color.orange) }
-        return AnyShapeStyle(plain)
-    }
-
-    /// The volume as VoiceOver reads it.
-    static func spokenVolume(_ setting: AppAudioSetting) -> String {
-        setting.isMuted ? String(localized: "muted", bundle: .module) : AppAudioRules.percentText(setting.volume)
     }
 }

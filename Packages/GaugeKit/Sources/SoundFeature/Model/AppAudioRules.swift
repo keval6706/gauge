@@ -14,6 +14,16 @@ struct AppAudioSetting: Codable, Equatable, Sendable {
     static let standard = AppAudioSetting()
 }
 
+/// How the mixer treats an app.
+enum AppAudioKind: Equatable, Sendable {
+    /// Its volume and output can be changed.
+    case normal
+    /// It manages its own audio, so Gauge never touches it.
+    case ownAudio
+    /// A call app: left alone unless the user allows volume control for it.
+    case callApp
+}
+
 /// The mixer's decisions, with no audio and no system calls.
 enum AppAudioRules {
     /// The loudest an app can be set to: twice as loud, limited so it doesn't clip.
@@ -22,12 +32,13 @@ enum AppAudioRules {
     /// Whether `setting` needs the app's audio routed through Gauge: only then is it tapped,
     /// so apps the user never touched play exactly as before.
     static func needsRoute(_ setting: AppAudioSetting) -> Bool {
-        setting.isMuted || abs(setting.volume - 1) > 0.001 || setting.outputUID != nil
+        setting.isMuted || !AudioVolumeCurve.isUnity(setting.volume) || setting.outputUID != nil
     }
 
-    /// The gain to apply: 0 when muted, else the volume within 0...2.
+    /// The gain to apply: 0 when muted, else the volume on the mixer's curve (the slider position
+    /// squared, so 50% is −12 dB and 200% is +12 dB).
     static func gain(_ setting: AppAudioSetting) -> Float {
-        setting.isMuted ? 0 : Float(min(max(setting.volume, 0), maximumVolume))
+        setting.isMuted ? 0 : AudioVolumeCurve.gain(position: setting.volume)
     }
 
     /// The output to play through: the chosen one while it is connected, else the default.
@@ -42,20 +53,28 @@ enum AppAudioRules {
         return clamped.formatted(.percent.precision(.fractionLength(0)).locale(locale))
     }
 
-    /// Whether an app manages its own audio, so Gauge leaves it alone: everything it plays goes
-    /// to devices that are private (not in the device list, such as the one macOS makes for a
-    /// call's echo cancellation) or virtual or aggregate, unless that is the default output the
-    /// user chose. Routing such an app would break its echo cancellation or bypass its own
-    /// output; an app with no output devices known isn't counted.
-    static func managesOwnAudio(
-        outputDeviceIDs: [UInt32], listed: [UInt32: AudioTransport], defaultID: UInt32?
-    ) -> Bool {
-        guard !outputDeviceIDs.isEmpty else { return false }
-        return outputDeviceIDs.allSatisfy { id in
-            guard let transport = listed[id] else { return true }
-            return id != defaultID && (transport == .virtual || transport == .aggregate)
+    /// How the mixer treats an app with bundle id `id` and name `name`.
+    static func kind(id: String, name: String) -> AppAudioKind {
+        let lowered = id.lowercased()
+        if ownAudioPrefixes.contains(where: lowered.hasPrefix) || ownAudioNames.contains(name.lowercased()) {
+            return .ownAudio
         }
+        if callAppPrefixes.contains(where: lowered.hasPrefix) { return .callApp }
+        return .normal
     }
+
+    /// Apps that run their own audio engine: pro-audio hosts, whose low-latency routing a tap
+    /// would break, and Zoom, whose echo cancellation a tap would defeat.
+    static let ownAudioPrefixes = [
+        "com.apple.logic", "com.apple.garageband", "com.apple.mainstage", "com.ableton.", "com.avid.",
+        "com.cockos.", "com.steinberg.", "com.presonus.", "com.bitwig.", "com.image-line.", "com.motu.",
+        "com.fender.", "us.zoom.",
+    ]
+    /// Names Zoom runs under without its bundle id (a helper that plays for it).
+    static let ownAudioNames: Set<String> = ["zoom", "zoom.us", "zoom workplace"]
+    /// Call apps that leave their own audio out of what they share; a tap plays it back from
+    /// another process, so the people on the call hear an echo. Left alone unless allowed.
+    static let callAppPrefixes = ["com.hnc.discord", "com.microsoft.teams"]
 
     /// Whether `volume` is a boost past 100%.
     static func isBoosted(_ volume: Double) -> Bool { volume > 1.005 }

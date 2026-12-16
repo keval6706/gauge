@@ -81,4 +81,21 @@ public enum AudioProcesses {
         AudioHardware.listen(
             system, kAudioHardwarePropertyProcessObjectList, scope: kAudioObjectPropertyScopeGlobal, handler: handler)
     }
+
+    /// Calls `handler` on the main queue when `process` starts or stops playing or moves to
+    /// other devices. It listens to "is running" as well, which some macOS versions change
+    /// without announcing "is running output".
+    public static func listen(process: AudioObjectID, handler: @escaping @Sendable () -> Void)
+        -> [AudioListenerToken]
+    {
+        [
+            AudioHardware.listen(
+                process, kAudioProcessPropertyIsRunningOutput, scope: kAudioObjectPropertyScopeGlobal,
+                handler: handler),
+            AudioHardware.listen(
+                process, kAudioProcessPropertyIsRunning, scope: kAudioObjectPropertyScopeGlobal, handler: handler),
+            AudioHardware.listen(
+                process, kAudioProcessPropertyDevices, scope: kAudioObjectPropertyScopeOutput, handler: handler),
+        ]
+    }
 }
