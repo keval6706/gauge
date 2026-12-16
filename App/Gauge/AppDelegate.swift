@@ -39,7 +39,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             features: features, settings: settings, sampler: sampler, historyRecorder: historyRecorder)
         self.sampler = sampler
         self.statusBarController = controller
-        self.dropdownHotkeys = DropdownHotkeys(featureIDs: features.map(\.featureID))
+        self.dropdownHotkeys = DropdownHotkeys(
+            featureIDs: features.map(\.featureID), shortcuts: features.flatMap(\.shortcuts))
         self.historyRecorder = historyRecorder
         let settingsModel = SettingsModel(
             features: features, settings: settings, sampler: sampler, controller: controller,

@@ -30,6 +30,8 @@ public protocol Feature: AnyObject, HistorySource {
     ///
     /// The app appends its own "Gauge Settings…" item, so don't include one.
     var menuItems: [DropdownMenuItem] { get }
+    /// Keyboard shortcuts for the feature's own actions, listed under Hotkeys in Settings.
+    var shortcuts: [FeatureShortcut] { get }
     /// The charts of this feature's history window, top to bottom; empty for no history window.
     var historyCharts: [HistoryChartSpec] { get }
     /// The dropdown the menu bar item `itemID` opens. Defaults to ``detailView``; override it
@@ -82,6 +84,9 @@ extension Feature {
 
     /// No extra menu items: the dropdown shows only the app's own "Gauge Settings…".
     public var menuItems: [DropdownMenuItem] { [] }
+
+    /// No shortcuts of its own.
+    public var shortcuts: [FeatureShortcut] { [] }
 
     /// No history window until the feature describes its charts.
     public var historyCharts: [HistoryChartSpec] { [] }

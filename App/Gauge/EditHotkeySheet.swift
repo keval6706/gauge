@@ -79,6 +79,9 @@ extension SettingsModel {
     /// or "Combined" for the Combined dropdown's.
     func moduleName(forHotkey name: String) -> String? {
         if name == DropdownHotkeys.combinedName { return String(localized: "Combined") }
+        if let shortcut = modules.lazy.flatMap(\.feature.shortcuts).first(where: { $0.id == name }) {
+            return String(localized: shortcut.title)
+        }
         return modules.first { DropdownHotkeys.name(for: $0.id) == name }
             .map { String(localized: type(of: $0.feature).displayName) }
     }

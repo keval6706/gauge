@@ -1,0 +1,61 @@
+import SystemKit
+
+/// What the Sound module needs to know about the output in use, to tell when headphones go.
+struct SoundOutputState: Equatable, Sendable {
+    /// The output's persistent uid.
+    let uid: String
+    /// Whether it is headphones: the jack on the built-in output, or a Bluetooth device.
+    let isHeadphones: Bool
+}
+
+/// The Sound module's decisions, with no devices and no system calls.
+enum SoundRules {
+    /// The output after `currentUID` in `outputs`, wrapping round; the first when the current
+    /// one isn't listed; nil with no other output to switch to.
+    static func nextOutput(after currentUID: String?, in outputs: [AudioDevice]) -> AudioDevice? {
+        guard !outputs.isEmpty else { return nil }
+        guard let index = outputs.firstIndex(where: { $0.uid == currentUID }) else { return outputs.first }
+        guard outputs.count > 1 else { return nil }
+        return outputs[(index + 1) % outputs.count]
+    }
+
+    /// Whether headphones were just disconnected: the output was headphones, and now either
+    /// the same device isn't (the jack was unplugged) or that device has gone from the list
+    /// (a Bluetooth headset turned off). Switching away on purpose to another device that is
+    /// still connected doesn't count.
+    static func headphonesDisconnected(
+        previous: SoundOutputState?, current: SoundOutputState?, connectedUIDs: Set<String>
+    ) -> Bool {
+        guard let previous, previous.isHeadphones else { return false }
+        if let current, current.uid == previous.uid { return !current.isHeadphones }
+        return !connectedUIDs.contains(previous.uid)
+    }
+
+    /// Whether `device`, with its current `dataSource`, is headphones.
+    static func isHeadphones(_ device: AudioDevice, dataSource: UInt32?) -> Bool {
+        switch device.transport {
+        case .bluetooth: true
+        case .builtIn: dataSource == audioDataSourceHeadphones
+        default: false
+        }
+    }
+
+    /// The speaker symbol for a volume: crossed out when muted or silent, else one to three waves.
+    static func speakerSymbol(volume: Float?, isMuted: Bool) -> String {
+        guard !isMuted, let volume, volume > 0 else { return "speaker.slash.fill" }
+        if volume < 1 / 3 { return "speaker.wave.1.fill" }
+        if volume < 2 / 3 { return "speaker.wave.2.fill" }
+        return "speaker.wave.3.fill"
+    }
+
+    /// The SF Symbol for a device's row in the output list.
+    static func deviceSymbol(_ device: AudioDevice, isHeadphones: Bool) -> String {
+        if isHeadphones { return "headphones" }
+        switch device.transport {
+        case .airPlay: return "airplayaudio"
+        case .hdmi, .displayPort, .thunderbolt: return "display"
+        case .bluetooth: return "hifispeaker.fill"
+        default: return "speaker.wave.2.fill"
+        }
+    }
+}
