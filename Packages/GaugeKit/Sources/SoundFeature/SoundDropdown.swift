@@ -8,6 +8,7 @@ enum SoundDropdown {
     static let sections = [
         DropdownSection(id: "volume", title: resource("Volume")),
         DropdownSection(id: "outputs", title: resource("Output Device")),
+        DropdownSection(id: "input", title: resource("Microphone")),
         DropdownSection.apps,
     ]
 

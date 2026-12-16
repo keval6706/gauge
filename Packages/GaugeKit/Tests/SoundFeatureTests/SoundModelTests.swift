@@ -6,41 +6,64 @@ import Testing
 
 @testable import SoundFeature
 
-/// An audio system held in memory: devices, the default output, volumes and mutes.
+/// An audio system held in memory: devices, the defaults, volumes and mutes on each side.
 @MainActor
 final class FakeSoundHardware: SoundHardware {
     var outputs: [AudioDevice]
+    var inputs: [AudioDevice] = []
     var defaultID: AudioObjectID?
+    var defaultInputID: AudioObjectID?
     var volumes: [AudioObjectID: Float] = [:]
     var mutes: [AudioObjectID: Bool] = [:]
+    var inputVolumes: [AudioObjectID: Float] = [:]
+    var inputMutes: [AudioObjectID: Bool] = [:]
     var headphones: Set<AudioObjectID> = []
     private(set) var observedOutputs: [AudioObjectID?] = []
-    private var onChange: (@MainActor () -> Void)?
+    private var observers: [String: @MainActor () -> Void] = [:]
 
     init(outputs: [AudioDevice], defaultID: AudioObjectID?) {
         self.outputs = outputs
         self.defaultID = defaultID
     }
 
-    func outputDevices() -> [AudioDevice] { outputs }
-    func defaultOutput() -> AudioObjectID? { defaultID }
-    func setDefaultOutput(_ id: AudioObjectID) throws { defaultID = id }
-    func volume(_ id: AudioObjectID) -> Float? { volumes[id] }
-    func setVolume(_ volume: Float, _ id: AudioObjectID) throws { volumes[id] = volume }
-    func isMuted(_ id: AudioObjectID) -> Bool? { mutes[id] }
-    func setMuted(_ muted: Bool, _ id: AudioObjectID) throws { mutes[id] = muted }
-    func canSetVolume(_ id: AudioObjectID) -> Bool { volumes[id] != nil }
-    func isHeadphones(_ device: AudioDevice) -> Bool { headphones.contains(device.id) }
+    func devices(_ scope: AudioScope) -> [AudioDevice] { scope == .output ? outputs : inputs }
+    func defaultDevice(_ scope: AudioScope) -> AudioObjectID? { scope == .output ? defaultID : defaultInputID }
 
-    func observe(output: AudioObjectID?, onChange: @escaping @MainActor () -> Void) {
-        observedOutputs.append(output)
-        self.onChange = onChange
+    func setDefaultDevice(_ id: AudioObjectID, scope: AudioScope) throws {
+        if scope == .output { defaultID = id } else { defaultInputID = id }
     }
 
-    func stopObserving() { onChange = nil }
+    func volume(_ id: AudioObjectID, scope: AudioScope) -> Float? {
+        scope == .output ? volumes[id] : inputVolumes[id]
+    }
+
+    func setVolume(_ volume: Float, _ id: AudioObjectID, scope: AudioScope) throws {
+        if scope == .output { volumes[id] = volume } else { inputVolumes[id] = volume }
+    }
+
+    func isMuted(_ id: AudioObjectID, scope: AudioScope) -> Bool? {
+        scope == .output ? mutes[id] : inputMutes[id]
+    }
+
+    func setMuted(_ muted: Bool, _ id: AudioObjectID, scope: AudioScope) throws {
+        if scope == .output { mutes[id] = muted } else { inputMutes[id] = muted }
+    }
+
+    func canSetVolume(_ id: AudioObjectID, scope: AudioScope) -> Bool { volume(id, scope: scope) != nil }
+    func canMute(_ id: AudioObjectID, scope: AudioScope) -> Bool { isMuted(id, scope: scope) != nil }
+    func isHeadphones(_ device: AudioDevice) -> Bool { headphones.contains(device.id) }
+
+    func observe(key: String, device: AudioObjectID?, scope: AudioScope, onChange: @escaping @MainActor () -> Void) {
+        if scope == .output { observedOutputs.append(device) }
+        observers[key] = onChange
+    }
+
+    func stopObserving(key: String) { observers[key] = nil }
 
     /// What Core Audio does when something changes outside Gauge.
-    func report() { onChange?() }
+    func report() {
+        for observer in observers.values { observer() }
+    }
 }
 
 /// Pins the model: it reads and follows the system, switches outputs, sets volume and mute,
