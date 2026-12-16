@@ -1,6 +1,6 @@
 # Builds the website from site/ and the repository docs (README, CHANGELOG, SECURITY,
 # ACCESSIBILITY, CONTRIBUTING) with scripts/site/build.mjs, and publishes it to GitHub Pages
-# (https://keval6706.github.io/gauge/) when any of them changes on main. Pull requests that
+# (https://kevalgangani.github.io/gauge/) when any of them changes on main. Pull requests that
 # touch them get the build and its tests (including the broken-link check), without deploying.
 #
 # Needs Settings → Pages → Source set to "GitHub Actions".

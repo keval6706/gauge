@@ -46,7 +46,7 @@ supports today, what it doesn't yet, and how to tell us about a barrier.
 ## Report a barrier
 
 If something in Gauge is hard or impossible to use with the way you work, please
-[open an issue](https://github.com/keval6706/gauge/issues/new?template=bug_report.yml) and
+[open an issue](https://github.com/kevalgangani/gauge/issues/new?template=bug_report.yml) and
 put "Accessibility" in the title. Tell us:
 
 - what you were trying to do and where (menu bar item, dropdown, Settings page);

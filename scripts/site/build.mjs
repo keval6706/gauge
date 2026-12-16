@@ -14,9 +14,9 @@ import { FAQ, FOOTER_EXTRA, latestRelease, NAV, PAGES, REPO_PAGES } from './page
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SOURCE = join(ROOT, 'site');
 const OUT = join(ROOT, '_site');
-const SITE_URL = withSlash(process.env.SITE_URL || 'https://keval6706.github.io/gauge/');
+const SITE_URL = withSlash(process.env.SITE_URL || 'https://kevalgangani.github.io/gauge/');
 const SITE_PATH = new URL(SITE_URL).pathname;
-const REPO_URL = 'https://github.com/keval6706/gauge';
+const REPO_URL = 'https://github.com/kevalgangani/gauge';
 const SITE_NAME = 'Gauge';
 
 function withSlash(url) {

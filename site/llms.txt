@@ -4,18 +4,18 @@
 
 ## Pages
 
-- [Home](https://keval6706.github.io/gauge/): overview
-- [Features](https://keval6706.github.io/gauge/features/): every menu bar item and what its dropdown shows
-- [Download](https://keval6706.github.io/gauge/download/): requirements, install steps, building from source
-- [Privacy](https://keval6706.github.io/gauge/privacy/): no telemetry, local history, the two consented network requests
-- [FAQ](https://keval6706.github.io/gauge/faq/): common questions
-- [Changelog](https://keval6706.github.io/gauge/changelog/): release notes for every version
-- [Accessibility](https://keval6706.github.io/gauge/accessibility/): VoiceOver, keyboard and system settings support
-- [Security](https://keval6706.github.io/gauge/security/): how to report a vulnerability
-- [Contributing](https://keval6706.github.io/gauge/contributing/): build, test and contribute
+- [Home](https://kevalgangani.github.io/gauge/): overview
+- [Features](https://kevalgangani.github.io/gauge/features/): every menu bar item and what its dropdown shows
+- [Download](https://kevalgangani.github.io/gauge/download/): requirements, install steps, building from source
+- [Privacy](https://kevalgangani.github.io/gauge/privacy/): no telemetry, local history, the two consented network requests
+- [FAQ](https://kevalgangani.github.io/gauge/faq/): common questions
+- [Changelog](https://kevalgangani.github.io/gauge/changelog/): release notes for every version
+- [Accessibility](https://kevalgangani.github.io/gauge/accessibility/): VoiceOver, keyboard and system settings support
+- [Security](https://kevalgangani.github.io/gauge/security/): how to report a vulnerability
+- [Contributing](https://kevalgangani.github.io/gauge/contributing/): build, test and contribute
 
 ## Project
 
-- [Latest release](https://github.com/keval6706/gauge/releases/latest)
-- [Source code](https://github.com/keval6706/gauge)
-- [Architecture](https://github.com/keval6706/gauge/blob/main/docs/ARCHITECTURE.md)
+- [Latest release](https://github.com/kevalgangani/gauge/releases/latest)
+- [Source code](https://github.com/kevalgangani/gauge)
+- [Architecture](https://github.com/kevalgangani/gauge/blob/main/docs/ARCHITECTURE.md)
