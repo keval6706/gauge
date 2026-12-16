@@ -39,10 +39,9 @@ struct SoundMicrophoneTile: View {
                     }
                 }
                 if microphone.isMicMuted && !microphone.unmutableInputs.isEmpty {
+                    let names = microphone.unmutableInputs.formatted(.list(type: .and))
                     Label {
-                        Text(
-                            "Can't mute \(microphone.unmutableInputs.formatted(.list(type: .and))): it has no mute or level control.",
-                            bundle: .module)
+                        Text("Can't mute \(names): it has no mute or level control.", bundle: .module)
                     } icon: {
                         Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow)
                     }
