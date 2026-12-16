@@ -27,21 +27,29 @@ public final class SoundMonitor: Feature {
 
     let model: SoundModel
     let microphone: MicrophoneModel
+    let appAudio: AppAudioModel
     let preferences: SoundPreferences
     /// The dropdown's sections and apps row, edited in Edit Dropdown.
     public let dropdownCustomization: DropdownCustomization?
 
     /// Creates the feature on the real audio system.
     public convenience init() {
-        self.init(hardware: SystemSoundHardware(), preferences: SoundPreferences())
+        self.init(hardware: SystemSoundHardware(), appSystem: SystemAppAudio(), preferences: SoundPreferences())
+        appAudio.startIfNeeded()
     }
 
     init(
-        hardware: any SoundHardware, preferences: SoundPreferences, settings: SettingsStore = SettingsStore(),
-        defaults: UserDefaults = .standard
+        hardware: any SoundHardware, appSystem: any AppAudioSystem = NoAppAudio(), preferences: SoundPreferences,
+        settings: SettingsStore = SettingsStore(), defaults: UserDefaults = .standard
     ) {
         self.model = SoundModel(hardware: hardware)
         self.microphone = MicrophoneModel(hardware: hardware, defaults: defaults)
+        self.appAudio = AppAudioModel(system: appSystem, defaults: defaults) { [weak hardware] in
+            guard let hardware else { return ([], nil) }
+            let outputs = hardware.devices(.output)
+            let defaultID = hardware.defaultDevice(.output)
+            return (Set(outputs.map(\.uid)), outputs.first { $0.id == defaultID }?.uid)
+        }
         self.preferences = preferences
         self.dropdownCustomization = SoundDropdown.customization(settings: settings)
         model.onHeadphonesDisconnected = { [weak self] in self?.headphonesDisconnected() }
@@ -91,7 +99,9 @@ public final class SoundMonitor: Feature {
     }
 
     public var detailView: AnyView {
-        AnyView(SoundDetailView(model: model, microphone: microphone, customization: dropdownCustomization))
+        AnyView(
+            SoundDetailView(
+                model: model, microphone: microphone, appAudio: appAudio, customization: dropdownCustomization))
     }
 
     public var settingsView: AnyView? {
@@ -143,6 +153,7 @@ public final class SoundMonitor: Feature {
     public func detailDidOpen() {
         model.refresh()
         microphone.refresh()
+        appAudio.setDetailOpen(true)
     }
 
     /// Turns Mic Mute on or off, for its shortcut and the dropdown.
@@ -150,7 +161,9 @@ public final class SoundMonitor: Feature {
         microphone.toggleMicMute()
     }
 
-    public func detailDidClose() {}
+    public func detailDidClose() {
+        appAudio.setDetailOpen(false)
+    }
 
     /// Switches to the next output, for the Next Output shortcut.
     func selectNextOutput() {
