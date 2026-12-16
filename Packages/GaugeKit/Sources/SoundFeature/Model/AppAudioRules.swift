@@ -1,4 +1,5 @@
 import Foundation
+import SystemKit
 
 /// What the user set for one app in the mixer, saved by the app's bundle id.
 struct AppAudioSetting: Codable, Equatable, Sendable {
@@ -39,6 +40,21 @@ enum AppAudioRules {
     static func percentText(_ volume: Double, locale: Locale = .autoupdatingCurrent) -> String {
         let clamped = min(max(volume.isFinite ? volume : 0, 0), maximumVolume)
         return clamped.formatted(.percent.precision(.fractionLength(0)).locale(locale))
+    }
+
+    /// Whether an app manages its own audio, so Gauge leaves it alone: everything it plays goes
+    /// to devices that are private (not in the device list, such as the one macOS makes for a
+    /// call's echo cancellation) or virtual or aggregate, unless that is the default output the
+    /// user chose. Routing such an app would break its echo cancellation or bypass its own
+    /// output; an app with no output devices known isn't counted.
+    static func managesOwnAudio(
+        outputDeviceIDs: [UInt32], listed: [UInt32: AudioTransport], defaultID: UInt32?
+    ) -> Bool {
+        guard !outputDeviceIDs.isEmpty else { return false }
+        return outputDeviceIDs.allSatisfy { id in
+            guard let transport = listed[id] else { return true }
+            return id != defaultID && (transport == .virtual || transport == .aggregate)
+        }
     }
 
     /// Whether `volume` is a boost past 100%.

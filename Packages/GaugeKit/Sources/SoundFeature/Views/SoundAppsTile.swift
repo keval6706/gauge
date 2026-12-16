@@ -39,7 +39,11 @@ struct SoundAppsTile: View {
             } else {
                 VStack(alignment: .leading, spacing: 1) {
                     ForEach(appAudio.apps) { app in
-                        SoundAppListRow(app: app, outputs: outputs) { openID = app.id }
+                        if app.managesOwnAudio {
+                            SoundOwnAudioRow(app: app)
+                        } else {
+                            SoundAppListRow(app: app, outputs: outputs) { openID = app.id }
+                        }
                     }
                 }
                 if !appAudio.failedApps.isEmpty { failureNote }
@@ -120,6 +124,29 @@ struct SoundAppListRow: View {
         .background { HoverTracker { hovering, _ in isHovering = hovering } }
         .accessibilityLabel(Text(verbatim: "\(app.name), \(SoundAppText.spokenVolume(app.setting))"))
         .accessibilityHint(Text("Opens its volume and output", bundle: .module))
+    }
+}
+
+/// An app Gauge leaves alone because it plays through a device of its own, such as a call's
+/// echo cancellation: its icon and name, and a note instead of a level.
+struct SoundOwnAudioRow: View {
+    let app: AppAudioModel.App
+
+    var body: some View {
+        HStack(spacing: 9) {
+            SoundAppIcon(app: app, size: 24)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(verbatim: app.name)
+                    .fontWeight(.medium)
+                    .lineLimit(1)
+                Text("This app manages its own audio.", bundle: .module)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 6)
+        .accessibilityElement(children: .combine)
     }
 }
 

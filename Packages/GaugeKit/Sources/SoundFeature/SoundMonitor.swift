@@ -45,10 +45,13 @@ public final class SoundMonitor: Feature {
         self.model = SoundModel(hardware: hardware)
         self.microphone = MicrophoneModel(hardware: hardware, defaults: defaults)
         self.appAudio = AppAudioModel(system: appSystem, defaults: defaults) { [weak hardware] in
-            guard let hardware else { return ([], nil) }
+            guard let hardware else { return AppAudioOutputs() }
             let outputs = hardware.devices(.output)
             let defaultID = hardware.defaultDevice(.output)
-            return (Set(outputs.map(\.uid)), outputs.first { $0.id == defaultID }?.uid)
+            return AppAudioOutputs(
+                connected: Set(outputs.map(\.uid)), defaultUID: outputs.first { $0.id == defaultID }?.uid,
+                defaultID: defaultID,
+                transports: Dictionary(outputs.map { ($0.id, $0.transport) }, uniquingKeysWith: { first, _ in first }))
         }
         self.preferences = preferences
         self.dropdownCustomization = SoundDropdown.customization(settings: settings)
