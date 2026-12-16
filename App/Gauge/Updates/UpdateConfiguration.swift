@@ -7,8 +7,8 @@ import Foundation
 enum UpdateConfiguration {
     /// The appcast of the newest non-prerelease on GitHub Releases.
     ///
-    /// Hosted at github.com/keval6706/gauge (see docs/RELEASING.md).
-    static let feedURLString = "https://github.com/keval6706/gauge/releases/latest/download/appcast.xml"
+    /// Hosted at github.com/kevalgangani/gauge (see docs/RELEASING.md).
+    static let feedURLString = "https://github.com/kevalgangani/gauge/releases/latest/download/appcast.xml"
 
     /// The account name left in `feedURLString` until the repository is public.
     static let placeholderOwner = "OWNER"

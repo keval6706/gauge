@@ -8,7 +8,7 @@ Include what you found, how to reproduce it, the Gauge version or commit, your m
 
 ## Supported versions
 
-Only the latest release (and `main`) receives security fixes. Update to the newest version to get them: Gauge checks for updates itself once you allow it, or download it from [GitHub Releases](https://github.com/keval6706/gauge/releases/latest).
+Only the latest release (and `main`) receives security fixes. Update to the newest version to get them: Gauge checks for updates itself once you allow it, or download it from [GitHub Releases](https://github.com/kevalgangani/gauge/releases/latest).
 
 ## Scope
 

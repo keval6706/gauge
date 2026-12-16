@@ -30,6 +30,36 @@ public enum ProcessOwner {
         return NSString.path(withComponents: Array(components[...index]))
     }
 
+    /// How far up the parent chain `regularAppOwner` looks for an app.
+    public static let parentSearchDepth = 6
+
+    /// The Dock app `pid` plays for, or nil: `pid` itself when it is one, else the process
+    /// responsible for it or one of that process's parents, else one of `pid`'s own parents.
+    /// Daemons, agents and menu bar apps with no Dock icon have none.
+    public static func regularAppOwner(
+        of pid: pid_t, responsible: pid_t?, isRegularApp: (pid_t) -> Bool, parent: (pid_t) -> pid_t
+    ) -> pid_t? {
+        guard pid > 0 else { return nil }
+        if isRegularApp(pid) { return pid }
+        for start in [responsible, pid].compactMap({ $0 }) where start > 0 {
+            var current = start
+            for _ in 0...parentSearchDepth {
+                if isRegularApp(current) { return current }
+                current = parent(current)
+                guard current > 1 else { break }
+            }
+        }
+        return nil
+    }
+
+    /// The parent of `pid`, or 0 when it can't be read.
+    public static func parentPID(_ pid: pid_t) -> pid_t {
+        var info = proc_bsdinfo()
+        let size = Int32(MemoryLayout<proc_bsdinfo>.size)
+        guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size else { return 0 }
+        return pid_t(info.pbi_ppid)
+    }
+
     private typealias ResponsibleLookup = @convention(c) (pid_t) -> pid_t
 
     private static let responsibleLookup: ResponsibleLookup? = {

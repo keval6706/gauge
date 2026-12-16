@@ -233,20 +233,20 @@ The first stable release. It has everything in the 1.0.0 betas below.
 - Temperature unit (Celsius or Fahrenheit) in Settings → General.
 - Added: Sparkle 2.10.1 update checks with consent on second launch; Settings → General → Updates; release workflow producing an unsigned .dmg and an EdDSA-signed appcast.
 
-[Unreleased]: https://github.com/keval6706/gauge/compare/v1.5.0...HEAD
-[1.5.0]: https://github.com/keval6706/gauge/compare/v1.4.0...v1.5.0
-[1.4.0]: https://github.com/keval6706/gauge/compare/v1.3.0...v1.4.0
-[1.3.0]: https://github.com/keval6706/gauge/compare/v1.2.3...v1.3.0
-[1.2.3]: https://github.com/keval6706/gauge/compare/v1.2.2...v1.2.3
-[1.2.2]: https://github.com/keval6706/gauge/compare/v1.2.1...v1.2.2
-[1.2.1]: https://github.com/keval6706/gauge/compare/v1.2.0...v1.2.1
-[1.2.0]: https://github.com/keval6706/gauge/compare/v1.1.0...v1.2.0
-[1.1.0]: https://github.com/keval6706/gauge/compare/v1.0.0...v1.1.0
-[1.0.0]: https://github.com/keval6706/gauge/compare/v1.0.0-beta.7...v1.0.0
-[1.0.0-beta.7]: https://github.com/keval6706/gauge/compare/v1.0.0-beta.6...v1.0.0-beta.7
-[1.0.0-beta.6]: https://github.com/keval6706/gauge/compare/v1.0.0-beta.5...v1.0.0-beta.6
-[1.0.0-beta.5]: https://github.com/keval6706/gauge/compare/v1.0.0-beta.4...v1.0.0-beta.5
-[1.0.0-beta.4]: https://github.com/keval6706/gauge/compare/v1.0.0-beta.3...v1.0.0-beta.4
-[1.0.0-beta.3]: https://github.com/keval6706/gauge/compare/v1.0.0-beta.2...v1.0.0-beta.3
-[1.0.0-beta.2]: https://github.com/keval6706/gauge/compare/v1.0.0-beta.1...v1.0.0-beta.2
-[1.0.0-beta.1]: https://github.com/keval6706/gauge/releases/tag/v1.0.0-beta.1
+[Unreleased]: https://github.com/kevalgangani/gauge/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/kevalgangani/gauge/compare/v1.4.0...v1.5.0
+[1.4.0]: https://github.com/kevalgangani/gauge/compare/v1.3.0...v1.4.0
+[1.3.0]: https://github.com/kevalgangani/gauge/compare/v1.2.3...v1.3.0
+[1.2.3]: https://github.com/kevalgangani/gauge/compare/v1.2.2...v1.2.3
+[1.2.2]: https://github.com/kevalgangani/gauge/compare/v1.2.1...v1.2.2
+[1.2.1]: https://github.com/kevalgangani/gauge/compare/v1.2.0...v1.2.1
+[1.2.0]: https://github.com/kevalgangani/gauge/compare/v1.1.0...v1.2.0
+[1.1.0]: https://github.com/kevalgangani/gauge/compare/v1.0.0...v1.1.0
+[1.0.0]: https://github.com/kevalgangani/gauge/compare/v1.0.0-beta.7...v1.0.0
+[1.0.0-beta.7]: https://github.com/kevalgangani/gauge/compare/v1.0.0-beta.6...v1.0.0-beta.7
+[1.0.0-beta.6]: https://github.com/kevalgangani/gauge/compare/v1.0.0-beta.5...v1.0.0-beta.6
+[1.0.0-beta.5]: https://github.com/kevalgangani/gauge/compare/v1.0.0-beta.4...v1.0.0-beta.5
+[1.0.0-beta.4]: https://github.com/kevalgangani/gauge/compare/v1.0.0-beta.3...v1.0.0-beta.4
+[1.0.0-beta.3]: https://github.com/kevalgangani/gauge/compare/v1.0.0-beta.2...v1.0.0-beta.3
+[1.0.0-beta.2]: https://github.com/kevalgangani/gauge/compare/v1.0.0-beta.1...v1.0.0-beta.2
+[1.0.0-beta.1]: https://github.com/kevalgangani/gauge/releases/tag/v1.0.0-beta.1

@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://keval6706.github.io/gauge/sitemap.xml
+Sitemap: https://kevalgangani.github.io/gauge/sitemap.xml
