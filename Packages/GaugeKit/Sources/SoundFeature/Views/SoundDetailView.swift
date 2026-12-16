@@ -6,11 +6,12 @@ import SystemKit
 /// The Sound dropdown: the output in use and its volume, then the outputs to switch to.
 struct SoundDetailView: View {
     enum TileKind: String, Equatable {
-        case volume, outputs, input, apps
+        case volume, outputs, mixer, input, apps
     }
 
     let model: SoundModel
     let microphone: MicrophoneModel
+    let appAudio: AppAudioModel
     let customization: DropdownCustomization?
 
     @Environment(\.isDropdownSummary) private var isSummary
@@ -34,6 +35,7 @@ struct SoundDetailView: View {
                 switch tile {
                 case .volume: SoundVolumeTile(model: model)
                 case .outputs: SoundOutputsTile(model: model)
+                case .mixer: SoundAppsTile(appAudio: appAudio, outputs: model.outputs)
                 case .input: SoundMicrophoneTile(microphone: microphone)
                 case .apps: DropdownAppsTile(bundleIDs: customization?.apps ?? [])
                 }
