@@ -257,7 +257,7 @@ extension MenuBarItemsEditor {
         let name = name()
         let isShown = isInShown(payload)
         let showsAdd = drag == nil && hoveredKey == key
-        return VStack(spacing: 4) {
+        return VStack(alignment: .leading, spacing: 4) {
             previewTile(payload, entry: entry)
                 .overlay(alignment: .topTrailing) {
                     if showsAdd { TileBadge(systemName: "plus", fill: .accentColor).allowsHitTesting(false) }
