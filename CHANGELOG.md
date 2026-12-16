@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-16
+
+### Added
+
+- A Sound module. Its menu bar item shows the output volume, and a second item shows whether the microphone is muted. Both are off until you turn them on.
+- Output: the Sound dropdown lists your speakers and headphones. Click one to play through it, and set its volume or mute it from the same tile. The Next Sound Output hotkey moves to the next device.
+- App Volume: every app playing sound is listed with its level. Click one to set its volume from 0% to 200%, mute it, pin it to the list, or play it through a different output than the rest of the Mac. Reset puts it back to normal. Apps that play from a helper process, such as YouTube in Chrome, are listed under their app. Apps that handle their own audio, such as some call apps, are listed but left alone. Changing an app's volume asks once for System Audio Recording permission.
+- Microphone: pick the input device, see its level, and set its volume. Mic Mute, from the button or its hotkey, mutes every input and restores them when turned off.
+- Gauge can lower the volume when headphones are unplugged, so the speakers don't play loudly. Turn it on and set the level in the Sound settings.
+
 ## [1.3.0] - 2026-12-15
 
 ### Changed
@@ -195,7 +205,8 @@ The first stable release. It has everything in the 1.0.0 betas below.
 - Temperature unit (Celsius or Fahrenheit) in Settings → General.
 - Added: Sparkle 2.10.1 update checks with consent on second launch; Settings → General → Updates; release workflow producing an unsigned .dmg and an EdDSA-signed appcast.
 
-[Unreleased]: https://github.com/keval6706/gauge/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/keval6706/gauge/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/keval6706/gauge/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/keval6706/gauge/compare/v1.2.3...v1.3.0
 [1.2.3]: https://github.com/keval6706/gauge/compare/v1.2.2...v1.2.3
 [1.2.2]: https://github.com/keval6706/gauge/compare/v1.2.1...v1.2.2
