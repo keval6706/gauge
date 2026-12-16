@@ -9,7 +9,7 @@ import SwiftUI
 ///
 /// The rows are drawn by this view rather than as list rows, so the drag is a plain gesture:
 /// it can't miss a drop target, and nothing leaves the window.
-struct DraggableRows<Row: View>: View {
+public struct DraggableRows<Row: View>: View {
     /// The rows' ids, in order.
     let ids: [String]
     /// Every row's height, so a drag distance maps straight to a place.
@@ -20,14 +20,14 @@ struct DraggableRows<Row: View>: View {
     private var onMove: (_ id: String, _ index: Int) -> Void = { _, _ in }
 
     /// Rows for `ids`, each `rowHeight` tall, drawn by `row`.
-    init(ids: [String], rowHeight: CGFloat, @ViewBuilder row: @escaping (_ id: String) -> Row) {
+    public init(ids: [String], rowHeight: CGFloat, @ViewBuilder row: @escaping (_ id: String) -> Row) {
         self.ids = ids
         self.rowHeight = rowHeight
         self.row = row
     }
 
     /// Calls `action` with a dragged row's id and the place it was dropped at.
-    func onMoveRow(perform action: @escaping (_ id: String, _ index: Int) -> Void) -> Self {
+    public func onMoveRow(perform action: @escaping (_ id: String, _ index: Int) -> Void) -> Self {
         var copy = self
         copy.onMove = action
         return copy
@@ -42,7 +42,7 @@ struct DraggableRows<Row: View>: View {
 
     @State private var drag: Drag?
 
-    var body: some View {
+    public var body: some View {
         let order = displayedOrder
         VStack(spacing: 0) {
             ForEach(Array(order.enumerated()), id: \.element) { index, id in
@@ -126,8 +126,11 @@ struct DraggableRows<Row: View>: View {
 }
 
 /// The handle at the end of a draggable row, showing it can be dragged.
-struct DragHandle: View {
-    var body: some View {
+public struct DragHandle: View {
+    /// A handle.
+    public init() {}
+
+    public var body: some View {
         Image(systemName: "line.3.horizontal")
             .foregroundStyle(.tertiary)
             .accessibilityHidden(true)

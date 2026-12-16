@@ -108,7 +108,7 @@ public final class SoundMonitor: Feature {
     }
 
     public var settingsView: AnyView? {
-        AnyView(SoundSettingsView(preferences: preferences))
+        AnyView(SoundSettingsView(preferences: preferences, appAudio: appAudio))
     }
 
     public var menuItems: [DropdownMenuItem] {

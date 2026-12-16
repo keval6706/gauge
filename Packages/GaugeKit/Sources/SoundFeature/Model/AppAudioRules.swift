@@ -48,8 +48,14 @@ enum AppAudioRules {
     }
 
     /// `volume` as a whole percent, past 100% too: "140%".
+    ///
+    /// It reads 100% only at exactly normal level: a hair under shows 99%, a hair over 101%, so
+    /// "100%" never hides a change.
     static func percentText(_ volume: Double, locale: Locale = .autoupdatingCurrent) -> String {
-        let clamped = min(max(volume.isFinite ? volume : 0, 0), maximumVolume)
+        var clamped = min(max(volume.isFinite ? volume : 0, 0), maximumVolume)
+        if (clamped * 100).rounded() == 100, clamped != 1 {
+            clamped = clamped < 1 ? 0.99 : 1.01
+        }
         return clamped.formatted(.percent.precision(.fractionLength(0)).locale(locale))
     }
 
@@ -79,19 +85,49 @@ enum AppAudioRules {
     /// Whether `volume` is a boost past 100%.
     static func isBoosted(_ volume: Double) -> Bool { volume > 1.005 }
 
-    /// The order the mixer lists apps in: pinned apps first in the order they were pinned,
-    /// then the rest by name.
+    /// The order the mixer lists apps in: pinned apps first, then the rest. Within each, the
+    /// order the user dragged them into, then apps never arranged by name (and id, so equal
+    /// names don't swap places between refreshes).
     static func ordered<App>(
-        _ apps: [App], id: (App) -> String, name: (App) -> String, pinned: [String]
+        _ apps: [App], id: (App) -> String, name: (App) -> String, pinned: Set<String>, arrangement: [String]
     ) -> [App] {
-        let rank = Dictionary(pinned.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
+        let rank = Dictionary(arrangement.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
         return apps.sorted { lhs, rhs in
-            switch (rank[id(lhs)], rank[id(rhs)]) {
-            case (let left?, let right?): left < right
-            case (.some, nil): true
-            case (nil, .some): false
-            case (nil, nil): name(lhs).localizedStandardCompare(name(rhs)) == .orderedAscending
+            let (left, right) = (id(lhs), id(rhs))
+            if pinned.contains(left) != pinned.contains(right) { return pinned.contains(left) }
+            switch (rank[left], rank[right]) {
+            case (let first?, let second?): return first < second
+            case (.some, nil): return true
+            case (nil, .some): return false
+            case (nil, nil):
+                let order = name(lhs).localizedStandardCompare(name(rhs))
+                return order == .orderedSame ? left < right : order == .orderedAscending
             }
         }
     }
+
+    /// The saved arrangement after the user moved `moved` among the rows `visible` (one group,
+    /// in its order on screen) to `index`. Apps not on screen keep their places; rows never
+    /// arranged join at the end.
+    static func arrangement(
+        _ arrangement: [String], moving moved: String, to index: Int, among visible: [String]
+    ) -> [String] {
+        var reordered = visible.filter { $0 != moved }
+        reordered.insert(moved, at: min(max(index, 0), reordered.count))
+        let visibleSet = Set(visible)
+        var queue = reordered[...]
+        var result: [String] = []
+        for id in arrangement {
+            if visibleSet.contains(id) {
+                if let next = queue.popFirst() { result.append(next) }
+            } else {
+                result.append(id)
+            }
+        }
+        result.append(contentsOf: queue)
+        return result
+    }
+
+    /// The id the mixer files sound under that no app owns (system sounds, the Simulator).
+    static let otherAudioID = "io.github.gauge.otherAudio"
 }

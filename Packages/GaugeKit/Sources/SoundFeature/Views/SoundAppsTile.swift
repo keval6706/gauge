@@ -37,19 +37,57 @@ struct SoundAppsTile: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
             } else {
-                VStack(alignment: .leading, spacing: 1) {
-                    ForEach(appAudio.apps) { app in
-                        if app.managesOwnAudio {
-                            SoundOwnAudioRow(app: app)
-                        } else {
-                            SoundAppListRow(app: app, outputs: outputs) { openID = app.id }
-                        }
-                    }
+                VStack(alignment: .leading, spacing: 6) {
+                    rows(appAudio.apps.filter(\.isPinned))
+                    rows(appAudio.apps.filter { !$0.isPinned })
                 }
                 if !appAudio.failedApps.isEmpty { failureNote }
             }
         }
     }
+
+    /// One group of rows, pinned or not, reordered by dragging within it.
+    @ViewBuilder private func rows(_ apps: [AppAudioModel.App]) -> some View {
+        if !apps.isEmpty {
+            DraggableRows(ids: apps.map(\.id), rowHeight: Self.rowHeight) { id in
+                if let app = apps.first(where: { $0.id == id }) { row(app) }
+            }
+            .onMoveRow { appAudio.move(app: $0, to: $1) }
+        }
+    }
+
+    private func row(_ app: AppAudioModel.App) -> some View {
+        Group {
+            if app.managesOwnAudio {
+                SoundOwnAudioRow(app: app)
+            } else {
+                SoundAppListRow(app: app, outputs: outputs) { openID = app.id }
+            }
+        }
+        .contextMenu {
+            Button {
+                appAudio.togglePin(app: app.id)
+            } label: {
+                Text(app.isPinned ? "Unpin" : "Pin to Top", bundle: .module)
+            }
+            Button {
+                appAudio.hide(app: app.id)
+            } label: {
+                Text("Hide from List", bundle: .module)
+            }
+        }
+        .accessibilityAction(named: Text("Move Up", bundle: .module)) { move(app, by: -1) }
+        .accessibilityAction(named: Text("Move Down", bundle: .module)) { move(app, by: 1) }
+    }
+
+    private func move(_ app: AppAudioModel.App, by step: Int) {
+        let group = appAudio.apps.filter { $0.isPinned == app.isPinned }
+        guard let index = group.firstIndex(where: { $0.id == app.id }) else { return }
+        appAudio.move(app: app.id, to: index + step)
+    }
+
+    /// Every row's height, so a drag maps straight to a place.
+    static let rowHeight: CGFloat = 40
 
     private var qualifier: String? {
         guard openApp == nil else { return nil }
@@ -238,15 +276,26 @@ struct SoundAppPage: View {
                 ) { appAudio.setOutput(device.uid, app: app.id) }
             }
         }
-        Button {
-            appAudio.reset(app: app.id)
-        } label: {
-            Text("Reset to 100% and Default Output", bundle: .module)
+        if isOutputMissing {
+            Text(
+                "The output chosen for this app isn't connected. It plays through the default output until it's back.",
+                bundle: .module
+            )
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, 6)
         }
-        .buttonStyle(.link)
-        .font(.callout)
-        .disabled(app.setting == .standard)
-        .padding(.top, 10)
+        if app.setting != .standard {
+            Button {
+                appAudio.reset(app: app.id)
+            } label: {
+                Text("Reset to 100% and Default Output", bundle: .module)
+            }
+            .buttonStyle(.link)
+            .font(.callout)
+            .padding(.top, 10)
+        }
     }
 
     private var pinButton: some View {
@@ -292,14 +341,22 @@ struct SoundAppPage: View {
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: 8)
-            Text(
-                verbatim: app.setting.isMuted
-                    ? String(localized: "Muted", bundle: .module) : AppAudioRules.percentText(volume)
-            )
+            SoundPercentField(
+                value: app.setting.volume, maximum: AppAudioRules.maximumVolume * 100,
+                display: Text(
+                    verbatim: app.setting.isMuted
+                        ? String(localized: "Muted", bundle: .module) : AppAudioRules.percentText(volume))
+            ) { appAudio.setVolume($0, app: app.id, typed: true) }
             .font(.system(size: 22, weight: .light))
             .monospacedDigit()
             .foregroundStyle(SoundAppText.color(volume: volume, isMuted: app.setting.isMuted, plain: .primary))
         }
+    }
+
+    /// Whether the app's chosen output is unplugged, so it plays through the default for now.
+    private var isOutputMissing: Bool {
+        guard let chosen = app.setting.outputUID else { return false }
+        return !outputs.contains { $0.uid == chosen }
     }
 
     private var status: LocalizedStringResource {
