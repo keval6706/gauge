@@ -1,3 +1,5 @@
+import CoreAudio
+import Foundation
 import SystemKit
 
 /// What the Sound module needs to know about the output in use, to tell when headphones go.
@@ -12,11 +14,17 @@ struct SoundOutputState: Equatable, Sendable {
 enum SoundRules {
     /// The output after `currentUID` in `outputs`, wrapping round; the first when the current
     /// one isn't listed; nil with no other output to switch to.
-    static func nextOutput(after currentUID: String?, in outputs: [AudioDevice]) -> AudioDevice? {
-        guard !outputs.isEmpty else { return nil }
-        guard let index = outputs.firstIndex(where: { $0.uid == currentUID }) else { return outputs.first }
-        guard outputs.count > 1 else { return nil }
-        return outputs[(index + 1) % outputs.count]
+    ///
+    /// With a `cycle` (uids the user picked), only connected outputs in it take part, in list
+    /// order; an empty cycle means every output. Nil also when the only one is already playing.
+    static func nextOutput(
+        after currentUID: String?, in outputs: [AudioDevice], cycle: [String] = []
+    ) -> AudioDevice? {
+        let picked = cycle.isEmpty ? outputs : outputs.filter { cycle.contains($0.uid) }
+        guard !picked.isEmpty else { return nil }
+        guard let index = picked.firstIndex(where: { $0.uid == currentUID }) else { return picked.first }
+        guard picked.count > 1 else { return nil }
+        return picked[(index + 1) % picked.count]
     }
 
     /// Whether headphones were just disconnected: the output was headphones, and now either
@@ -31,13 +39,36 @@ enum SoundRules {
         return !connectedUIDs.contains(previous.uid)
     }
 
-    /// Whether `device`, with its current `dataSource`, is headphones.
-    static func isHeadphones(_ device: AudioDevice, dataSource: UInt32?) -> Bool {
-        switch device.transport {
-        case .bluetooth: true
-        case .builtIn: dataSource == audioDataSourceHeadphones
-        default: false
-        }
+    /// Whether an output is headphones.
+    ///
+    /// What its streams connect to decides first: headphones are, a speaker isn't. Otherwise its
+    /// name, uid and current data source (the built-in output's jack reports "Headphones") are
+    /// matched against words headphones go by. Bluetooth alone doesn't count: a Bluetooth
+    /// speaker is no headset.
+    static func isHeadphones(
+        name: String, uid: String, dataSource: UInt32?, dataSourceName: String?, terminalTypes: [UInt32]
+    ) -> Bool {
+        if terminalTypes.contains(kAudioStreamTerminalTypeHeadphones) { return true }
+        let speakers = [
+            kAudioStreamTerminalTypeSpeaker, kAudioStreamTerminalTypeLFESpeaker,
+            kAudioStreamTerminalTypeReceiverSpeaker,
+        ]
+        if terminalTypes.contains(where: speakers.contains) { return false }
+        if dataSource == audioDataSourceHeadphones { return true }
+        let text = [name, uid, dataSourceName ?? ""].joined(separator: " ")
+            .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+        return headphoneWords.contains { text.contains($0) }
+    }
+
+    /// Words in an output's name that mean headphones.
+    static let headphoneWords = [
+        "headphone", "headset", "earphone", "earbud", "airpod", "earpod", "galaxy buds", "pixel buds", "beats",
+        "bose qc", "sony wh", "sony wf", "jabra", "soundcore",
+    ]
+
+    /// Whether `device` is a display's audio, whose speakers may take a DDC volume.
+    static func isDisplay(_ device: AudioDevice) -> Bool {
+        [.hdmi, .displayPort, .thunderbolt].contains(device.transport)
     }
 
     /// The speaker symbol for a volume: crossed out when muted or silent, else one to three waves.

@@ -4,21 +4,34 @@ import GaugeCore
 import Observation
 import SystemKit
 
-/// What Mic Mute changed on one input device, so turning it off puts it back.
+/// What Mic Mute changed on one input device, so turning it off puts it back exactly.
 struct SavedInputState: Codable, Equatable, Sendable {
-    /// The device's mute before, when Gauge muted it.
+    /// The device's mute before; nil when it has no mute control.
     var wasMuted: Bool?
-    /// The device's input volume before, when Gauge set it to 0 because it has no mute.
+    /// The device's input level before; nil when it has no level control.
     var volume: Float?
 }
 
-/// The input devices, the one in use and its level, and Mic Mute.
+/// Why Mic Mute shows a warning.
+enum MicMuteWarning: Equatable, Sendable {
+    /// These inputs couldn't be confirmed silent.
+    case notMuted([String])
+    /// These inputs couldn't be confirmed back as they were.
+    case notRestored([String])
+}
+
+/// The input devices, the one in use and its level, the preferred microphone, and Mic Mute
+/// (in `MicrophoneModel+MicMute.swift`).
+///
+/// A preferred microphone is switched back to whenever it is connected and macOS moved to
+/// another (AirPods often take over the input when they connect). With device priority on for
+/// microphones, priority decides instead, and the preferred one waits.
 @MainActor
 @Observable
 final class MicrophoneModel {
-    private static let logger = Log.logger(category: "sound")
+    static let logger = Log.logger(category: "sound")
     private static let observerKey = "input"
-    private static let savedKey = "sound.micMute.saved"
+    private static let preferredKey = "sound.mic.preferred"
 
     /// Devices that can record.
     private(set) var inputs: [AudioDevice] = []
@@ -28,25 +41,50 @@ final class MicrophoneModel {
     private(set) var volume: Float?
     /// Whether its level can be changed here.
     private(set) var canSetVolume = false
+    /// The microphone to keep using, by uid; nil to follow macOS.
+    private(set) var preferredUID: String?
     /// Whether Mic Mute is on.
-    private(set) var isMicMuted = false
-    /// Inputs Mic Mute couldn't silence: they have neither a mute nor a level control.
-    private(set) var unmutableInputs: [String] = []
+    var isMicMuted = false
+    /// What Mic Mute couldn't confirm, if anything.
+    var warning: MicMuteWarning?
+    /// Whether a call app unmuting its microphone turns Mic Mute off.
+    var allowsCallAppsToUnmute: Bool {
+        didSet { defaults.set(allowsCallAppsToUnmute, forKey: MicMuteKey.callApps) }
+    }
 
-    @ObservationIgnored private let hardware: any SoundHardware
-    @ObservationIgnored private let defaults: UserDefaults
+    /// Called with the inputs and the one in use after each read, for device priority.
+    @ObservationIgnored var onDevicesRead: (@MainActor ([AudioDevice], String?) -> Void)?
+    /// Whether device priority decides the microphone, so the preferred one waits.
+    @ObservationIgnored var priorityDecides: @MainActor () -> Bool = { false }
+    /// Called when Mic Mute turns on (true) or off, to show it on screen.
+    @ObservationIgnored var onMicMuteChanged: (@MainActor (Bool) -> Void)?
+
+    @ObservationIgnored let hardware: any SoundHardware
+    @ObservationIgnored let defaults: UserDefaults
     @ObservationIgnored private var observedInput: AudioObjectID?
     @ObservationIgnored private var isObserving = false
-    /// What Mic Mute changed, by device uid.
-    @ObservationIgnored private var saved: [String: SavedInputState]
+    /// What Mic Mute changed, by device uid, while it is on.
+    @ObservationIgnored var saved: [String: SavedInputState]
+    /// What still has to be put back on inputs unplugged while Mic Mute was on.
+    @ObservationIgnored var owed: [String: SavedInputState]
+    /// Inputs the user had silenced themselves before Mic Mute: left alone.
+    @ObservationIgnored var userSilenced: Set<String> = []
+    /// Inputs Mic Mute has confirmed silent, so a reopened one is a change, not a slow driver.
+    @ObservationIgnored var confirmed: Set<String> = []
+    /// The inputs watched while Mic Mute is on, by observer key.
+    @ObservationIgnored var mutedObservers: Set<String> = []
+    /// Bumped on each Mic Mute change, so retries of an earlier one stop.
+    @ObservationIgnored var generation = 0
 
     init(hardware: any SoundHardware, defaults: UserDefaults = .standard) {
         self.hardware = hardware
         self.defaults = defaults
-        let data = defaults.data(forKey: Self.savedKey)
-        let saved = data.flatMap { try? JSONDecoder().decode([String: SavedInputState].self, from: $0) }
-        self.saved = saved ?? [:]
-        isMicMuted = saved != nil
+        saved = Self.decode(defaults.data(forKey: MicMuteKey.saved))
+        owed = Self.decode(defaults.data(forKey: MicMuteKey.owed))
+        isMicMuted =
+            defaults.object(forKey: MicMuteKey.isOn) as? Bool ?? (defaults.data(forKey: MicMuteKey.saved) != nil)
+        allowsCallAppsToUnmute = defaults.flag(forKey: MicMuteKey.callApps, default: false)
+        preferredUID = defaults.string(forKey: Self.preferredKey)
     }
 
     /// Reads the system and follows its changes until ``stop()``.
@@ -54,6 +92,7 @@ final class MicrophoneModel {
         isObserving = true
         observedInput = nil
         refresh()
+        if isMicMuted { verifyMute(attempt: 0) }
     }
 
     /// Stops following changes.
@@ -63,94 +102,72 @@ final class MicrophoneModel {
         hardware.stopObserving(key: Self.observerKey)
     }
 
-    /// Reads everything again. While Mic Mute is on, an input that appeared is muted too.
+    /// Reads everything again: keeps Mic Mute in force, puts back inputs owed a restore, and
+    /// switches back to the preferred microphone.
     func refresh() {
         let inputs = hardware.devices(.input)
+        self.inputs = inputs
+        if isMicMuted { enforceMute(inputs) } else { restoreOwed(inputs) }
+        applyPreferred(inputs)
         let defaultID = hardware.defaultDevice(.input)
         let current = defaultID.flatMap { id in inputs.first { $0.id == id } }
-        self.inputs = inputs
-        if isMicMuted { silence(inputs.filter { saved[$0.uid] == nil }) }
         self.current = current
         volume = current.flatMap { hardware.volume($0.id, scope: .input) }
         canSetVolume = current.map { hardware.canSetVolume($0.id, scope: .input) } ?? false
+        onDevicesRead?(inputs, current?.uid)
         if isObserving, defaultID != observedInput {
             observedInput = defaultID
             hardware.observe(key: Self.observerKey, device: defaultID, scope: .input) { [weak self] in
                 self?.refresh()
             }
         }
+        observeInputsWhileMuted(inputs)
     }
 
-    /// Records from `device` from now on.
-    func select(_ device: AudioDevice) {
+    // MARK: - Choosing
+
+    /// Records from `device`, and keeps to it while it is connected; nil follows macOS again.
+    /// With device priority deciding, it only switches.
+    func select(_ device: AudioDevice?) {
+        if !priorityDecides() {
+            preferredUID = device?.uid
+            defaults.set(preferredUID, forKey: Self.preferredKey)
+        }
+        guard let device else { return }
         perform("switch input") { try hardware.setDefaultDevice(device.id, scope: .input) }
     }
 
-    /// Sets the current input's level.
+    /// Whether the preferred microphone is unplugged, so the default is used until it's back.
+    var isPreferredMissing: Bool {
+        guard let preferredUID, !priorityDecides() else { return false }
+        return !inputs.contains { $0.uid == preferredUID }
+    }
+
+    /// The preferred microphone's name, if it is connected.
+    var preferredName: String? { inputs.first { $0.uid == preferredUID }?.name }
+
+    private func applyPreferred(_ inputs: [AudioDevice]) {
+        guard !priorityDecides(), let preferredUID,
+            let preferred = inputs.first(where: { $0.uid == preferredUID }),
+            hardware.defaultDevice(.input) != preferred.id
+        else { return }
+        do {
+            try hardware.setDefaultDevice(preferred.id, scope: .input)
+        } catch {
+            Self.logger.error(
+                "Couldn't switch back to the preferred microphone: \(String(describing: error), privacy: .public)")
+        }
+    }
+
+    // MARK: - Level
+
+    /// Sets the current input's level; not while Mic Mute is on, which keeps it at 0.
     func setVolume(_ volume: Float) {
-        guard let current, canSetVolume else { return }
+        guard let current, canSetVolume, !isMicMuted else { return }
         perform("set input level") { try hardware.setVolume(volume, current.id, scope: .input) }
     }
 
-    /// Turns Mic Mute on or off.
-    func toggleMicMute() {
-        if isMicMuted { unmute() } else { mute() }
-        refresh()
-    }
-
-    private func mute() {
-        saved = [:]
-        unmutableInputs = []
-        isMicMuted = true
-        silence(hardware.devices(.input))
-    }
-
-    /// Mutes each of `devices` where it can, else sets its level to 0, remembering what it was.
-    private func silence(_ devices: [AudioDevice]) {
-        for device in devices {
-            do {
-                if hardware.canMute(device.id, scope: .input) {
-                    saved[device.uid] = SavedInputState(wasMuted: hardware.isMuted(device.id, scope: .input))
-                    try hardware.setMuted(true, device.id, scope: .input)
-                } else if hardware.canSetVolume(device.id, scope: .input) {
-                    saved[device.uid] = SavedInputState(volume: hardware.volume(device.id, scope: .input))
-                    try hardware.setVolume(0, device.id, scope: .input)
-                } else {
-                    saved[device.uid] = SavedInputState()
-                    unmutableInputs.append(device.name)
-                }
-            } catch {
-                Self.logger.error("Couldn't mute an input: \(String(describing: error), privacy: .public)")
-                unmutableInputs.append(device.name)
-            }
-        }
-        save()
-    }
-
-    private func unmute() {
-        for device in hardware.devices(.input) {
-            guard let state = saved[device.uid] else { continue }
-            do {
-                if let wasMuted = state.wasMuted {
-                    try hardware.setMuted(wasMuted, device.id, scope: .input)
-                } else if let volume = state.volume {
-                    try hardware.setVolume(volume, device.id, scope: .input)
-                }
-            } catch {
-                Self.logger.error("Couldn't unmute an input: \(String(describing: error), privacy: .public)")
-            }
-        }
-        saved = [:]
-        unmutableInputs = []
-        isMicMuted = false
-        defaults.removeObject(forKey: Self.savedKey)
-    }
-
-    private func save() {
-        if let data = try? JSONEncoder().encode(saved) { defaults.set(data, forKey: Self.savedKey) }
-    }
-
-    private func perform(_ action: String, _ change: () throws -> Void) {
+    func perform(_ action: String, _ change: () throws -> Void) {
         do {
             try change()
         } catch {
@@ -158,4 +175,16 @@ final class MicrophoneModel {
         }
         refresh()
     }
+
+    static func decode(_ data: Data?) -> [String: SavedInputState] {
+        data.flatMap { try? JSONDecoder().decode([String: SavedInputState].self, from: $0) } ?? [:]
+    }
+}
+
+/// Where Mic Mute keeps its state, so it survives a relaunch.
+enum MicMuteKey {
+    static let saved = "sound.micMute.saved"
+    static let owed = "sound.micMute.owed"
+    static let isOn = "sound.micMute.on"
+    static let callApps = "sound.micMute.callAppsUnmute"
 }

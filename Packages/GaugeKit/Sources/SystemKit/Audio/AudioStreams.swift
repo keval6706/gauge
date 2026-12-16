@@ -124,3 +124,52 @@ extension AudioHardware {
             && format.mFramesPerPacket == 1
     }
 }
+
+extension AudioHardware {
+    /// Whether `device` can be the default for `scope` and is a real, visible device: not hidden,
+    /// alive, and not one of Gauge's own private aggregates.
+    public static func isSelectable(_ device: AudioDevice, scope: AudioScope) -> Bool {
+        let hidden: UInt32 =
+            (try? value(device.id, address(kAudioDevicePropertyIsHidden, kAudioObjectPropertyScopeGlobal))) ?? 0
+        let alive: UInt32 =
+            (try? value(device.id, address(kAudioDevicePropertyDeviceIsAlive, kAudioObjectPropertyScopeGlobal))) ?? 1
+        let canDefault: UInt32 =
+            (try? value(device.id, address(kAudioDevicePropertyDeviceCanBeDefaultDevice, scope.propertyScope))) ?? 1
+        return hidden == 0 && alive != 0 && canDefault != 0 && !device.uid.hasPrefix("io.github.gauge.")
+    }
+
+    /// What the device's output streams connect to (`kAudioStreamTerminalType…`), in order.
+    public static func outputTerminalTypes(of device: AudioObjectID) -> [UInt32] {
+        let ids: [AudioObjectID] =
+            (try? array(device, address(kAudioDevicePropertyStreams, kAudioObjectPropertyScopeOutput))) ?? []
+        return ids.compactMap {
+            try? value($0, address(kAudioStreamPropertyTerminalType, kAudioObjectPropertyScopeGlobal))
+        }
+    }
+
+    /// The name of the device's current data source for `scope`, such as "Headphones".
+    public static func dataSourceName(_ id: AudioObjectID, scope: AudioScope) -> String? {
+        guard var source = dataSource(id, scope: scope) else { return nil }
+        var name: Unmanaged<CFString>?
+        var translation = AudioValueTranslation(
+            mInputData: &source, mInputDataSize: UInt32(MemoryLayout<UInt32>.size),
+            mOutputData: &name, mOutputDataSize: UInt32(MemoryLayout<Unmanaged<CFString>?>.size))
+        var address = address(kAudioDevicePropertyDataSourceNameForIDCFString, scope.propertyScope)
+        var size = UInt32(MemoryLayout<AudioValueTranslation>.size)
+        guard AudioObjectGetPropertyData(id, &address, 0, nil, &size, &translation) == noErr, let name else {
+            return nil
+        }
+        return name.takeRetainedValue() as String
+    }
+
+    /// The output alert sounds and sound effects play through.
+    public static func soundEffectsDevice() throws -> AudioObjectID {
+        try value(system, address(kAudioHardwarePropertyDefaultSystemOutputDevice, kAudioObjectPropertyScopeGlobal))
+    }
+
+    /// Plays alert sounds and sound effects through `id`.
+    public static func setSoundEffectsDevice(_ id: AudioObjectID) throws {
+        try setValue(
+            id, system, address(kAudioHardwarePropertyDefaultSystemOutputDevice, kAudioObjectPropertyScopeGlobal))
+    }
+}

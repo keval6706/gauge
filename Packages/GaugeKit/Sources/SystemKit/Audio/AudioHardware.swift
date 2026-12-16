@@ -7,7 +7,7 @@ import Foundation
 /// otherwise its channels (1 and 2 for stereo): many USB and Bluetooth devices only have
 /// per-channel controls.
 public enum AudioHardware {
-    private static let system = AudioObjectID(kAudioObjectSystemObject)
+    static let system = AudioObjectID(kAudioObjectSystemObject)
     private static let main = kAudioObjectPropertyElementMain
     /// The channel elements tried when a device has no main volume or mute control.
     static let channels: [AudioObjectPropertyElement] = [1, 2]
@@ -175,7 +175,7 @@ public enum AudioHardware {
         return pointer.pointee
     }
 
-    private static func setValue<T: BitwiseCopyable>(
+    static func setValue<T: BitwiseCopyable>(
         _ value: T, _ id: AudioObjectID, _ address: AudioObjectPropertyAddress
     ) throws {
         var address = address

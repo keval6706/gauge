@@ -14,16 +14,23 @@ public struct AudioProcess: Sendable, Equatable {
     /// The devices it is playing to now, which may be private ones (a call's voice processing)
     /// that the device list doesn't show.
     public let outputDeviceIDs: [AudioObjectID]
+    /// Whether it is recording now.
+    public let isRecording: Bool
+    /// The devices it is recording from now.
+    public let inputDeviceIDs: [AudioObjectID]
 
     /// Creates a process description.
     public init(
-        objectID: AudioObjectID, pid: pid_t, bundleID: String, isPlaying: Bool, outputDeviceIDs: [AudioObjectID] = []
+        objectID: AudioObjectID, pid: pid_t, bundleID: String, isPlaying: Bool, outputDeviceIDs: [AudioObjectID] = [],
+        isRecording: Bool = false, inputDeviceIDs: [AudioObjectID] = []
     ) {
         self.objectID = objectID
         self.pid = pid
         self.bundleID = bundleID
         self.isPlaying = isPlaying
         self.outputDeviceIDs = outputDeviceIDs
+        self.isRecording = isRecording
+        self.inputDeviceIDs = inputDeviceIDs
     }
 }
 
@@ -45,13 +52,15 @@ public enum AudioProcesses {
     private static func process(_ id: AudioObjectID) -> AudioProcess? {
         guard let pid: pid_t = read(id, kAudioProcessPropertyPID) else { return nil }
         let running: UInt32 = read(id, kAudioProcessPropertyIsRunningOutput) ?? 0
+        let recording: UInt32 = read(id, kAudioProcessPropertyIsRunningInput) ?? 0
         return AudioProcess(
             objectID: id, pid: pid, bundleID: bundleID(id) ?? "", isPlaying: running != 0,
-            outputDeviceIDs: outputDevices(id))
+            outputDeviceIDs: devices(id, kAudioObjectPropertyScopeOutput), isRecording: recording != 0,
+            inputDeviceIDs: recording != 0 ? devices(id, kAudioObjectPropertyScopeInput) : [])
     }
 
-    private static func outputDevices(_ id: AudioObjectID) -> [AudioObjectID] {
-        var address = AudioHardware.address(kAudioProcessPropertyDevices, kAudioObjectPropertyScopeOutput)
+    private static func devices(_ id: AudioObjectID, _ scope: AudioObjectPropertyScope) -> [AudioObjectID] {
+        var address = AudioHardware.address(kAudioProcessPropertyDevices, scope)
         var size: UInt32 = 0
         guard AudioObjectGetPropertyDataSize(id, &address, 0, nil, &size) == noErr, size > 0 else { return [] }
         var ids = [AudioObjectID](repeating: 0, count: Int(size) / MemoryLayout<AudioObjectID>.size)

@@ -1,3 +1,4 @@
+import CoreAudio
 import SystemKit
 import Testing
 
@@ -54,11 +55,26 @@ struct SoundRulesTests {
         #expect(!SoundRules.headphonesDisconnected(previous: nil, current: before, connectedUIDs: ["uid-1"]))
     }
 
-    @Test func headphonesAreTheJackOrBluetooth() {
-        #expect(SoundRules.isHeadphones(speakers, dataSource: audioDataSourceHeadphones))
-        #expect(!SoundRules.isHeadphones(speakers, dataSource: 0x6973_706B))
-        #expect(SoundRules.isHeadphones(airPods, dataSource: nil))
-        #expect(!SoundRules.isHeadphones(usb, dataSource: audioDataSourceHeadphones))
+    @Test func headphonesAreKnownByTerminalJackOrName() {
+        func check(_ name: String, source: UInt32? = nil, terminals: [UInt32] = []) -> Bool {
+            SoundRules.isHeadphones(
+                name: name, uid: "uid", dataSource: source, dataSourceName: nil, terminalTypes: terminals)
+        }
+        #expect(check("MacBook Pro Speakers", source: audioDataSourceHeadphones))
+        #expect(!check("MacBook Pro Speakers", source: 0x6973_706B))
+        #expect(check("Keval's AirPods Pro"))
+        #expect(check("Sony WH-1000XM5"))
+        #expect(!check("Bluetooth Speaker"))
+        #expect(check("USB Audio", terminals: [kAudioStreamTerminalTypeHeadphones]))
+        #expect(!check("AirPods case speaker", terminals: [kAudioStreamTerminalTypeSpeaker]))
+    }
+
+    @Test func theCycleMovesOnlyBetweenPickedOutputs() {
+        let outputs = [speakers, usb, airPods]
+        #expect(SoundRules.nextOutput(after: "uid-1", in: outputs, cycle: ["uid-1", "uid-3"])?.uid == "uid-3")
+        #expect(SoundRules.nextOutput(after: "uid-2", in: outputs, cycle: ["uid-3"])?.uid == "uid-3")
+        #expect(SoundRules.nextOutput(after: "uid-3", in: outputs, cycle: ["uid-3"]) == nil)
+        #expect(SoundRules.nextOutput(after: "uid-1", in: outputs, cycle: ["gone"]) == nil)
     }
 
     @Test func speakerSymbolFollowsVolumeAndMute() {

@@ -5,8 +5,7 @@ import Testing
 
 @testable import SoundFeature
 
-/// Pins Mic Mute: it mutes inputs with a mute, zeroes those with only a level, names those
-/// with neither, mutes inputs that appear while on, and puts everything back when turned off.
+/// Pins Mic Mute and the preferred microphone.
 @MainActor
 struct MicrophoneModelTests {
     private let builtIn = AudioDevice(
@@ -39,27 +38,55 @@ struct MicrophoneModelTests {
         #expect(!model.isMicMuted)
     }
 
-    @Test func micMuteMutesOrZeroesEachInputAndRestores() throws {
+    @Test func micMuteMutesAndZeroesEachInputThenRestoresBoth() throws {
         let hardware = hardware()
         let model = MicrophoneModel(hardware: hardware, defaults: try defaults())
         model.start()
         model.toggleMicMute()
         #expect(model.isMicMuted)
         #expect(hardware.inputMutes[10] == true)
+        #expect(hardware.inputVolumes[10] == 0)
         #expect(hardware.inputVolumes[11] == 0)
+        #expect(model.warning == nil)
         model.toggleMicMute()
         #expect(!model.isMicMuted)
         #expect(hardware.inputMutes[10] == false)
+        #expect(hardware.inputVolumes[10] == 0.7)
         #expect(hardware.inputVolumes[11] == 0.6)
     }
 
-    @Test func namesInputsItCannotMute() throws {
+    @Test func anInputTheUserSilencedIsLeftAlone() throws {
+        let hardware = hardware()
+        hardware.inputMutes[10] = true
+        hardware.inputVolumes[10] = 0
+        let model = MicrophoneModel(hardware: hardware, defaults: try defaults())
+        model.start()
+        model.toggleMicMute()
+        model.toggleMicMute()
+        #expect(hardware.inputMutes[10] == true)
+        #expect(hardware.inputVolumes[10] == 0)
+    }
+
+    @Test func anInputWithNoControlsIsRetriedBeforeAnyWarning() throws {
         let hardware = hardware()
         hardware.inputs.append(webcam)
         let model = MicrophoneModel(hardware: hardware, defaults: try defaults())
         model.start()
         model.toggleMicMute()
-        #expect(model.unmutableInputs == ["Webcam"])
+        #expect(model.isMicMuted)
+        #expect(model.warning == nil)
+    }
+
+    @Test func aLevelRaisedElsewhereIsPutBackToZero() throws {
+        let hardware = hardware()
+        let model = MicrophoneModel(hardware: hardware, defaults: try defaults())
+        model.start()
+        model.toggleMicMute()
+        hardware.inputVolumes[11] = 0.4
+        hardware.report()
+        #expect(hardware.inputVolumes[11] == 0)
+        model.toggleMicMute()
+        #expect(hardware.inputVolumes[11] == 0.6)
     }
 
     @Test func anInputThatAppearsWhileOnIsMuted() throws {
@@ -75,6 +102,19 @@ struct MicrophoneModelTests {
         #expect(hardware.inputVolumes[11] == 0.6)
     }
 
+    @Test func anInputUnpluggedWhileOnGetsItsLevelBackWhenItReturns() throws {
+        let hardware = hardware()
+        let model = MicrophoneModel(hardware: hardware, defaults: try defaults())
+        model.start()
+        model.toggleMicMute()
+        hardware.inputs = [builtIn]
+        model.toggleMicMute()
+        #expect(hardware.inputVolumes[11] == 0)
+        hardware.inputs = [builtIn, usb]
+        hardware.report()
+        #expect(hardware.inputVolumes[11] == 0.6)
+    }
+
     @Test func micMuteSurvivesARelaunch() throws {
         let hardware = hardware()
         let defaults = try defaults()
@@ -83,7 +123,36 @@ struct MicrophoneModelTests {
         #expect(relaunched.isMicMuted)
         relaunched.toggleMicMute()
         #expect(hardware.inputMutes[10] == false)
+        #expect(hardware.inputVolumes[10] == 0.7)
         #expect(hardware.inputVolumes[11] == 0.6)
+    }
+
+    @Test func aCallAppUnmutingTurnsMicMuteOffWhenAllowed() throws {
+        let hardware = hardware()
+        let model = MicrophoneModel(hardware: hardware, defaults: try defaults())
+        model.allowsCallAppsToUnmute = true
+        model.start()
+        model.toggleMicMute()
+        hardware.recording = [10]
+        hardware.inputMutes[10] = false
+        hardware.report()
+        #expect(!model.isMicMuted)
+        #expect(hardware.inputVolumes[11] == 0.6)
+    }
+
+    @Test func thePreferredMicrophoneIsSwitchedBackTo() throws {
+        let hardware = hardware()
+        let model = MicrophoneModel(hardware: hardware, defaults: try defaults())
+        model.start()
+        model.select(builtIn)
+        hardware.defaultInputID = 11
+        hardware.report()
+        #expect(hardware.defaultInputID == 10)
+        hardware.inputs = [usb]
+        hardware.report()
+        #expect(model.isPreferredMissing)
+        model.select(nil)
+        #expect(!model.isPreferredMissing)
     }
 
     @Test func theMicItemShowsTheState() throws {

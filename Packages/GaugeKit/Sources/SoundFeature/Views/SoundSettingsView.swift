@@ -7,9 +7,21 @@ import SwiftUI
 struct SoundSettingsView: View {
     @Bindable var preferences: SoundPreferences
     @Bindable var appAudio: AppAudioModel
+    let model: SoundModel
+    @Bindable var microphone: MicrophoneModel
+    let outputPriority: DevicePriorityModel
+    let inputPriority: DevicePriorityModel
 
     var body: some View {
         headphones
+        volumeKeys
+        SoundOutputSettings(model: model, preferences: preferences)
+        SoundPrioritySettings(priority: outputPriority)
+        SoundPrioritySettings(priority: inputPriority)
+        Toggle(isOn: $microphone.allowsCallAppsToUnmute) {
+            Text("Let call apps turn off Mic Mute", bundle: .module)
+            Text("Unmuting in a call app's own controls turns Mic Mute off everywhere.", bundle: .module)
+        }
         if appAudio.isSupported { appList }
     }
 
@@ -42,6 +54,31 @@ struct SoundSettingsView: View {
     private var hiddenApps: [(key: String, value: String)] {
         appAudio.hiddenApps.sorted { $0.value.localizedStandardCompare($1.value) == .orderedAscending }
     }
+
+    @ViewBuilder private var volumeKeys: some View {
+        Toggle(isOn: $preferences.finerVolumeSteps) {
+            Text("Finer volume key steps", bundle: .module)
+            Text("The volume keys move in quarter steps, as with Option-Shift held.", bundle: .module)
+        }
+        if preferences.finerVolumeSteps, preferences.volumeKeysNeedPermission {
+            LabeledContent {
+                Button {
+                    NSWorkspace.shared.open(Self.accessibilitySettings)
+                } label: {
+                    Text("Open Accessibility Settings…", bundle: .module)
+                }
+            } label: {
+                Label {
+                    Text("Allow Gauge under Accessibility, then turn this off and on again.", bundle: .module)
+                } icon: {
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow)
+                }
+            }
+        }
+    }
+
+    private static let accessibilitySettings = URL(
+        string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!
 
     @ViewBuilder private var headphones: some View {
         Toggle(isOn: $preferences.lowersOnHeadphonesDisconnect) {

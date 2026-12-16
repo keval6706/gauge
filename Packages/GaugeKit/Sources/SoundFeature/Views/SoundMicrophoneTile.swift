@@ -16,7 +16,7 @@ struct SoundMicrophoneTile: View {
         ) {
             VStack(alignment: .leading, spacing: 8) {
                 level
-                if !microphone.unmutableInputs.isEmpty && microphone.isMicMuted { warning }
+                if let warning = microphone.warning { warningLabel(warning) }
                 if !microphone.inputs.isEmpty {
                     VStack(alignment: .leading, spacing: 1) {
                         ForEach(microphone.inputs) { device in
@@ -29,6 +29,7 @@ struct SoundMicrophoneTile: View {
                 } else {
                     Text("No input devices.", bundle: .module).font(.callout).foregroundStyle(.secondary)
                 }
+                preferredNote
             }
         }
     }
@@ -52,10 +53,42 @@ struct SoundMicrophoneTile: View {
         }
     }
 
-    private var warning: some View {
-        let names = microphone.unmutableInputs.formatted(.list(type: .and))
-        return Label {
-            Text("Can't mute \(names): it has no mute or level control.", bundle: .module)
+    /// Which microphone Gauge keeps to, with a way back to following macOS.
+    @ViewBuilder private var preferredNote: some View {
+        if microphone.isPreferredMissing {
+            note(Text("Using the default until your chosen microphone is back.", bundle: .module))
+        } else if let name = microphone.preferredName {
+            note(Text("Gauge switches back to \(name) whenever macOS changes the microphone.", bundle: .module))
+        }
+    }
+
+    private func note(_ text: Text) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            text
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            Button {
+                microphone.select(nil)
+            } label: {
+                Text("Follow macOS", bundle: .module)
+            }
+            .buttonStyle(.link)
+            .font(.caption)
+        }
+    }
+
+    private func warningLabel(_ warning: MicMuteWarning) -> some View {
+        Label {
+            switch warning {
+            case .notMuted(let names):
+                Text("Couldn't confirm \(names.formatted(.list(type: .and))) is muted.", bundle: .module)
+            case .notRestored(let names):
+                Text(
+                    "Couldn't confirm \(names.formatted(.list(type: .and))) is back as it was. Check its level here.",
+                    bundle: .module)
+            }
         } icon: {
             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow)
         }
