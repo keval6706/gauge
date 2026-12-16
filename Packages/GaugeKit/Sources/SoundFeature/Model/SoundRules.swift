@@ -48,14 +48,25 @@ enum SoundRules {
         return "speaker.wave.3.fill"
     }
 
-    /// The SF Symbol for a device's row in the output list.
+    /// The SF Symbol for an output device's row.
     static func deviceSymbol(_ device: AudioDevice, isHeadphones: Bool) -> String {
         if isHeadphones { return "headphones" }
         switch device.transport {
         case .airPlay: return "airplayaudio"
         case .hdmi, .displayPort, .thunderbolt: return "display"
         case .bluetooth: return "hifispeaker.fill"
+        case .virtual, .aggregate: return "waveform"
         default: return "speaker.wave.2.fill"
+        }
+    }
+
+    /// The SF Symbol for an input device's row.
+    static func inputSymbol(_ device: AudioDevice) -> String {
+        switch device.transport {
+        case .bluetooth: "headphones"
+        case .virtual, .aggregate: "waveform"
+        case .hdmi, .displayPort, .thunderbolt: "display"
+        default: "mic.fill"
         }
     }
 }
