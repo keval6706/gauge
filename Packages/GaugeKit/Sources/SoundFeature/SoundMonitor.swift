@@ -26,6 +26,7 @@ public final class SoundMonitor: Feature {
     private static let logger = Log.logger(category: "sound")
 
     let model: SoundModel
+    let microphone: MicrophoneModel
     let preferences: SoundPreferences
     /// The dropdown's sections and apps row, edited in Edit Dropdown.
     public let dropdownCustomization: DropdownCustomization?
@@ -35,8 +36,12 @@ public final class SoundMonitor: Feature {
         self.init(hardware: SystemSoundHardware(), preferences: SoundPreferences())
     }
 
-    init(hardware: any SoundHardware, preferences: SoundPreferences, settings: SettingsStore = SettingsStore()) {
+    init(
+        hardware: any SoundHardware, preferences: SoundPreferences, settings: SettingsStore = SettingsStore(),
+        defaults: UserDefaults = .standard
+    ) {
         self.model = SoundModel(hardware: hardware)
+        self.microphone = MicrophoneModel(hardware: hardware, defaults: defaults)
         self.preferences = preferences
         self.dropdownCustomization = SoundDropdown.customization(settings: settings)
         model.onHeadphonesDisconnected = { [weak self] in self?.headphonesDisconnected() }
@@ -54,7 +59,24 @@ public final class SoundMonitor: Feature {
             symbolName: Self.symbolName, tint: .pink, defaultEnabled: false,
             supportedStyles: [.value, .labelValue, .bar, .ring],
             reading: { [model] in Self.menuBarReading(model) })
-        return [volume]
+        let mic = MenuBarItem(
+            id: Self.micItemID, title: LocalizedStringResource("Microphone", bundle: .soundFeature),
+            caption: LocalizedStringResource("Mic", bundle: .soundFeature),
+            summary: LocalizedStringResource("Shows when Mic Mute is on.", bundle: .soundFeature),
+            symbolName: "mic.fill", tint: .orange, defaultEnabled: false, supportedStyles: [.value],
+            reading: { [microphone] in Self.micReading(microphone) })
+        return [volume, mic]
+    }
+
+    /// The Microphone item's id.
+    static let micItemID = "sound.mic"
+
+    /// A microphone, crossed out while Mic Mute is on; the symbol alone, read as on or muted.
+    static func micReading(_ microphone: MicrophoneModel) -> MenuBarReading {
+        let muted = microphone.isMicMuted
+        return MenuBarReading(
+            valueText: String(localized: muted ? "Muted" : "On", bundle: .module), fraction: nil, warningValue: nil,
+            symbolName: muted ? "mic.slash.fill" : "mic.fill", valueLayout: .symbolOnly)
     }
 
     /// The volume as a percent, with a speaker that shows it and mute.
@@ -69,7 +91,7 @@ public final class SoundMonitor: Feature {
     }
 
     public var detailView: AnyView {
-        AnyView(SoundDetailView(model: model, customization: dropdownCustomization))
+        AnyView(SoundDetailView(model: model, microphone: microphone, customization: dropdownCustomization))
     }
 
     public var settingsView: AnyView? {
@@ -92,8 +114,14 @@ public final class SoundMonitor: Feature {
         let nextOutput = FeatureShortcut(
             id: Self.nextOutputShortcutID, title: LocalizedStringResource("Next Sound Output", bundle: .soundFeature)
         ) { [weak self] in self?.selectNextOutput() }
-        return [nextOutput]
+        let micMute = FeatureShortcut(
+            id: Self.micMuteShortcutID, title: LocalizedStringResource("Mic Mute", bundle: .soundFeature)
+        ) { [weak self] in self?.toggleMicMute() }
+        return [nextOutput, micMute]
     }
+
+    /// The Mic Mute shortcut's saved name.
+    static let micMuteShortcutID = "sound.micMute"
 
     /// The Next Sound Output shortcut's saved name.
     static let nextOutputShortcutID = "sound.nextOutput"
@@ -104,14 +132,22 @@ public final class SoundMonitor: Feature {
     /// Starts following the audio system; the shared timer isn't used.
     public func start(sampler: Sampler) {
         model.start()
+        microphone.start()
     }
 
     public func stop() {
         model.stop()
+        microphone.stop()
     }
 
     public func detailDidOpen() {
         model.refresh()
+        microphone.refresh()
+    }
+
+    /// Turns Mic Mute on or off, for its shortcut and the dropdown.
+    func toggleMicMute() {
+        microphone.toggleMicMute()
     }
 
     public func detailDidClose() {}

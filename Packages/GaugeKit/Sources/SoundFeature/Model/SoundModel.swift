@@ -9,6 +9,7 @@ import SystemKit
 @Observable
 final class SoundModel {
     private static let logger = Log.logger(category: "sound")
+    private static let observerKey = "output"
 
     /// Devices that can play.
     private(set) var outputs: [AudioDevice] = []
@@ -48,25 +49,27 @@ final class SoundModel {
     func stop() {
         isObserving = false
         observedOutput = nil
-        hardware.stopObserving()
+        hardware.stopObserving(key: Self.observerKey)
     }
 
     /// Reads everything again, and listens to the current output if it changed.
     func refresh() {
-        let outputs = hardware.outputDevices()
-        let defaultID = hardware.defaultOutput()
+        let outputs = hardware.devices(.output)
+        let defaultID = hardware.defaultDevice(.output)
         let current = defaultID.flatMap { id in outputs.first { $0.id == id } }
         self.outputs = outputs
         self.current = current
-        volume = current.flatMap { hardware.volume($0.id) }
-        isMuted = current.flatMap { hardware.isMuted($0.id) } ?? false
-        canSetVolume = current.map { hardware.canSetVolume($0.id) } ?? false
+        volume = current.flatMap { hardware.volume($0.id, scope: .output) }
+        isMuted = current.flatMap { hardware.isMuted($0.id, scope: .output) } ?? false
+        canSetVolume = current.map { hardware.canSetVolume($0.id, scope: .output) } ?? false
         isCurrentHeadphones = current.map(hardware.isHeadphones) ?? false
         hasRead = true
         noteOutput(current)
         if isObserving, defaultID != observedOutput {
             observedOutput = defaultID
-            hardware.observe(output: defaultID) { [weak self] in self?.refresh() }
+            hardware.observe(key: Self.observerKey, device: defaultID, scope: .output) { [weak self] in
+                self?.refresh()
+            }
         }
     }
 
@@ -82,7 +85,7 @@ final class SoundModel {
 
     /// Plays through `device` from now on.
     func select(_ device: AudioDevice) {
-        perform("switch output") { try hardware.setDefaultOutput(device.id) }
+        perform("switch output") { try hardware.setDefaultDevice(device.id, scope: .output) }
     }
 
     /// Switches to the next output in the list, wrapping round.
@@ -95,8 +98,10 @@ final class SoundModel {
     func setVolume(_ volume: Float) {
         guard let current, canSetVolume else { return }
         perform("set volume") {
-            try hardware.setVolume(volume, current.id)
-            if isMuted, volume > 0, hardware.isMuted(current.id) != nil { try hardware.setMuted(false, current.id) }
+            try hardware.setVolume(volume, current.id, scope: .output)
+            if isMuted, volume > 0, hardware.canMute(current.id, scope: .output) {
+                try hardware.setMuted(false, current.id, scope: .output)
+            }
         }
     }
 
@@ -108,12 +113,12 @@ final class SoundModel {
 
     /// Mutes or unmutes the current output.
     func toggleMute() {
-        guard let current, hardware.isMuted(current.id) != nil else { return }
-        perform("mute") { try hardware.setMuted(!isMuted, current.id) }
+        guard let current, hardware.canMute(current.id, scope: .output) else { return }
+        perform("mute") { try hardware.setMuted(!isMuted, current.id, scope: .output) }
     }
 
     /// Whether the current output can be muted.
-    var canMute: Bool { current.map { hardware.isMuted($0.id) != nil } ?? false }
+    var canMute: Bool { current.map { hardware.canMute($0.id, scope: .output) } ?? false }
 
     private func perform(_ action: String, _ change: () throws -> Void) {
         do {
