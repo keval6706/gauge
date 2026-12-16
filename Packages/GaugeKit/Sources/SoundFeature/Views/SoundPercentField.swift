@@ -55,7 +55,7 @@ struct SoundPercentField: View {
 
     /// The percent in `text`, or nil if it isn't a number: an optional "%" and the locale's
     /// decimal separator are accepted.
-    static func percent(from text: String, locale: Locale = .autoupdatingCurrent) -> Double? {
+    nonisolated static func percent(from text: String, locale: Locale = .autoupdatingCurrent) -> Double? {
         let trimmed = text.trimmingCharacters(in: .whitespaces)
         let number = trimmed.hasSuffix("%") ? String(trimmed.dropLast()) : trimmed
         let formatter = NumberFormatter()

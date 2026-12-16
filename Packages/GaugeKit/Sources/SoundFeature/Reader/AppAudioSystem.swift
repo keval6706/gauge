@@ -67,56 +67,18 @@ final class SystemAppAudio: AppAudioSystem {
         return AudioProcesses.all().filter { $0.pid != ownPID }
     }
 
-    /// The app `process` plays for: the app macOS holds responsible for it (a browser for its
-    /// audio helper, Safari or Mail for a WebKit process), else the process itself if it is an
-    /// app, else the app its executable lies in, else a running app whose bundle id its own
-    /// starts with, else the process under its own name.
+    /// The Dock app `process` plays for: the process itself, the app macOS holds responsible
+    /// for it (a browser for its audio helper, Safari or Mail for a WebKit process), or an app
+    /// up its parent chain. Daemons, agents and menu bar helpers have none and are counted
+    /// under Other Audio.
     func identity(of process: AudioProcess) -> AppIdentity? {
-        if let owner = ProcessOwner.responsiblePID(for: process.pid), let identity = appIdentity(pid: owner) {
-            return identity
-        }
-        let running = NSRunningApplication(processIdentifier: process.pid)
-        if let running, running.activationPolicy == .regular, let id = running.bundleIdentifier {
-            return AppIdentity(id: id, name: running.localizedName ?? id, bundleURL: running.bundleURL)
-        }
-        if let path = ProcessOwner.executablePath(process.pid), let app = ProcessOwner.outermostApp(containing: path),
-            let identity = Self.identity(appAt: app)
-        {
-            return identity
-        }
-        let helperID = running?.bundleIdentifier ?? process.bundleID
-        guard !helperID.isEmpty else { return nil }
-        if let owner = Self.runningApp(owning: helperID) { return owner }
-        return AppIdentity(id: helperID, name: running?.localizedName ?? helperID, bundleURL: running?.bundleURL)
-    }
-
-    /// The app running as `pid`, by its record or else the bundle around its executable.
-    private func appIdentity(pid: pid_t) -> AppIdentity? {
-        if let running = NSRunningApplication(processIdentifier: pid), let id = running.bundleIdentifier {
-            return AppIdentity(id: id, name: running.localizedName ?? id, bundleURL: running.bundleURL)
-        }
-        guard let path = ProcessOwner.executablePath(pid), let app = ProcessOwner.outermostApp(containing: path) else {
-            return nil
-        }
-        return Self.identity(appAt: app)
-    }
-
-    /// The app bundle at `path`, named as the Finder shows it.
-    private static func identity(appAt path: String) -> AppIdentity? {
-        guard let bundle = Bundle(path: path), let id = bundle.bundleIdentifier else { return nil }
-        let name = (FileManager.default.displayName(atPath: path) as NSString).deletingPathExtension
-        return AppIdentity(id: id, name: name, bundleURL: bundle.bundleURL)
-    }
-
-    /// The running app whose bundle id `helperID` extends (`com.google.Chrome.helper` for
-    /// `com.google.Chrome`), the longest match.
-    private static func runningApp(owning helperID: String) -> AppIdentity? {
-        NSWorkspace.shared.runningApplications
-            .filter { $0.activationPolicy == .regular }
-            .compactMap { app in app.bundleIdentifier.map { (app, $0) } }
-            .filter { helperID.hasPrefix($0.1 + ".") }
-            .max { $0.1.count < $1.1.count }
-            .map { app, id in AppIdentity(id: id, name: app.localizedName ?? id, bundleURL: app.bundleURL) }
+        let owner = ProcessOwner.regularAppOwner(
+            of: process.pid, responsible: ProcessOwner.responsiblePID(for: process.pid),
+            isRegularApp: { NSRunningApplication(processIdentifier: $0)?.activationPolicy == .regular },
+            parent: ProcessOwner.parentPID)
+        guard let owner, let app = NSRunningApplication(processIdentifier: owner) else { return nil }
+        let name = app.localizedName ?? app.bundleIdentifier ?? "\(owner)"
+        return AppIdentity(id: app.bundleIdentifier ?? "pid.\(owner)", name: name, bundleURL: app.bundleURL)
     }
 
     func route(
