@@ -1,4 +1,5 @@
 import GaugeCore
+import GaugeUI
 import HotkeyKit
 import Observation
 
@@ -18,9 +19,13 @@ final class DropdownHotkeys {
     private(set) var hotkeys: [FeatureID: Hotkey] = [:]
     /// The Combined dropdown's saved hotkey.
     private(set) var combinedHotkey: Hotkey?
+    /// The keys chosen for each feature shortcut, by its name.
+    private(set) var shortcutHotkeys: [String: Hotkey] = [:]
 
     /// The modules that can have a hotkey, in feature order.
     @ObservationIgnored let featureIDs: [FeatureID]
+    /// The features' own shortcuts, always active once registered.
+    @ObservationIgnored let shortcuts: [FeatureShortcut]
     @ObservationIgnored private let center: HotkeyCenter
     /// Where the hotkeys are read and saved: the center, or a test's store.
     @ObservationIgnored private let store: any HotkeyStoring
@@ -34,10 +39,12 @@ final class DropdownHotkeys {
     @ObservationIgnored private var active: (modules: Set<FeatureID>, combined: Bool) = ([], false)
 
     init(
-        featureIDs: [FeatureID], center: HotkeyCenter = .shared, store: (any HotkeyStoring)? = nil,
+        featureIDs: [FeatureID], shortcuts: [FeatureShortcut] = [], center: HotkeyCenter = .shared,
+        store: (any HotkeyStoring)? = nil,
         setActions: (@MainActor ([String: @MainActor () -> Void]) -> Void)? = nil
     ) {
         self.featureIDs = featureIDs
+        self.shortcuts = shortcuts
         self.center = center
         self.store = store ?? center
         self.setActions = setActions ?? { center.setActions($0) }
@@ -53,7 +60,7 @@ final class DropdownHotkeys {
     static let combinedName = "dropdown.\(MenuBarInstanceID.combinedID)"
 
     /// Every hotkey name, the modules' then Combined's; a hotkey may be used by only one.
-    var names: [String] { featureIDs.map(Self.name(for:)) + [Self.combinedName] }
+    var names: [String] { featureIDs.map(Self.name(for:)) + [Self.combinedName] + shortcuts.map(\.id) }
 
     /// The module whose hotkey name is `name`, if any.
     func featureID(forName name: String) -> FeatureID? {
@@ -86,6 +93,7 @@ final class DropdownHotkeys {
             actions[Self.name(for: id)] = { toggle(id) }
         }
         if active.combined { actions[Self.combinedName] = toggleCombined }
+        for shortcut in shortcuts { actions[shortcut.id] = shortcut.action }
         setActions(actions)
     }
 
@@ -100,6 +108,10 @@ final class DropdownHotkeys {
         editModel(name: Self.combinedName)
     }
 
+    func editModel(forShortcut shortcut: FeatureShortcut) -> HotkeyEditModel {
+        editModel(name: shortcut.id)
+    }
+
     private func editModel(name: String) -> HotkeyEditModel {
         HotkeyEditModel(name: name, otherNames: names, store: store) { [weak self] in
             self?.refresh()
@@ -112,5 +124,9 @@ final class DropdownHotkeys {
                 store.hotkey(named: Self.name(for: id)).map { (id, $0) }
             })
         combinedHotkey = store.hotkey(named: Self.combinedName)
+        shortcutHotkeys = Dictionary(
+            uniqueKeysWithValues: shortcuts.compactMap { shortcut in
+                store.hotkey(named: shortcut.id).map { (shortcut.id, $0) }
+            })
     }
 }

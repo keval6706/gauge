@@ -31,10 +31,15 @@ struct HotkeysSettingsSection: View {
             row(name: Self.combinedName, shortcut: hotkeys.combinedHotkey) {
                 edit = Edit(name: Self.combinedName, model: hotkeys.combinedEditModel())
             }
+            ForEach(hotkeys.shortcuts) { shortcut in
+                row(name: shortcut.title, shortcut: hotkeys.shortcutHotkeys[shortcut.id]) {
+                    edit = Edit(name: shortcut.title, model: hotkeys.editModel(forShortcut: shortcut))
+                }
+            }
         } header: {
             Text("Hotkeys")
         } footer: {
-            Text("Press a module's shortcut anywhere to open or close its dropdown.")
+            Text("Press a module's shortcut anywhere to open or close its dropdown. The others work anywhere too.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
         }

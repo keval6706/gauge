@@ -49,7 +49,7 @@ let package = Package(
             name: "SystemKit", dependencies: ["CPrivateHID"],
             linkerSettings: [
                 .linkedFramework("SystemConfiguration"), .linkedFramework("CoreWLAN"),
-                .linkedFramework("DiskArbitration"),
+                .linkedFramework("DiskArbitration"), .linkedFramework("CoreAudio"),
             ]),
         .testTarget(name: "SystemKitTests", dependencies: ["SystemKit"]),
         .target(
@@ -83,12 +83,17 @@ let package = Package(
             resources: [.process("Resources/Localizable.xcstrings")]),
         .testTarget(
             name: "BatteryFeatureTests", dependencies: ["BatteryFeature", "GaugeCore", "GaugeUI", "SystemKit"]),
+        .target(
+            name: "SoundFeature", dependencies: ["GaugeCore", "GaugeUI", "SystemKit"],
+            resources: [.process("Resources/Localizable.xcstrings")]),
+        .testTarget(
+            name: "SoundFeatureTests", dependencies: ["SoundFeature", "GaugeCore", "GaugeUI", "SystemKit"]),
         // The feature registry: depends on every feature module (one entry per feature).
         .target(
             name: "GaugeFeatures",
             dependencies: [
                 "GaugeUI", "CPUFeature", "MemoryFeature", "SensorsFeature", "NetworkFeature", "DiskFeature",
-                "BatteryFeature",
+                "BatteryFeature", "SoundFeature",
             ]),
         .testTarget(name: "GaugeFeaturesTests", dependencies: ["GaugeFeatures", "GaugeUI"]),
         .executableTarget(

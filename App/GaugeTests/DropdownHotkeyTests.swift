@@ -116,6 +116,24 @@ final class DropdownHotkeyTests {
         #expect(registered.last == [])
     }
 
+    /// A feature's own shortcut, such as Next Sound Output, is registered whether or not its
+    /// module shows anything, and counts as taken when another shortcut is recorded.
+    @Test func registersFeatureShortcutsAlways() {
+        var registered: [String: @MainActor () -> Void] = [:]
+        var ran = 0
+        let shortcut = FeatureShortcut(id: "sound.nextOutput", title: "Next Sound Output") { ran += 1 }
+        let hotkeys = DropdownHotkeys(
+            featureIDs: [HotkeyFeatureA.id], shortcuts: [shortcut], store: HotkeyMemoryStore(),
+            setActions: { registered = $0 })
+        hotkeys.register(toggle: { _ in })
+        #expect(registered.keys.sorted() == ["sound.nextOutput"])
+        registered["sound.nextOutput"]?()
+        #expect(ran == 1)
+        hotkeys.activate(modules: [HotkeyFeatureA.id], combined: false)
+        #expect(registered.keys.sorted() == ["dropdown.hotkeyA", "sound.nextOutput"])
+        #expect(hotkeys.names.contains("sound.nextOutput"))
+    }
+
     /// The menu bar reports which modules have a shown instance after every reload.
     @Test func reportsTheModulesWithAShownInstance() {
         let controller = controller()
