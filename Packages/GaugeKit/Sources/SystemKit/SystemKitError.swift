@@ -8,4 +8,7 @@ public enum SystemKitError: Error, Equatable, Sendable {
     case keyNotFound(String)
     /// A command-line tool failed, exited with an error or ran past its time limit.
     case commandFailed(String)
+    /// A service answered without a value the reading can't do without, such as a battery's
+    /// maximum capacity; showing a made-up value instead would mislead.
+    case valueMissing(String)
 }

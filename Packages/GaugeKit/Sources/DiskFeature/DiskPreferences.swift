@@ -54,10 +54,7 @@ final class DiskPreferences {
         self.defaults = defaults
         countsPurgeableAsFree = defaults.flag(forKey: Key.countsPurgeableAsFree, default: true)
         activityMode = defaults.string(forKey: Key.activityMode).flatMap(DiskActivityMode.init(rawValue:)) ?? .total
-        knownVolumes =
-            defaults.data(forKey: Key.knownVolumes).flatMap {
-                try? JSONDecoder().decode([String: String].self, from: $0)
-            } ?? [:]
+        knownVolumes = StoredJSON.dictionary(String.self, forKey: Key.knownVolumes, in: defaults)
     }
 
     private func store(_ value: Any, _ key: String) {

@@ -4,7 +4,7 @@ Gauge reads hardware sensors, and Apple provides no public API for some of them.
 
 Rules for any such API:
 
-- Isolate it in `SystemKit` (and `CPrivateHID` for C declarations). No other module may import `IOKit` or `CPrivateHID`.
+- Isolate it in `SystemKit`, and look private symbols up with `dlsym` so a macOS without them still launches. No other module may import `IOKit` or `CPrivateHID`.
 - It must fail gracefully: return an empty result or throw a typed error, never crash.
 - Prefer a public API whenever one exists.
 
@@ -27,10 +27,10 @@ The public `IOHIDEventSystemClientCreateSimpleClient` was tried as a replacement
 
 **Where.**
 
-- `Packages/GaugeKit/Sources/CPrivateHID/include/CPrivateHID.h` declares only the private symbols above and includes the public IOKit headers for the rest. The CF types are annotated (`CF_BRIDGED_TYPE`, `CF_RETURNS_RETAINED`) so Swift ARC releases everything the functions return.
-- `Packages/GaugeKit/Sources/SystemKit/HID/HIDSensors.swift` (`HIDSensors.temperatures()`) is the only caller.
+- `Packages/GaugeKit/Sources/SystemKit/HID/HIDSensors.swift` (`HIDSensors.temperatures()`) looks the private symbols up with `dlsym` at first use (`HIDCalls`) and is the only caller. The created client and copied events are taken as retained, so Swift ARC releases them. `IOHIDEventSystemClientSetMatching` reports no result.
+- `Packages/GaugeKit/Sources/CPrivateHID/include/CPrivateHID.h` declares nothing any more; it only pins the build to Apple Silicon.
 
-**If Apple removes or changes it.** If the symbols disappear the app would fail to link, so the declarations would have to be removed or loaded dynamically. If the API merely stops returning data, `HIDSensors.temperatures()` returns an empty array (no client, no services, or no events) and temperature sensors are hidden. Nothing crashes. Features that depend on temperatures must treat an empty list as "no sensors".
+**If Apple removes or changes it.** If a symbol disappears, `dlsym` finds nothing and `HIDSensors.temperatures()` returns an empty array; the app still launches. If the API merely stops returning data, `HIDSensors.temperatures()` returns an empty array (no client, no services, or no events) and temperature sensors are hidden. Nothing crashes. Features that depend on temperatures must treat an empty list as "no sensors".
 
 ## AppleSMC user client (undocumented)
 

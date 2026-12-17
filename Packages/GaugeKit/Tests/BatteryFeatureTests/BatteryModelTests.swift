@@ -19,6 +19,18 @@ import Testing
         #expect(model.status == .ok)
     }
 
+    @Test func overlappingSamplesRunOneAfterTheOther() async {
+        let model = BatteryModel(
+            reader: FakeBatteryReader([
+                .success(batterySnapshot(charge: 0.8)), .success(batterySnapshot(charge: 0.6)),
+            ]))
+        async let first: Void = model.sample()
+        async let second: Void = model.sample()
+        _ = await (first, second)
+        #expect(model.history.elements == [0.8, 0.6])
+        #expect(model.snapshot?.charge == 0.6)
+    }
+
     @Test func readerFailureMarksStaleThenUnavailable() async {
         let good = batterySnapshot(charge: 0.8)
         let model = BatteryModel(

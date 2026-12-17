@@ -14,19 +14,28 @@ final class SystemSwitcherTakeover {
     static let candidateHotKeys: [Int32] = [1, 2, 27, 220]
 
     private let defaults: UserDefaults
+    /// Turns a shortcut on or off; false when macOS refused.
+    private let setHotKey: (Int32, Bool) -> Bool
     private(set) var suppressed: [Int32] = []
 
     private static let markerKey = "switcher.suppressedSystemShortcuts"
 
-    init(defaults: UserDefaults = .standard) {
+    init(
+        defaults: UserDefaults = .standard,
+        setHotKey: @escaping (Int32, Bool) -> Bool = { WindowServer.setSymbolicHotKey($0, enabled: $1) }
+    ) {
         self.defaults = defaults
+        self.setHotKey = setHotKey
     }
 
-    /// Gives back shortcuts a crash left off. Call once at launch.
+    /// Gives back shortcuts a crash left off. Call once at launch. Only Gauge's own shortcut
+    /// numbers are read from the record, and any macOS refused to turn back on stay in it for
+    /// the next launch.
     func repairAfterCrash() {
-        let left = (defaults.array(forKey: Self.markerKey) as? [Int]) ?? []
-        for hotKey in left { WindowServer.setSymbolicHotKey(Int32(hotKey), enabled: true) }
-        defaults.removeObject(forKey: Self.markerKey)
+        let saved = defaults.array(forKey: Self.markerKey) ?? []
+        let left = saved.compactMap { ($0 as? Int).flatMap(Int32.init(exactly:)) }
+            .filter(Self.candidateHotKeys.contains)
+        record(left.filter { !setHotKey($0, true) })
     }
 
     /// Turns off the macOS shortcuts that use the same keys as `shortcuts`, and gives back any
@@ -40,21 +49,27 @@ final class SystemSwitcherTakeover {
         }
         guard wanted != suppressed else { return }
         defaults.set((Set(suppressed).union(wanted)).map(Int.init), forKey: Self.markerKey)
-        for hotKey in suppressed where !wanted.contains(hotKey) {
-            WindowServer.setSymbolicHotKey(hotKey, enabled: true)
-        }
-        for hotKey in wanted where !suppressed.contains(hotKey) {
-            WindowServer.setSymbolicHotKey(hotKey, enabled: false)
-        }
-        suppressed = wanted
-        defaults.set(wanted.map(Int.init), forKey: Self.markerKey)
+        // A shortcut macOS won't turn back on is still off, so it stays recorded.
+        let stillOff = suppressed.filter { !wanted.contains($0) && !setHotKey($0, true) }
+        let turnedOff = wanted.filter { suppressed.contains($0) || setHotKey($0, false) }
+        suppressed = turnedOff + stillOff
+        record(suppressed)
     }
 
-    /// Gives every shortcut back to macOS.
+    /// Gives every shortcut back to macOS. Any it refused stay recorded, so the next launch
+    /// tries again.
     func restore() {
-        for hotKey in suppressed { WindowServer.setSymbolicHotKey(hotKey, enabled: true) }
+        let stillOff = suppressed.filter { !setHotKey($0, true) }
         suppressed = []
-        defaults.removeObject(forKey: Self.markerKey)
+        record(stillOff)
+    }
+
+    private func record(_ hotKeys: [Int32]) {
+        if hotKeys.isEmpty {
+            defaults.removeObject(forKey: Self.markerKey)
+        } else {
+            defaults.set(hotKeys.map(Int.init), forKey: Self.markerKey)
+        }
     }
 
     /// Whether a macOS shortcut uses the same key as one of `shortcuts`, with the same

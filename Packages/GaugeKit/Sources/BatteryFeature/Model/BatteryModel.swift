@@ -26,6 +26,8 @@ public final class BatteryModel {
     /// The snapshot views should display: `nil` when data is unavailable, so they show "—".
     var displayedSnapshot: BatterySnapshot? { status == .unavailable ? nil : snapshot }
 
+    /// Keeps a sample from starting while another is still reading.
+    @ObservationIgnored private var gate = SampleGate()
     @ObservationIgnored private let reader: any BatteryReading
     @ObservationIgnored private var consecutiveFailures = 0
     @ObservationIgnored private let logger = Log.logger(category: "battery")
@@ -38,6 +40,11 @@ public final class BatteryModel {
 
     /// Takes one sample and updates the published state.
     public func sample() async {
+        guard gate.enter() else { return }
+        repeat { await sampleOnce() } while gate.leave()
+    }
+
+    private func sampleOnce() async {
         switch await Self.read(from: reader) {
         case .success(let snapshot):
             record(snapshot)

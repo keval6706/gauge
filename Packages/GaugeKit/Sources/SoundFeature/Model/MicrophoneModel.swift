@@ -18,6 +18,8 @@ enum MicMuteWarning: Equatable, Sendable {
     case notMuted([String])
     /// These inputs couldn't be confirmed back as they were.
     case notRestored([String])
+    /// The inputs couldn't be read, so none could be confirmed muted.
+    case unreadable
 }
 
 /// The input devices, the one in use and its level, the preferred microphone, and Mic Mute
@@ -79,8 +81,8 @@ final class MicrophoneModel {
     init(hardware: any SoundHardware, defaults: UserDefaults = .standard) {
         self.hardware = hardware
         self.defaults = defaults
-        saved = Self.decode(defaults.data(forKey: MicMuteKey.saved))
-        owed = Self.decode(defaults.data(forKey: MicMuteKey.owed))
+        saved = StoredJSON.dictionary(SavedInputState.self, forKey: MicMuteKey.saved, in: defaults)
+        owed = StoredJSON.dictionary(SavedInputState.self, forKey: MicMuteKey.owed, in: defaults)
         isMicMuted =
             defaults.object(forKey: MicMuteKey.isOn) as? Bool ?? (defaults.data(forKey: MicMuteKey.saved) != nil)
         allowsCallAppsToUnmute = defaults.flag(forKey: MicMuteKey.callApps, default: false)
@@ -174,10 +176,6 @@ final class MicrophoneModel {
             Self.logger.error("Couldn't \(action, privacy: .public): \(String(describing: error), privacy: .public)")
         }
         refresh()
-    }
-
-    static func decode(_ data: Data?) -> [String: SavedInputState] {
-        data.flatMap { try? JSONDecoder().decode([String: SavedInputState].self, from: $0) } ?? [:]
     }
 }
 

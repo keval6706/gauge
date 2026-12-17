@@ -11,6 +11,9 @@ import Testing
 final class FakeSoundHardware: SoundHardware {
     var outputs: [AudioDevice]
     var inputs: [AudioDevice] = []
+    /// Makes ``devices(_:)`` fail, answering an empty list.
+    var listFails = false
+    var lastListFailed: Bool { listFails }
     var defaultID: AudioObjectID?
     var defaultInputID: AudioObjectID?
     var volumes: [AudioObjectID: Float] = [:]
@@ -26,7 +29,10 @@ final class FakeSoundHardware: SoundHardware {
         self.defaultID = defaultID
     }
 
-    func devices(_ scope: AudioScope) -> [AudioDevice] { scope == .output ? outputs : inputs }
+    func devices(_ scope: AudioScope) -> [AudioDevice] {
+        guard !listFails else { return [] }
+        return scope == .output ? outputs : inputs
+    }
     func defaultDevice(_ scope: AudioScope) -> AudioObjectID? { scope == .output ? defaultID : defaultInputID }
 
     func setDefaultDevice(_ id: AudioObjectID, scope: AudioScope) throws {

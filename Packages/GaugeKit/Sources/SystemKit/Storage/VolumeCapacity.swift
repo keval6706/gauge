@@ -43,7 +43,7 @@ public enum VolumeCapacityReader {
 
     /// Reads the capacity of the volume mounted at `mountPoint`.
     /// - Throws: `StorageError.capacityUnavailable` when the values can't be read or the
-    ///   total is missing.
+    ///   total or free space is missing.
     public static func read(mountPoint: String) throws -> VolumeCapacity {
         let url = URL(fileURLWithPath: mountPoint, isDirectory: true)
         let values: URLResourceValues
@@ -56,10 +56,13 @@ public enum VolumeCapacityReader {
             throw StorageError.capacityUnavailable(mountPoint: mountPoint, reason: "total capacity missing")
         }
         let totalBytes = Int64(total)
-        let free =
-            available(
+        // Unknown free space is an error, not "full": shown as 100% used, it could set off a warning.
+        guard
+            let free = available(
                 important: values.volumeAvailableCapacityForImportantUsage, plain: values.volumeAvailableCapacity)
-            ?? 0
+        else {
+            throw StorageError.capacityUnavailable(mountPoint: mountPoint, reason: "free space missing")
+        }
         let available = min(max(free, 0), totalBytes)
         return VolumeCapacity(
             name: values.volumeLocalizedName ?? url.lastPathComponent, totalBytes: totalBytes,

@@ -54,7 +54,12 @@ Gauge keeps up to 30 days of readings for the items shown in the menu bar. They 
 Gauge makes only two kinds of network request, and both need your consent:
 
 - **Update checks** by Sparkle: Gauge asks on its second launch whether to check automatically, and you can change it in Settings → General → Updates. A check downloads `appcast.xml` from GitHub and sends no system profile.
-- **Public address lookup**, off by default: with Settings → Network → "Show public IP address" on, opening the Network dropdown sends one request over IPv4 and one over IPv6 to [freeipapi.com](https://freeipapi.com). Only when freeipapi.com can't answer over IPv6, Gauge asks [api64.ipify.org](https://www.ipify.org) for the IPv6 address alone. It contacts nothing else. Each service sees your public addresses, as any website does; the requests carry no identifier beyond a `Gauge/<version>` User-Agent. Gauge asks again only after your network changes, and never while the dropdown is closed.
+- **Public address lookup**, off by default: with Settings → Network → "Show public IP address" on, Gauge asks the service chosen in Network Options for your public address, once over IPv4 and once over IPv6:
+  - [freeipapi.com](https://freeipapi.com) (the default), with [api64.ipify.org](https://www.ipify.org) asked for the IPv6 address alone only when freeipapi.com can't answer;
+  - [ipinfo.io](https://ipinfo.io) (`ipinfo.io` and `v6.ipinfo.io`, without a token);
+  - or [ipify.org](https://www.ipify.org) (`api64.ipify.org`), which returns the address without a location.
+
+  It asks when the lookup is turned on, every 10 minutes after that, and shortly after your network changes, whether or not the dropdown is open, so the country flag stays current. It asks less often after failures, and not at all while Gauge is paused. It contacts nothing else. Each service sees your public address, as any website does; the requests send no User-Agent, cookie or other identifier.
 
 ## Contributing
 
