@@ -77,16 +77,12 @@ public protocol BatteryReading: Sendable {
 
 /// Reads the live battery through `SystemKit`.
 public final class SystemBatteryReader: BatteryReading {
-    private struct SMCState {
-        var didOpen = false
-        var connection: SMCConnection?
-    }
 
     private static let logger = Log.logger(category: "battery")
 
     /// The SMC, for the temperature fallback: opened on first need, so a Mac without a
     /// battery never opens it; `nil` where it can't be opened.
-    private let smc = OSAllocatedUnfairLock(initialState: SMCState())
+    private let smc = OSAllocatedUnfairLock(initialState: RetryingOpen<SMCConnection>())
     /// Logs once when the battery registry starts or stops failing.
     private let registryLog = FailureTransitionLog(category: "battery", subject: "Battery registry")
 
@@ -94,7 +90,7 @@ public final class SystemBatteryReader: BatteryReading {
     public init() {}
 
     /// Whether the SMC has been opened (or an attempt made); for tests.
-    var hasOpenedSMC: Bool { smc.withLock { $0.didOpen } }
+    var hasOpenedSMC: Bool { smc.withLock { $0.hasTried } }
 
     /// Whether the power-source API reports an internal battery.
     public func hasBattery() -> Bool {
@@ -103,11 +99,14 @@ public final class SystemBatteryReader: BatteryReading {
 
     /// Combines the power-source status, the battery registry, the adapter and, when the
     /// registry has no temperature, the SMC's battery sensor.
-    /// - Throws: `SystemKitError.serviceNotFound("InternalBattery")` when there is no battery.
+    /// - Throws: `SystemKitError.serviceNotFound("InternalBattery")` when there is no battery,
+    ///   and `SystemKitError.valueMissing("MaxCapacity")` when its maximum capacity is unknown.
     public func read() throws -> BatterySnapshot {
         guard let status = PowerSources.internalBattery() else {
             throw SystemKitError.serviceNotFound("InternalBattery")
         }
+        // Without a maximum there is no charge to show; failing keeps the last one, not 0%.
+        guard status.maxCapacity > 0 else { throw SystemKitError.valueMissing("MaxCapacity") }
         let battery = registryLog.value { try SmartBattery.read() }
         let adapter = status.isOnACPower ? PowerSources.adapter() : nil
         let smcTemperature =
@@ -115,20 +114,16 @@ public final class SystemBatteryReader: BatteryReading {
         return makeSnapshot(status: status, battery: battery, adapter: adapter, smcTemperature: smcTemperature)
     }
 
-    /// The SMC connection, opened on first use. If it can't be opened, logs once and
-    /// returns `nil` from then on.
+    /// The SMC connection, opened on first use. If it can't be opened, it is tried again
+    /// later (logging only the first failure).
     private func smcConnection() -> SMCConnection? {
         smc.withLock { state in
-            if !state.didOpen {
-                state.didOpen = true
-                do {
-                    state.connection = try SMCConnection()
-                } catch {
-                    Self.logger.error(
-                        "SMC unavailable for battery temperature: \(String(describing: error), privacy: .public)")
-                }
+            let connection = state.get { try SMCConnection() }
+            if state.didFirstFail, let error = state.lastError {
+                Self.logger.error(
+                    "SMC unavailable for battery temperature: \(String(describing: error), privacy: .public)")
             }
-            return state.connection
+            return connection
         }
     }
 }

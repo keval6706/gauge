@@ -80,9 +80,8 @@ enum SensorReadError: Error {
 /// Reads HID temperature sensors, SMC temperature keys and SMC fans through `SystemKit`.
 public final class SystemSensorReader: SensorReading {
     private struct State {
-        var didOpenSMC = false
-        var smc: SMCConnection?
-        var smcKeys: [String]?
+        var smc = RetryingOpen<SMCConnection>()
+        var smcKeys = RetryingOpen<[String]>()
         var didLogFanFailure = false
     }
 
@@ -121,20 +120,16 @@ public final class SystemSensorReader: SensorReading {
         return SensorSnapshot(sensors: sensors, fans: fans, timestamp: .now)
     }
 
-    /// The SMC connection, opened on first use. If it can't be opened, logs once and
-    /// returns `nil` from then on, so the reader uses HID sensors only.
+    /// The SMC connection, opened on first use. While it can't be opened the reader uses HID
+    /// sensors only, and tries again later (logging only the first failure).
     private func connection() -> SMCConnection? {
         state.withLock { state in
-            if !state.didOpenSMC {
-                state.didOpenSMC = true
-                do {
-                    state.smc = try SMCConnection()
-                } catch {
-                    Self.logger.error(
-                        "SMC unavailable, using HID sensors only: \(String(describing: error), privacy: .public)")
-                }
+            let connection = state.smc.get { try SMCConnection() }
+            if state.smc.didFirstFail, let error = state.smc.lastError {
+                Self.logger.error(
+                    "SMC unavailable, using HID sensors only: \(String(describing: error), privacy: .public)")
             }
-            return state.smc
+            return connection
         }
     }
 
@@ -144,21 +139,16 @@ public final class SystemSensorReader: SensorReading {
         return Dictionary(uniqueKeysWithValues: values.map { ($0.key.description, $0.value) })
     }
 
-    /// The SMC's temperature keys, discovered on the first read and kept. Discovery walks
-    /// the whole key table once (well under a second); holding the lock meanwhile keeps a
-    /// concurrent read from walking it twice.
+    /// The SMC's temperature keys, discovered on the first read and kept; if listing them
+    /// fails, it is tried again later. Discovery walks the whole key table once (well under a
+    /// second); holding the lock meanwhile keeps a concurrent read from walking it twice.
     private func discoveredKeys(_ smc: SMCConnection) -> [String] {
         state.withLock { state in
-            if let keys = state.smcKeys { return keys }
-            let keys: [String]
-            do {
-                keys = try SMCTemperatures.discoverKeys(using: smc).map(\.description)
-            } catch {
+            let keys = state.smcKeys.get { try SMCTemperatures.discoverKeys(using: smc).map(\.description) }
+            if state.smcKeys.didFirstFail, let error = state.smcKeys.lastError {
                 Self.logger.error("Can't list SMC temperature keys: \(String(describing: error), privacy: .public)")
-                keys = []
             }
-            state.smcKeys = keys
-            return keys
+            return keys ?? []
         }
     }
 
