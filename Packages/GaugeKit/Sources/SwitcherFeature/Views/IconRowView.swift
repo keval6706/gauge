@@ -122,7 +122,13 @@ struct IconRowView: View {
     /// empty room beside it, and scrolling once they'd be wider than most of the screen.
     private func stripWidth(_ entries: [SwitcherWindow]) -> CGFloat {
         let gap: CGFloat = showsPreviews ? 10 : 6
-        let items = entries.map { showsPreviews ? metrics.stripCardSize.width + 16 : Self.chipWidth($0) }
+        let items = entries.map { entry in
+            showsPreviews
+                ? StripCard.width(
+                    of: entry, image: entry.windowID.flatMap { switcher.previews.images[$0] }, metrics: metrics)
+                    + 16
+                : Self.chipWidth(entry)
+        }
         let needed = items.reduce(0, +) + CGFloat(max(entries.count - 1, 0)) * gap
         let limit = (switcher.panel.screen?.visibleFrame.width ?? 1200) * 0.9
         return min(max(needed, 1), limit)

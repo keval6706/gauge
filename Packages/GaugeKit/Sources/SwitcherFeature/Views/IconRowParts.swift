@@ -83,28 +83,48 @@ struct StripCard: View {
     let isSelected: Bool
     let metrics: SwitcherMetrics
 
-    var body: some View {
+    /// Room under the picture for the title, and around the picture inside its frame.
+    static let titleHeight: CGFloat = 30
+    static let inset: CGFloat = 5
+
+    private var image: CGImage? { entry.windowID.flatMap { switcher.previews.images[$0] } }
+
+    /// How wide a card draws: the picture's own shape at the strip's height, so a narrow or
+    /// tall window leaves no empty room beside it. Kept between a portrait and a wide shape.
+    static func width(of entry: SwitcherWindow, image: CGImage?, metrics: SwitcherMetrics) -> CGFloat {
         let size = metrics.stripCardSize
+        let height = size.height - titleHeight - 2 * inset
+        var aspect: CGFloat?
+        if entry.frame.width > 0, entry.frame.height > 0 { aspect = entry.frame.width / entry.frame.height }
+        if let image, image.height > 0 { aspect = CGFloat(image.width) / CGFloat(image.height) }
+        guard let aspect else { return size.width }
+        let width = height * aspect + 2 * inset
+        return min(max(width, size.height * 0.6), size.width * 1.6).rounded()
+    }
+
+    var body: some View {
+        let width = Self.width(of: entry, image: image, metrics: metrics)
+        let height = metrics.stripCardSize.height - Self.titleHeight
         VStack(spacing: 6) {
-            ZStack(alignment: .bottomTrailing) {
+            ZStack {
                 RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.white.opacity(0.06))
-                if let window = entry.windowID, let image = switcher.previews.images[window] {
-                    Image(decorative: image, scale: 2).resizable().scaledToFit().padding(5)
+                if let image {
+                    Image(decorative: image, scale: 2).resizable().scaledToFit().padding(Self.inset)
                 } else {
                     Image(nsImage: AppIcons.icon(for: entry)).resizable().frame(
-                        width: 66 * metrics.iconScale, height: 66 * metrics.iconScale
-                    )
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        width: 66 * metrics.iconScale, height: 66 * metrics.iconScale)
                 }
-                StateBadges(entry: entry).padding(6)
+                StateBadges(entry: entry)
+                    .padding(6)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
             }
-            .frame(width: size.width, height: size.height - 30)
+            .frame(width: width, height: height)
             Text(verbatim: entry.isApp ? String(localized: "No open window", bundle: .module) : entry.displayTitle)
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .truncationMode(.middle)
-                .frame(width: size.width)
+                .frame(width: width)
         }
         .padding(8)
         .background(
