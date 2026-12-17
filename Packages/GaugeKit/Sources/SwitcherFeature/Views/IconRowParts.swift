@@ -86,11 +86,14 @@ struct StripCard: View {
     /// Room under the picture for the title, and around the picture inside its frame.
     static let titleHeight: CGFloat = 30
     static let inset: CGFloat = 5
+    /// No card is narrower than this, so its title and badges still fit.
+    static let minimumWidth: CGFloat = 32
 
     private var image: CGImage? { entry.windowID.flatMap { switcher.previews.images[$0] } }
 
-    /// How wide a card draws: the picture's own shape at the strip's height, so a narrow or
-    /// tall window leaves no empty room beside it. Kept between a portrait and a wide shape.
+    /// How wide a card draws: the window's own shape at the strip's height, so it leaves no
+    /// empty room beside its picture whatever the window's size. Only a broken size (a window
+    /// a few points wide) is kept from drawing a sliver.
     static func width(of entry: SwitcherWindow, image: CGImage?, metrics: SwitcherMetrics) -> CGFloat {
         let size = metrics.stripCardSize
         let height = size.height - titleHeight - 2 * inset
@@ -99,7 +102,7 @@ struct StripCard: View {
         if let image, image.height > 0 { aspect = CGFloat(image.width) / CGFloat(image.height) }
         guard let aspect else { return size.width }
         let width = height * aspect + 2 * inset
-        return min(max(width, size.height * 0.35), size.width * 1.6).rounded()
+        return max(width, minimumWidth).rounded()
     }
 
     var body: some View {
