@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-17
+
 ### Added
 
 - App Switcher, under Tools in Settings. Hold ⌘Tab to see your apps and windows, release to switch. It is off until you turn it on.
@@ -249,7 +251,8 @@ The first stable release. It has everything in the 1.0.0 betas below.
 - Temperature unit (Celsius or Fahrenheit) in Settings → General.
 - Added: Sparkle 2.10.1 update checks with consent on second launch; Settings → General → Updates; release workflow producing an unsigned .dmg and an EdDSA-signed appcast.
 
-[Unreleased]: https://github.com/kevalgangani/gauge/compare/v1.5.1...HEAD
+[Unreleased]: https://github.com/kevalgangani/gauge/compare/v1.6.0...HEAD
+[1.6.0]: https://github.com/kevalgangani/gauge/compare/v1.5.1...v1.6.0
 [1.5.1]: https://github.com/kevalgangani/gauge/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/kevalgangani/gauge/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/kevalgangani/gauge/compare/v1.3.0...v1.4.0
