@@ -29,7 +29,7 @@ Dependencies point downward only.
 ├──────────────────────────────────────────────────────────┤
 │ SystemKit  SMC, HID, Mach (CPU, processes), Memory, GPU, │  the only layer that touches
 │            Sensors, Network, Storage, Power              │
-│ CPrivateHID  C target: private HID declarations          │  low-level system APIs
+│ CPrivateHID  C target: pins the build to Apple Silicon   │  low-level system APIs
 └──────────────────────────────────────────────────────────┘
 ```
 
