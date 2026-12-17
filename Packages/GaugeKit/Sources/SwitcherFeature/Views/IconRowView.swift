@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// Large icons and Simple list: one icon per app in a row, with the selected app's windows
@@ -70,10 +71,15 @@ struct IconRowView: View {
 
     /// The selected app's windows, as pictures or as title chips.
     private func windowsStrip(_ group: AppGroup, selected: SwitcherWindow) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        // The header takes the windows' width too, its title truncating, so neither leaves room.
+        let width = max(stripWidth(group.positions.map { session.shown[$0] }), 200)
+        return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 Image(nsImage: AppIcons.icon(for: group.first)).resizable().frame(width: 20, height: 20)
-                Text(verbatim: group.first.appName).font(.system(size: 13, weight: .semibold))
+                Text(verbatim: group.first.appName)
+                    .font(.system(size: 13, weight: .semibold))
+                    .lineLimit(1)
+                    .layoutPriority(1)
                 if !selected.isApp {
                     Text(verbatim: selected.displayTitle)
                         .font(.system(size: 11, weight: .medium))
@@ -87,6 +93,7 @@ struct IconRowView: View {
                     .padding(.horizontal, 7)
                     .background(.primary.opacity(0.08), in: Capsule())
             }
+            .frame(width: width)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: showsPreviews ? 10 : 6) {
                     ForEach(group.positions, id: \.self) { position in
@@ -103,12 +110,31 @@ struct IconRowView: View {
                     }
                 }
             }
+            .frame(width: width)
         }
         .padding(showsPreviews ? 12 : 10)
-        .frame(minWidth: showsPreviews ? 2 * metrics.stripCardSize.width + 34 : 320)
         .fixedSize()
         .background(PanelBackground(radius: showsPreviews ? 18 : 15))
         .shadow(color: .black.opacity(0.24), radius: 10, y: 5)
+    }
+
+    /// The width of the selected app's windows: just enough for them, so one window leaves no
+    /// empty room beside it, and scrolling once they'd be wider than most of the screen.
+    private func stripWidth(_ entries: [SwitcherWindow]) -> CGFloat {
+        let gap: CGFloat = showsPreviews ? 10 : 6
+        let items = entries.map { showsPreviews ? metrics.stripCardSize.width + 16 : Self.chipWidth($0) }
+        let needed = items.reduce(0, +) + CGFloat(max(entries.count - 1, 0)) * gap
+        let limit = (switcher.panel.screen?.visibleFrame.width ?? 1200) * 0.9
+        return min(max(needed, 1), limit)
+    }
+
+    /// How wide a title chip draws: its text, marks and padding, at most the chip limit.
+    static func chipWidth(_ entry: SwitcherWindow) -> CGFloat {
+        let title = entry.isApp ? String(localized: "No open window", bundle: .module) : entry.displayTitle
+        let font = NSFont.systemFont(ofSize: 10.5, weight: .semibold)
+        let text = (title as NSString).size(withAttributes: [.font: font]).width
+        let marks = CGFloat((entry.isMinimized ? 1 : 0) + (entry.isOnOtherSpace ? 1 : 0)) * 18
+        return min(ceil(text) + marks + 18, SwitcherMetrics.chipMaxWidth)
     }
 
     /// The shown entries grouped by app, in the order apps first appear.
