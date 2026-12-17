@@ -55,6 +55,8 @@ public final class NetworkModel {
     /// Called with each snapshot stored in ``latest``, so the monitor can notice a network change.
     @ObservationIgnored var onSnapshot: (@MainActor (NetworkSnapshot) -> Void)?
 
+    /// Keeps a sample from starting while another is still reading.
+    @ObservationIgnored private var gate = SampleGate()
     @ObservationIgnored private let reader: any NetworkReading
     @ObservationIgnored private var previous: NetworkSnapshot?
     @ObservationIgnored private var consecutiveFailures = 0
@@ -81,6 +83,11 @@ public final class NetworkModel {
 
     /// Takes one sample and updates the published state.
     public func sample() async {
+        guard gate.enter() else { return }
+        repeat { await sampleOnce() } while gate.leave()
+    }
+
+    private func sampleOnce() async {
         switch await Self.read(from: reader, includeWiFi: includeWiFi) {
         case .success(let snapshot):
             record(snapshot)

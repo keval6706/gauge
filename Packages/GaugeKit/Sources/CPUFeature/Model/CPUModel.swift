@@ -74,6 +74,8 @@ public final class CPUModel {
     /// The GPU statistics views should display: `nil` when data is unavailable, so they show "—".
     var displayedGPU: GPUStatistics? { status == .unavailable ? nil : gpu }
 
+    /// Keeps a sample from starting while another is still reading.
+    @ObservationIgnored private var gate = SampleGate()
     @ObservationIgnored private let reader: any CPUReading
     @ObservationIgnored private let gpuReader: (any GPUReading)?
     @ObservationIgnored private var previous: CPUSnapshot?
@@ -114,6 +116,11 @@ public final class CPUModel {
 
     /// Takes one sample and updates the published state.
     public func sample() async {
+        guard gate.enter() else { return }
+        repeat { await sampleOnce() } while gate.leave()
+    }
+
+    private func sampleOnce() async {
         let withProcesses = includeProcesses
         let (result, gpuStatistics) = await Self.read(
             from: reader, gpuReader: readsGPU() ? gpuReader : nil, includeProcesses: withProcesses)

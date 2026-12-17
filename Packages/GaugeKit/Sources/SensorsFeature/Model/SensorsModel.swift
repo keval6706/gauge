@@ -33,6 +33,8 @@ public final class SensorsModel {
     /// Counts successful samples, so history reports each one once.
     @ObservationIgnored public private(set) var sampleStamp = 0
 
+    /// Keeps a sample from starting while another is still reading.
+    @ObservationIgnored private var gate = SampleGate()
     @ObservationIgnored private let reader: any SensorReading
     @ObservationIgnored private let historyCapacity: Int
     @ObservationIgnored private var lastTimestamp: ContinuousClock.Instant?
@@ -62,6 +64,11 @@ public final class SensorsModel {
 
     /// Takes one sample and updates the published state.
     public func sample() async {
+        guard gate.enter() else { return }
+        repeat { await sampleOnce() } while gate.leave()
+    }
+
+    private func sampleOnce() async {
         switch await Self.read(from: reader, includeAll: includeAll) {
         case .success(let snapshot):
             record(snapshot)

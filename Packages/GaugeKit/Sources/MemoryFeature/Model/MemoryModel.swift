@@ -62,6 +62,8 @@ public final class MemoryModel {
     /// Loading until the first process sample; unavailable only after a failed read.
     var processesLoadState: LoadState { LoadState(status: status, hasData: hasProcessSample) }
 
+    /// Keeps a sample from starting while another is still reading.
+    @ObservationIgnored private var gate = SampleGate()
     @ObservationIgnored private let reader: any MemoryReading
     @ObservationIgnored private var lastTimestamp: ContinuousClock.Instant?
     /// The last snapshot's statistics, to measure paging against; dropped by `reset()`.
@@ -89,6 +91,11 @@ public final class MemoryModel {
 
     /// Takes one sample and updates the published state.
     public func sample() async {
+        guard gate.enter() else { return }
+        repeat { await sampleOnce() } while gate.leave()
+    }
+
+    private func sampleOnce() async {
         let withProcesses = includeProcesses
         switch await Self.read(from: reader, includeProcesses: withProcesses) {
         case .success(let snapshot):
