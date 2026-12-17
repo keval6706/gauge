@@ -12,6 +12,7 @@ struct UpdatesSettingsSection: View {
                 .disabled(!model.isConfigured)
             LabeledContent {
                 Button("Check Now", action: model.checkNow)
+                    .centeredInFormRow()
                     .disabled(!model.canCheckNow)
             } label: {
                 Text(model.statusLine)

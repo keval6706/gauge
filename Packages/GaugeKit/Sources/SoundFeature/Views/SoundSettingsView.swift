@@ -45,6 +45,7 @@ struct SoundSettingsView: View {
                 } label: {
                     Text("Show", bundle: .module)
                 }
+                .centeredInFormRow()
             } label: {
                 Text(verbatim: name)
             }

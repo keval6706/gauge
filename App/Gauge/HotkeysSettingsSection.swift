@@ -64,6 +64,7 @@ struct HotkeysSettingsSection: View {
                 .foregroundStyle(.secondary)
                 Button("Edit…", action: edit)
                     .accessibilityLabel(Text("Edit \(String(localized: name)) Hotkey"))
+                    .centeredInFormRow()
             }
         } label: {
             Text(name)

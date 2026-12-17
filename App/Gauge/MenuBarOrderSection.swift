@@ -16,6 +16,7 @@ struct MenuBarOrderSection: View {
             MenuBarOrderList(model: model)
             LabeledContent {
                 Button("Add Spacer") { model.addSpacer() }
+                    .centeredInFormRow()
             } label: {
                 Text("A blank gap between items.")
                     .foregroundStyle(.secondary)

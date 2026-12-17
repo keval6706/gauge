@@ -39,6 +39,7 @@ struct GeneralSettingsPane: View {
             Section {
                 LabeledContent("Show Welcome window again") {
                     Button("Show…") { welcome.show() }
+                        .centeredInFormRow()
                 }
             }
         }

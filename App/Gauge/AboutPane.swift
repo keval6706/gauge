@@ -67,6 +67,7 @@ struct AboutPane: View {
                     Button("Quit Gauge") {
                         NSApp.terminate(nil)
                     }
+                    .centeredInFormRow()
                 } label: {
                     Text("Quitting removes Gauge from the menu bar.")
                 }

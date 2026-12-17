@@ -204,6 +204,7 @@ struct CombinedSettingsPane: View {
                     .foregroundStyle(.secondary)
                     Button("Edit…") { hotkeyEdit = hotkeys.combinedEditModel() }
                         .accessibilityLabel(Text("Edit Combined Hotkey"))
+                        .centeredInFormRow()
                 }
             } label: {
                 Text("Shortcut")

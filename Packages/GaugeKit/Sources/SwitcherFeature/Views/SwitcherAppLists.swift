@@ -39,6 +39,7 @@ struct SwitcherAppRulesSection: View {
                 } label: {
                     Text("Add an App…", bundle: .module)
                 }
+                .centeredInFormRow()
             } label: {
                 Text("Apps without a rule follow the choices above.", bundle: .module)
                     .foregroundStyle(.secondary)

@@ -151,4 +151,15 @@ extension View {
 enum FormListPadding {
     static let top: CGFloat = 9
     static let bottom: CGFloat = 10
+    /// How far above a one-line row's middle the form puts a bordered button.
+    static let buttonOffset: CGFloat = 2
+}
+
+extension View {
+    /// Centres a bordered button in a settings form row with a one-line label. The form lines
+    /// the button's text up with the label's, which leaves the button 2 points above the row's
+    /// middle. Only the drawing moves, so the row keeps its height.
+    public func centeredInFormRow() -> some View {
+        offset(y: FormListPadding.buttonOffset)
+    }
 }
