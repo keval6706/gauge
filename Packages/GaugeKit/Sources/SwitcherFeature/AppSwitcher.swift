@@ -40,6 +40,9 @@ public final class AppSwitcher {
     @ObservationIgnored var hoverAnchor: CGPoint?
     @ObservationIgnored var gridColumns = 1
     @ObservationIgnored private var terminationObserver: NSObjectProtocol?
+    /// Hands ⌘Tab back to macOS when Gauge is told to stop (`kill`, logging out), where the
+    /// usual quit notification never comes.
+    @ObservationIgnored private var stopSignal: DispatchSourceSignal?
     @ObservationIgnored private var isRunning = false
 
     /// The switcher with settings from user defaults.
@@ -51,6 +54,16 @@ public final class AppSwitcher {
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.takeover.restore() }
         }
+        signal(SIGTERM, SIG_IGN)
+        let stopSignal = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
+        stopSignal.setEventHandler { [weak self] in
+            // Stopping ends Gauge at once, as it did before this handler; only the keys are
+            // handed back first.
+            MainActor.assumeIsolated { self?.takeover.restore() }
+            exit(0)
+        }
+        stopSignal.resume()
+        self.stopSignal = stopSignal
         conditions.onChange = { [weak self] stepAside in self?.stepAside(stepAside) }
         inventory.onUpdate = { [weak self] in self?.inventoryUpdated() }
     }
