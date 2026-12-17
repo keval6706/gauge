@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-17
+
 ### Fixed
 
 - Saved settings survive a field added or removed by another version, and one unreadable entry no longer wipes the rest. Anything that can't be read is kept under the same key with `.unreadable` added, instead of being overwritten. This covers Mic Mute's saved levels, so a muted microphone is always given back, as well as per-app sound, device priority lists, remembered Bluetooth devices and disk names.
@@ -275,7 +277,8 @@ The first stable release. It has everything in the 1.0.0 betas below.
 - Temperature unit (Celsius or Fahrenheit) in Settings → General.
 - Added: Sparkle 2.10.1 update checks with consent on second launch; Settings → General → Updates; release workflow producing an unsigned .dmg and an EdDSA-signed appcast.
 
-[Unreleased]: https://github.com/kevalgangani/gauge/compare/v1.6.0...HEAD
+[Unreleased]: https://github.com/kevalgangani/gauge/compare/v1.6.1...HEAD
+[1.6.1]: https://github.com/kevalgangani/gauge/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/kevalgangani/gauge/compare/v1.5.1...v1.6.0
 [1.5.1]: https://github.com/kevalgangani/gauge/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/kevalgangani/gauge/compare/v1.4.0...v1.5.0
