@@ -72,7 +72,8 @@ struct IconRowView: View {
     /// The selected app's windows, as pictures or as title chips.
     private func windowsStrip(_ group: AppGroup, selected: SwitcherWindow) -> some View {
         // The header takes the windows' width too, its title truncating, so neither leaves room.
-        let width = max(stripWidth(group.positions.map { session.shown[$0] }), 200)
+        let width = max(
+            stripWidth(group.positions.map { session.shown[$0] }), Self.headerWidth(group.first.appName))
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 Image(nsImage: AppIcons.icon(for: group.first)).resizable().frame(width: 20, height: 20)
@@ -110,8 +111,10 @@ struct IconRowView: View {
                     }
                 }
             }
-            .frame(width: width)
+            .frame(width: min(stripWidth(group.positions.map { session.shown[$0] }), width))
+            .frame(maxWidth: .infinity)
         }
+        .frame(width: width)
         .padding(showsPreviews ? 12 : 10)
         .fixedSize()
         .background(PanelBackground(radius: showsPreviews ? 18 : 15))
@@ -132,6 +135,14 @@ struct IconRowView: View {
         let needed = items.reduce(0, +) + CGFloat(max(entries.count - 1, 0)) * gap
         let limit = (switcher.panel.screen?.visibleFrame.width ?? 1200) * 0.9
         return min(max(needed, 1), limit)
+    }
+
+    /// The narrowest the strip's title line can be: the app's icon, name and window count.
+    /// The window's title truncates to fit what's left.
+    static func headerWidth(_ appName: String) -> CGFloat {
+        let font = NSFont.systemFont(ofSize: 13, weight: .semibold)
+        let name = (appName as NSString).size(withAttributes: [.font: font]).width
+        return ceil(20 + 8 + name + 8 + 28)
     }
 
     /// How wide a title chip draws: its text, marks and padding, at most the chip limit.

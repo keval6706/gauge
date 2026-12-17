@@ -99,7 +99,7 @@ struct StripCard: View {
         if let image, image.height > 0 { aspect = CGFloat(image.width) / CGFloat(image.height) }
         guard let aspect else { return size.width }
         let width = height * aspect + 2 * inset
-        return min(max(width, size.height * 0.6), size.width * 1.6).rounded()
+        return min(max(width, size.height * 0.35), size.width * 1.6).rounded()
     }
 
     var body: some View {
