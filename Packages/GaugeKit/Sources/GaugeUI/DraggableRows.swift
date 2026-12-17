@@ -136,3 +136,19 @@ public struct DragHandle: View {
             .accessibilityHidden(true)
     }
 }
+
+extension View {
+    /// Rows that fill a whole settings form row, such as `DraggableRows`: drawn into the form's
+    /// own padding above the first row and below the last, so the list's ends are spaced like
+    /// the lines between its rows. Use only inside a grouped `Form`.
+    public func formListRows() -> some View {
+        padding(.top, -FormListPadding.top).padding(.bottom, -FormListPadding.bottom)
+    }
+}
+
+/// The padding a grouped settings form puts above and below a row's content, measured on
+/// macOS 14 and later.
+enum FormListPadding {
+    static let top: CGFloat = 9
+    static let bottom: CGFloat = 10
+}

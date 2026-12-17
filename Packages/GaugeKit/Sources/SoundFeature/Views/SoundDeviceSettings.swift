@@ -72,6 +72,7 @@ struct SoundPrioritySettings: View {
                 }
             }
             .onMoveRow { priority.move($0, to: $1) }
+            .formListRows()
         }
     }
 

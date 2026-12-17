@@ -79,6 +79,7 @@ struct CombinedSettingsPane: View {
                 guard let source = ids.firstIndex(of: id) else { return }
                 combined.moveRows(fromOffsets: [source], toOffset: Self.listOffset(from: source, to: index))
             }
+            .formListRows()
         } header: {
             Text("In the Menu Bar")
         } footer: {
@@ -151,6 +152,7 @@ struct CombinedSettingsPane: View {
                 guard let source = ids.firstIndex(of: id) else { return }
                 combined.moveDropdownRows(fromOffsets: [source], toOffset: Self.listOffset(from: source, to: index))
             }
+            .formListRows()
         } header: {
             Text("In the Dropdown")
         } footer: {
