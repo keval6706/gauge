@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// The state behind Settings → General → Updates and About's "Check for Updates…".
+/// The state behind Settings → General → Updates and About's "Check for Updates".
 ///
 /// It mirrors the updater into stored properties, refreshed whenever the updater reports
 /// a change, so SwiftUI observes them. In a build that isn't configured for updates

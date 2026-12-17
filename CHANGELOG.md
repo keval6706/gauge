@@ -18,6 +18,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Settings for the appearance delay, columns, preview size, one entry per app, minimized windows, apps with no window, which display it shows on, this desktop or display only, rules by app, and apps in front of which no previews are taken.
 - macOS's own ⌘Tab comes back in password fields, while a game owns the display, when the switcher is off and if Gauge quits.
 
+### Changed
+
+- Buttons no longer end in "…", such as Edit, Edit Dropdown, Gauge Settings and Open Activity Monitor.
+
+### Fixed
+
+- Lists in Settings, such as Combined's In the Dropdown, no longer have extra space above their first row and below their last.
+- Buttons in one-line Settings rows, such as Hotkey's Edit, sit in the middle of the row instead of 2 points high.
+
 ## [1.5.1] - 2026-12-17
 
 ### Fixed

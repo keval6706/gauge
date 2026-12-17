@@ -59,7 +59,7 @@ struct AboutPane: View {
                 if let sourceURL = Self.sourceURL {
                     Link("Source code on GitHub", destination: sourceURL)
                 }
-                Button("Check for Updates…") {
+                Button("Check for Updates") {
                     updates.checkNow()
                 }
                 .disabled(!updates.canCheckNow)

@@ -97,7 +97,7 @@ struct CombinedSettingsPane: View {
                 .accessibilityHidden(true)
             Spacer()
             if isIncluded {
-                Button("Options…") { optionsEntryID = row.id }
+                Button("Options") { optionsEntryID = row.id }
                     .controlSize(.small)
                     .accessibilityLabel(Text("\(name) Options"))
                     .popover(isPresented: optionsBinding(row.id), arrowEdge: .trailing) {
@@ -202,7 +202,7 @@ struct CombinedSettingsPane: View {
                         }
                     }
                     .foregroundStyle(.secondary)
-                    Button("Edit…") { hotkeyEdit = hotkeys.combinedEditModel() }
+                    Button("Edit") { hotkeyEdit = hotkeys.combinedEditModel() }
                         .accessibilityLabel(Text("Edit Combined Hotkey"))
                         .centeredInFormRow()
                 }

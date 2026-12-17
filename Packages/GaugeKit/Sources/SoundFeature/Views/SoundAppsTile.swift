@@ -107,7 +107,7 @@ struct SoundAppsTile: View {
             Button {
                 NSWorkspace.shared.open(Self.privacySettingsURL)
             } label: {
-                Text("Open Privacy & Security…", bundle: .module)
+                Text("Open Privacy & Security", bundle: .module)
             }
             .buttonStyle(.link)
             .font(.callout)

@@ -37,7 +37,7 @@ struct SwitcherAppRulesSection: View {
                 Button {
                     if let id = AppChooser.choose() { preferences.appRules[id] = .showWithoutWindows }
                 } label: {
-                    Text("Add an App…", bundle: .module)
+                    Text("Add an App", bundle: .module)
                 }
                 .centeredInFormRow()
             } label: {
@@ -87,7 +87,7 @@ struct SwitcherPreviewsSection: View {
                         preferences.previewPausedApps.append(id)
                     }
                 } label: {
-                    Text("Add an App…", bundle: .module)
+                    Text("Add an App", bundle: .module)
                 }
             } label: {
                 Text("Pause previews in these apps", bundle: .module)

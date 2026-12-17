@@ -57,7 +57,7 @@ struct SwitcherPermissionsSection: View {
             if granted {
                 Text("Allowed", bundle: .module).foregroundStyle(.green)
             } else {
-                Button(action: allow) { Text("Open System Settings…", bundle: .module) }
+                Button(action: allow) { Text("Open System Settings", bundle: .module) }
             }
         } label: {
             name

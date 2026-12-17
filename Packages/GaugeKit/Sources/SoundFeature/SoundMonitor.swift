@@ -142,7 +142,7 @@ public final class SoundMonitor: Feature {
 
     public var menuItems: [DropdownMenuItem] {
         let openSettings = DropdownMenuItem(
-            id: "soundSettings", title: LocalizedStringResource("Open Sound Settings…", bundle: .soundFeature)
+            id: "soundSettings", title: LocalizedStringResource("Open Sound Settings", bundle: .soundFeature)
         ) {
             if !NSWorkspace.shared.open(Self.soundSettingsURL) {
                 Self.logger.error("Couldn't open Sound Settings")

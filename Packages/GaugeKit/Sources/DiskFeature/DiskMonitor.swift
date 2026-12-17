@@ -15,7 +15,7 @@ public final class DiskMonitor: Feature {
     /// SF Symbol shown in Settings, `"internaldrive"`.
     public static let symbolName = "gauge.disk"
 
-    /// Bundle identifier of the app "Open Disk Utility…" opens.
+    /// Bundle identifier of the app "Open Disk Utility" opens.
     static let diskUtilityBundleID = "com.apple.DiskUtility"
     /// Workspace notifications after which the volume list is re-read at once.
     private static let volumeNotifications = [
@@ -124,10 +124,10 @@ public final class DiskMonitor: Feature {
         itemID == "disk" ? settingsView : nil
     }
 
-    /// "Open Disk Utility…".
+    /// "Open Disk Utility".
     public var menuItems: [DropdownMenuItem] {
         let openDiskUtility = DropdownMenuItem.openApplication(
-            id: "diskUtility", title: LocalizedStringResource("Open Disk Utility…", bundle: .diskFeature),
+            id: "diskUtility", title: LocalizedStringResource("Open Disk Utility", bundle: .diskFeature),
             bundleIdentifier: Self.diskUtilityBundleID)
         return [openDiskUtility]
     }

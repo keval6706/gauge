@@ -19,7 +19,7 @@ public final class CPUMonitor: Feature {
     /// SF Symbol shown in Settings, `"cpu"`.
     public static let symbolName = "gauge.cpu"
 
-    /// Bundle identifier of the app "Open Activity Monitor…" opens.
+    /// Bundle identifier of the app "Open Activity Monitor" opens.
     static let activityMonitorBundleID = "com.apple.ActivityMonitor"
 
     /// The feature's observable state.
@@ -209,10 +209,10 @@ public final class CPUMonitor: Feature {
         itemID == Self.loadItemID || itemID == Self.gpuItemID ? nil : settingsView
     }
 
-    /// "Open Activity Monitor…".
+    /// "Open Activity Monitor".
     public var menuItems: [DropdownMenuItem] {
         let openActivityMonitor = DropdownMenuItem.openApplication(
-            id: "activityMonitor", title: LocalizedStringResource("Open Activity Monitor…", bundle: .cpuFeature),
+            id: "activityMonitor", title: LocalizedStringResource("Open Activity Monitor", bundle: .cpuFeature),
             bundleIdentifier: Self.activityMonitorBundleID)
         return [openActivityMonitor]
     }

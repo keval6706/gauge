@@ -84,7 +84,7 @@ Work through it in this order:
 | `var menuBarItems: [MenuBarItem]` | One or more items; all of them open this feature's `detailView`. |
 | `var detailView: AnyView` | Popover content: a `DropdownContainer`. |
 | `var settingsView: AnyView?` | Optional rows for the feature's "Dropdown" settings group; `nil` if none. Return bare rows: `Toggle`s, `SettingsPicker`s (not bare `Picker`s) and `LabeledContent`s. Each top-level view, including each view a `ForEach` expands into, becomes one row of the page's "Dropdown" `Section` in a grouped `Form`, so do not wrap them in a `Form`, `Section` or stack: the Settings page owns the section and its header. |
-| `var menuItems: [DropdownMenuItem]` | Commands under the tiles, such as "Open Activity Monitor…". Defaults to none. The app appends its own "Gauge Settings…". |
+| `var menuItems: [DropdownMenuItem]` | Commands under the tiles, such as "Open Activity Monitor". Defaults to none. The app appends its own "Gauge Settings". |
 | `var dropdownCustomization: DropdownCustomization?` | The dropdown's sections, colours and apps row for Edit Dropdown (see [Edit Dropdown](#edit-dropdown)). Defaults to `nil`: no Edit Dropdown button. `dropdownSections` and `dropdownColors` read from it. |
 | `var historyCharts: [HistoryChartSpec]` | Optional. The charts the history window shows for this feature. Defaults to none. |
 | `func historyValues() -> [HistoryValue]` | Optional. The values to record this tick. Defaults to none. |
@@ -144,7 +144,7 @@ The model exposes a property that is `nil` when `status == .unavailable` (`CPUMo
 
 Every popover is a `DropdownContainer` (320 pt wide, as tall as its content, capped at the screen's visible height, after which the tiles scroll under the pinned header). Build yours in this order, as `CPUDetailView` does:
 
-1. **Container.** `DropdownContainer { header } content: { tiles }`. The app injects the screen's visible height through `\.dropdownVisibleHeight` and the number of menu items below the dropdown (yours plus "Gauge Settings…") through `\.dropdownMenuItemCount`, so the height cap leaves room for them; don't count them yourself. Previews fall back to the main screen and two menu items.
+1. **Container.** `DropdownContainer { header } content: { tiles }`. The app injects the screen's visible height through `\.dropdownVisibleHeight` and the number of menu items below the dropdown (yours plus "Gauge Settings") through `\.dropdownMenuItemCount`, so the height cap leaves room for them; don't count them yourself. Previews fall back to the main screen and two menu items.
 2. **Header.** `DropdownHeader(title:context:value:unit:)`: feature name, a context line (CPU: chip name and core count) and the big value. For two headline numbers use the `values: [StackedValue]` initialiser.
 3. **Graph tile.** `Tile(title: nil) { HistoryChart(...) }`, plus a `LegendRow` of `LegendItem`s beneath it (a `LegendItem` colour is optional). Use `MirroredChart` for paired up/down series such as download and upload.
 4. **One or two detail tiles.** `Tile(title:qualifier:)` with your own content, such as `CPUCoresTile` or `CPUProcessesTile`. Rows of processes are `ProcessRow`s; call `ProcessIconCache.shared.retain(pids:)` with the visible pids each update so the icon cache stays bounded. Keep layout maths in pure, tested functions (`CPUCoreBar.bars`), and let a `visibleTiles`-style helper decide which tiles the preferences turn on.

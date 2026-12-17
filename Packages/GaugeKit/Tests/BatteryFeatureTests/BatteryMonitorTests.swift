@@ -157,7 +157,7 @@ private func deviceDefaults() -> UserDefaults {
             BatteryMonitor.batterySettingsURL.absoluteString
                 == "x-apple.systempreferences:com.apple.Battery-Settings.extension")
         #expect(monitor.menuItems.map(\.id) == ["batterySettings"])
-        #expect(String(localized: monitor.menuItems[0].title) == "Open Battery Settings…")
+        #expect(String(localized: monitor.menuItems[0].title) == "Open Battery Settings")
         #expect(monitor.settingsView != nil)
         #expect(monitor.settingsView(for: "battery.device.00:11:22:33:44:55") == nil)
     }

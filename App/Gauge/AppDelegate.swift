@@ -9,7 +9,7 @@ import OSLog
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let settingsModel: SettingsModel
-    /// State behind the Updates settings and About's "Check for Updates…".
+    /// State behind the Updates settings and About's "Check for Updates".
     let updatesModel: UpdatesModel
     private let updater: SparkleUpdater
     /// Shows the Welcome window on first launch and from Settings.

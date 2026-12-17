@@ -44,12 +44,12 @@ struct ModuleSettingsPane: View {
         HStack {
             Spacer()
             if let customization = module.feature.dropdownCustomization, !customization.sections.isEmpty {
-                Button("Edit Dropdown…") {
+                Button("Edit Dropdown") {
                     dropdownEdit = EditDropdownModel(customization: customization)
                 }
                 .help(Text("Choose the dropdown's sections, colours and apps."))
             }
-            Button("Edit Hotkey…") {
+            Button("Edit Hotkey") {
                 hotkeyEdit = hotkeys.editModel(for: module.id)
             }
             .help(Text("Choose a shortcut that opens this module's dropdown from any app."))

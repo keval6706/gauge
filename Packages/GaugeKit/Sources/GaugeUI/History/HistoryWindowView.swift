@@ -92,7 +92,7 @@ public struct HistoryWindowView: View {
                 Button {
                     openSettings()
                 } label: {
-                    Text("Open Settings…", bundle: .module)
+                    Text("Open Settings", bundle: .module)
                 }
             }
         case .unavailable:

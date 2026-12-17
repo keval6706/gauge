@@ -165,7 +165,7 @@ struct MenuBarItemsEditor: View {
                 InstanceOptionsView(model: model, instanceID: instance.id)
             }
             .contextMenu {
-                Button("Options…") { selectedID = instance.id }
+                Button("Options") { selectedID = instance.id }
                 Button("Remove") { remove(instance.id) }
             }
             .accessibilityElement(children: .ignore)
