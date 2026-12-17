@@ -192,7 +192,7 @@ final class WindowInventory {
         var windows: [CGWindowID: String] = [:]
         for window in NSApp.windows
         where window.canBecomeKey && (window.isVisible || window.isMiniaturized) && window.styleMask.contains(.titled) {
-            windows[CGWindowID(window.windowNumber)] = window.title
+            if let id = OwnWindows.id(of: window) { windows[id] = window.title }
         }
         return windows
     }

@@ -1,6 +1,7 @@
 import AppKit
 import CoreGraphics
 import Observation
+import os
 
 /// Pictures of windows for the switcher's cards. One capture runs at a time, a slow one pauses
 /// capturing for a while, and nothing is captured without Screen Recording permission or
@@ -26,7 +27,9 @@ final class PreviewStore {
     @ObservationIgnored private var flushScheduled = false
     @ObservationIgnored private var pausedUntil = Date.distantPast
     @ObservationIgnored private var nextPause = firstPause
-    @ObservationIgnored private var generation = 0
+    /// Bumped by each request and cancel; captures of an older request are skipped. Read from
+    /// the capture queue, so it's behind a lock rather than on the main actor.
+    @ObservationIgnored private let generation = Generation()
     @ObservationIgnored private let queue = DispatchQueue(
         label: "io.github.gauge.switcher.previews", qos: .userInitiated)
 
@@ -36,14 +39,13 @@ final class PreviewStore {
     /// Captures pictures of `windows`, in order, at `scale` of the normal size. Pictures
     /// already kept show at once and are replaced as fresh ones arrive.
     func request(_ windows: [CGWindowID], scale: CGFloat, pausedApps: [String]) {
-        generation += 1
+        let current = generation.next()
         guard Self.hasPermission, Date.now >= pausedUntil, !Self.isFrontAppPaused(pausedApps), Self.isScreenInView
         else { return }
-        let current = generation
         let maxPixels = Self.basePixels * scale
         for window in windows {
             queue.async { [weak self] in
-                guard let self, self.isCurrent(current) else { return }
+                guard let self, self.generation.isCurrent(current) else { return }
                 let started = Date.now
                 let image = WindowServer.capture(window: window).flatMap { Self.scaled($0, maxPixels: maxPixels) }
                 let duration = Date.now.timeIntervalSince(started)
@@ -55,7 +57,7 @@ final class PreviewStore {
     }
 
     /// Stops captures that haven't started yet.
-    func cancel() { generation += 1 }
+    func cancel() { _ = generation.next() }
 
     /// Forgets pictures of windows that no longer exist.
     func prune(keeping existing: Set<CGWindowID>) {
@@ -66,10 +68,6 @@ final class PreviewStore {
     func clear() {
         images = [:]
         used = []
-    }
-
-    private nonisolated func isCurrent(_ requested: Int) -> Bool {
-        DispatchQueue.main.sync { MainActor.assumeIsolated { generation == requested } }
     }
 
     private func received(_ image: CGImage?, for window: CGWindowID, duration: TimeInterval) {
@@ -132,4 +130,19 @@ final class PreviewStore {
         let locked = (session["CGSSessionScreenIsLocked"] as? Bool) ?? false
         return onConsole && !locked
     }
+}
+
+/// A counter shared between the main actor and the capture queue.
+private final class Generation: Sendable {
+    private let value = OSAllocatedUnfairLock(initialState: 0)
+
+    /// Moves to a new generation and returns it.
+    func next() -> Int {
+        value.withLock { state in
+            state += 1
+            return state
+        }
+    }
+
+    func isCurrent(_ generation: Int) -> Bool { value.withLock { $0 == generation } }
 }

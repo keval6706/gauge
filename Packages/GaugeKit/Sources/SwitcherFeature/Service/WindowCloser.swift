@@ -19,7 +19,7 @@ enum WindowCloser {
             return
         }
         if entry.pid == ProcessInfo.processInfo.processIdentifier {
-            let window = NSApp.windows.first { CGWindowID($0.windowNumber) == windowID }
+            let window = NSApp.windows.first { OwnWindows.id(of: $0) == windowID }
             window?.performClose(nil)
             done(window != nil)
             return

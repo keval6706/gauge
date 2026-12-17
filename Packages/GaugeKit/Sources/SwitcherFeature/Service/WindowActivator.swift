@@ -125,7 +125,7 @@ final class WindowActivator {
     }
 
     private func activateOwnWindow(_ entry: SwitcherWindow) {
-        guard let window = NSApp.windows.first(where: { CGWindowID($0.windowNumber) == entry.windowID }) else {
+        guard let window = NSApp.windows.first(where: { OwnWindows.id(of: $0) == entry.windowID }) else {
             NSApp.activate(ignoringOtherApps: true)
             return
         }
