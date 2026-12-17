@@ -138,11 +138,11 @@ public final class NetworkMonitor: Feature {
         itemID == "network" ? settingsView : nil
     }
 
-    /// "Open Network Settings…".
+    /// "Open Network Settings".
     public var menuItems: [DropdownMenuItem] {
         let openSettings = DropdownMenuItem(
             id: "networkSettings",
-            title: LocalizedStringResource("Open Network Settings…", bundle: .networkFeature)
+            title: LocalizedStringResource("Open Network Settings", bundle: .networkFeature)
         ) { [logger] in
             Self.openNetworkSettings(logger: logger)
         }

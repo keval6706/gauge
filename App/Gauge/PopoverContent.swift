@@ -3,7 +3,7 @@ import SwiftUI
 
 /// A feature's dropdown: its detail view, a hairline separator, then menu items like an
 /// `NSMenu` — the feature's own items followed by "Pause Monitoring" (or "Resume
-/// Monitoring") and "Gauge Settings…" (⌘,). ⌘Q quits.
+/// Monitoring") and "Gauge Settings" (⌘,). ⌘Q quits.
 ///
 /// The popover is exactly as tall as this view; the detail view caps itself for the screen
 /// the popover opens on, read from `visibleHeight`, leaving room for the menu items, whose
@@ -94,7 +94,7 @@ struct PopoverContent: View {
     private var settingsItem: DropdownMenuItem {
         let openSettings = openSettings
         return DropdownMenuItem(
-            id: "app.settings", title: "Gauge Settings…", shortcut: KeyboardShortcut(",", modifiers: .command)
+            id: "app.settings", title: "Gauge Settings", shortcut: KeyboardShortcut(",", modifiers: .command)
         ) {
             SettingsActivation.open(with: openSettings)
         }

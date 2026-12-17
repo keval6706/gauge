@@ -26,9 +26,9 @@ public protocol Feature: AnyObject, HistorySource {
     /// into, becomes one row of that section. Don't wrap them in a `Form`, `Section` or
     /// stack.
     var settingsView: AnyView? { get }
-    /// Commands shown below the dropdown's tiles, such as "Open Activity Monitor…".
+    /// Commands shown below the dropdown's tiles, such as "Open Activity Monitor".
     ///
-    /// The app appends its own "Gauge Settings…" item, so don't include one.
+    /// The app appends its own "Gauge Settings" item, so don't include one.
     var menuItems: [DropdownMenuItem] { get }
     /// Keyboard shortcuts for the feature's own actions, listed under Hotkeys in Settings.
     var shortcuts: [FeatureShortcut] { get }
@@ -82,7 +82,7 @@ extension Feature {
     /// The conforming type's `id`, reachable from an `any Feature` value.
     public var featureID: FeatureID { Self.id }
 
-    /// No extra menu items: the dropdown shows only the app's own "Gauge Settings…".
+    /// No extra menu items: the dropdown shows only the app's own "Gauge Settings".
     public var menuItems: [DropdownMenuItem] { [] }
 
     /// No shortcuts of its own.

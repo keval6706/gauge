@@ -85,7 +85,7 @@ struct NetworkSettingsView: View {
             Button {
                 Self.openLocationPrivacySettings()
             } label: {
-                Text("Open Privacy Settings…", bundle: .module)
+                Text("Open Privacy Settings", bundle: .module)
             }
         } label: {
             Text(Self.locationOffFootnote)

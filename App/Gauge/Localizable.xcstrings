@@ -64,7 +64,7 @@
     "Check Now" : {
 
     },
-    "Check for Updates…" : {
+    "Check for Updates" : {
 
     },
     "Choose a shortcut that opens this module's dropdown from any app." : {
@@ -86,9 +86,6 @@
 
     },
     "Clear History" : {
-
-    },
-    "Clear History…" : {
 
     },
     "Clear Shortcut" : {
@@ -145,13 +142,13 @@
     "Edit Combined Hotkey" : {
 
     },
-    "Edit Dropdown…" : {
+    "Edit Dropdown" : {
 
     },
-    "Edit Hotkey…" : {
+    "Edit Hotkey" : {
 
     },
-    "Edit…" : {
+    "Edit" : {
 
     },
     "Every 5 s · 3 s · 2 s · 1 s" : {
@@ -175,7 +172,7 @@
     "Gauge %@ · never checked" : {
       "comment" : "Updates status line before the first check. %@ is the app version."
     },
-    "Gauge Settings…" : {
+    "Gauge Settings" : {
 
     },
     "General" : {
@@ -274,16 +271,13 @@
     "One menu bar item that shows several readings side by side. Saves room next to the notch." : {
 
     },
-    "Open Login Items…" : {
+    "Open Login Items" : {
 
     },
     "Opens the module's full dropdown." : {
 
     },
     "Options" : {
-
-    },
-    "Options…" : {
 
     },
     "Pause" : {

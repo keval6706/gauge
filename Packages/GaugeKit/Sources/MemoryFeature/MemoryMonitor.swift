@@ -14,7 +14,7 @@ public final class MemoryMonitor: Feature {
     /// SF Symbol shown in Settings, `"memorychip"`.
     public static let symbolName = "gauge.memory"
 
-    /// Bundle identifier of the app "Open Activity Monitor…" opens.
+    /// Bundle identifier of the app "Open Activity Monitor" opens.
     static let activityMonitorBundleID = "com.apple.ActivityMonitor"
 
     /// The feature's observable state.
@@ -171,10 +171,10 @@ public final class MemoryMonitor: Feature {
         itemID == "memory" ? settingsView : nil
     }
 
-    /// "Open Activity Monitor…".
+    /// "Open Activity Monitor".
     public var menuItems: [DropdownMenuItem] {
         let openActivityMonitor = DropdownMenuItem.openApplication(
-            id: "activityMonitor", title: LocalizedStringResource("Open Activity Monitor…", bundle: .memoryFeature),
+            id: "activityMonitor", title: LocalizedStringResource("Open Activity Monitor", bundle: .memoryFeature),
             bundleIdentifier: Self.activityMonitorBundleID)
         return [openActivityMonitor]
     }

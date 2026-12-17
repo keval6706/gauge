@@ -59,7 +59,7 @@ struct AboutPane: View {
                 if let sourceURL = Self.sourceURL {
                     Link("Source code on GitHub", destination: sourceURL)
                 }
-                Button("Check for Updates…") {
+                Button("Check for Updates") {
                     updates.checkNow()
                 }
                 .disabled(!updates.canCheckNow)
@@ -67,6 +67,7 @@ struct AboutPane: View {
                     Button("Quit Gauge") {
                         NSApp.terminate(nil)
                     }
+                    .centeredInFormRow()
                 } label: {
                     Text("Quitting removes Gauge from the menu bar.")
                 }

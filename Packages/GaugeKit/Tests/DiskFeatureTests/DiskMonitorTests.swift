@@ -85,7 +85,7 @@ private func succeedingVolumes(_ count: Int = 20) -> FakeDiskReader {
     @Test func menuItemsOfferDiskUtility() throws {
         let m = try diskMonitor(reader: FakeDiskReader())
         #expect(m.menuItems.map(\.id) == ["diskUtility"])
-        #expect(String(localized: try #require(m.menuItems.first).title) == "Open Disk Utility…")
+        #expect(String(localized: try #require(m.menuItems.first).title) == "Open Disk Utility")
         #expect(DiskMonitor.diskUtilityBundleID == "com.apple.DiskUtility")
     }
 

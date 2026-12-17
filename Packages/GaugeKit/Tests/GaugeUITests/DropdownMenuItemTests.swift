@@ -20,9 +20,9 @@ import os
 
     @Test func openApplicationItemKeepsItsIDAndTitle() {
         let item = DropdownMenuItem.openApplication(
-            id: "activityMonitor", title: "Open Activity Monitor…", bundleIdentifier: "com.apple.ActivityMonitor")
+            id: "activityMonitor", title: "Open Activity Monitor", bundleIdentifier: "com.apple.ActivityMonitor")
         #expect(item.id == "activityMonitor")
-        #expect(String(localized: item.title) == "Open Activity Monitor…")
+        #expect(String(localized: item.title) == "Open Activity Monitor")
         #expect(item.shortcut == nil)
     }
 }

@@ -38,7 +38,8 @@ struct GeneralSettingsPane: View {
             UpdatesSettingsSection()
             Section {
                 LabeledContent("Show Welcome window again") {
-                    Button("Show…") { welcome.show() }
+                    Button("Show") { welcome.show() }
+                        .centeredInFormRow()
                 }
             }
         }
@@ -95,7 +96,7 @@ struct GeneralSettingsPane: View {
             historyNote
                 .font(.callout)
                 .foregroundStyle(.secondary)
-            Button("Clear History…") { isConfirmingClearHistory = true }
+            Button("Clear History") { isConfirmingClearHistory = true }
                 .disabled(!model.keepsHistory || !model.isHistoryAvailable)
                 .confirmationDialog("Clear all recorded history?", isPresented: $isConfirmingClearHistory) {
                     Button("Clear History", role: .destructive) { model.clearHistory() }
@@ -121,7 +122,7 @@ struct GeneralSettingsPane: View {
                 .font(.callout)
         } else if loginItemStatus == .requiresApproval {
             LabeledContent {
-                Button("Open Login Items…") {
+                Button("Open Login Items") {
                     SMAppService.openSystemSettingsLoginItems()
                 }
             } label: {

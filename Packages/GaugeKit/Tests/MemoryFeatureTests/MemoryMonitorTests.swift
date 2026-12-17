@@ -137,7 +137,7 @@ import Testing
     @Test func menuItemsOpenActivityMonitor() throws {
         let monitor = MemoryMonitor(reader: FakeMemoryReader([]), preferences: try preferences(topProcessCount: 5))
         #expect(monitor.menuItems.map(\.id) == ["activityMonitor"])
-        #expect(monitor.menuItems.map { String(localized: $0.title) } == ["Open Activity Monitor…"])
+        #expect(monitor.menuItems.map { String(localized: $0.title) } == ["Open Activity Monitor"])
         #expect(monitor.settingsView != nil)
     }
 }

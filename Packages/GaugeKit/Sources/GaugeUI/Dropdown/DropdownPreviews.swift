@@ -18,8 +18,8 @@ private struct SampleDropdown: View {
         SampleProcess(pid: 3, name: "kernel_task", value: "12%"),
     ]
     private let menuItems = [
-        DropdownMenuItem(id: "monitor", title: "Open Activity Monitor…") {},
-        DropdownMenuItem(id: "app.settings", title: "Gauge Settings…", shortcut: KeyboardShortcut(",")) {},
+        DropdownMenuItem(id: "monitor", title: "Open Activity Monitor") {},
+        DropdownMenuItem(id: "app.settings", title: "Gauge Settings", shortcut: KeyboardShortcut(",")) {},
     ]
 
     var body: some View {

@@ -6,7 +6,7 @@ import os
 /// A command shown at the bottom of a dropdown, below the tiles, like an `NSMenuItem`.
 ///
 /// Features return these from ``Feature/menuItems``; the app appends its own
-/// "Gauge Settings…" item and renders each one with ``MenuItemRow``.
+/// "Gauge Settings" item and renders each one with ``MenuItemRow``.
 public struct DropdownMenuItem: Identifiable, Sendable {
     /// Stable identifier, unique within one dropdown.
     public let id: String
@@ -29,7 +29,7 @@ public struct DropdownMenuItem: Identifiable, Sendable {
     }
 
     /// An item that launches the app with `bundleIdentifier`, or brings it to the front if
-    /// it is running, such as "Open Activity Monitor…". Logs when the app is missing or
+    /// it is running, such as "Open Activity Monitor". Logs when the app is missing or
     /// fails to open.
     public static func openApplication(
         id: String, title: LocalizedStringResource, bundleIdentifier: String

@@ -6,6 +6,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-17
+
+### Added
+
+- App Switcher, under Tools in Settings. Hold ⌘Tab to see your apps and windows, release to switch. It is off until you turn it on.
+- Three layouts: window previews, large icons with the selected app's windows above, and a simple list of titles that needs no Screen Recording permission.
+- Only the chosen window comes forward, on its own desktop. Minimized windows are restored, hidden apps are shown, and an app with no window opens one.
+- While it's open: Tab, ⇧Tab, the arrow keys or scrolling move; typing filters by title or app; W closes a window, Q quits its app, Esc or a click outside cancels. A quick ⌘Tab switches straight back without showing the panel.
+- ⌘` lists the front app's windows, and an optional All windows shortcut lists every window.
+- Settings for the appearance delay, columns, preview size, one entry per app, minimized windows, apps with no window, which display it shows on, this desktop or display only, rules by app, and apps in front of which no previews are taken.
+- macOS's own ⌘Tab comes back in password fields, while a game owns the display, when the switcher is off and if Gauge quits.
+
+### Changed
+
+- Buttons no longer end in "…", such as Edit, Edit Dropdown, Gauge Settings and Open Activity Monitor.
+
+### Fixed
+
+- Lists in Settings, such as Combined's In the Dropdown, no longer have extra space above their first row and below their last.
+- Buttons in one-line Settings rows, such as Hotkey's Edit, sit in the middle of the row instead of 2 points high.
+
 ## [1.5.1] - 2026-12-17
 
 ### Fixed
@@ -239,7 +260,8 @@ The first stable release. It has everything in the 1.0.0 betas below.
 - Temperature unit (Celsius or Fahrenheit) in Settings → General.
 - Added: Sparkle 2.10.1 update checks with consent on second launch; Settings → General → Updates; release workflow producing an unsigned .dmg and an EdDSA-signed appcast.
 
-[Unreleased]: https://github.com/kevalgangani/gauge/compare/v1.5.1...HEAD
+[Unreleased]: https://github.com/kevalgangani/gauge/compare/v1.6.0...HEAD
+[1.6.0]: https://github.com/kevalgangani/gauge/compare/v1.5.1...v1.6.0
 [1.5.1]: https://github.com/kevalgangani/gauge/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/kevalgangani/gauge/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/kevalgangani/gauge/compare/v1.3.0...v1.4.0

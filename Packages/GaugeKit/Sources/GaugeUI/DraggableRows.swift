@@ -136,3 +136,30 @@ public struct DragHandle: View {
             .accessibilityHidden(true)
     }
 }
+
+extension View {
+    /// Rows that fill a whole settings form row, such as `DraggableRows`: drawn into the form's
+    /// own padding above the first row and below the last, so the list's ends are spaced like
+    /// the lines between its rows. Use only inside a grouped `Form`.
+    public func formListRows() -> some View {
+        padding(.top, -FormListPadding.top).padding(.bottom, -FormListPadding.bottom)
+    }
+}
+
+/// The padding a grouped settings form puts above and below a row's content, measured on
+/// macOS 14 and later.
+enum FormListPadding {
+    static let top: CGFloat = 9
+    static let bottom: CGFloat = 10
+    /// How far above a one-line row's middle the form puts a bordered button.
+    static let buttonOffset: CGFloat = 2
+}
+
+extension View {
+    /// Centres a bordered button in a settings form row with a one-line label. The form lines
+    /// the button's text up with the label's, which leaves the button 2 points above the row's
+    /// middle. Only the drawing moves, so the row keeps its height.
+    public func centeredInFormRow() -> some View {
+        offset(y: FormListPadding.buttonOffset)
+    }
+}

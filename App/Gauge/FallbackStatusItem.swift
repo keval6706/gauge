@@ -10,7 +10,7 @@ final class FallbackStatusItem: NSObject {
     private let statusItem: NSStatusItem
     private let openSettings: @MainActor () -> Void
 
-    /// Adds the item to the menu bar. `openSettings` runs for "Gauge Settings…".
+    /// Adds the item to the menu bar. `openSettings` runs for "Gauge Settings".
     init(openSettings: @escaping @MainActor () -> Void) {
         self.statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         self.openSettings = openSettings
@@ -49,7 +49,7 @@ final class FallbackStatusItem: NSObject {
     private func makeMenu() -> NSMenu {
         let menu = NSMenu()
         let settings = NSMenuItem(
-            title: String(localized: "Gauge Settings…"), action: #selector(openSettingsFromMenu),
+            title: String(localized: "Gauge Settings"), action: #selector(openSettingsFromMenu),
             keyEquivalent: ",")
         settings.target = self
         menu.addItem(settings)

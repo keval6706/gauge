@@ -79,6 +79,7 @@ struct CombinedSettingsPane: View {
                 guard let source = ids.firstIndex(of: id) else { return }
                 combined.moveRows(fromOffsets: [source], toOffset: Self.listOffset(from: source, to: index))
             }
+            .formListRows()
         } header: {
             Text("In the Menu Bar")
         } footer: {
@@ -96,7 +97,7 @@ struct CombinedSettingsPane: View {
                 .accessibilityHidden(true)
             Spacer()
             if isIncluded {
-                Button("Options…") { optionsEntryID = row.id }
+                Button("Options") { optionsEntryID = row.id }
                     .controlSize(.small)
                     .accessibilityLabel(Text("\(name) Options"))
                     .popover(isPresented: optionsBinding(row.id), arrowEdge: .trailing) {
@@ -151,6 +152,7 @@ struct CombinedSettingsPane: View {
                 guard let source = ids.firstIndex(of: id) else { return }
                 combined.moveDropdownRows(fromOffsets: [source], toOffset: Self.listOffset(from: source, to: index))
             }
+            .formListRows()
         } header: {
             Text("In the Dropdown")
         } footer: {
@@ -200,8 +202,9 @@ struct CombinedSettingsPane: View {
                         }
                     }
                     .foregroundStyle(.secondary)
-                    Button("Edit…") { hotkeyEdit = hotkeys.combinedEditModel() }
+                    Button("Edit") { hotkeyEdit = hotkeys.combinedEditModel() }
                         .accessibilityLabel(Text("Edit Combined Hotkey"))
+                        .centeredInFormRow()
                 }
             } label: {
                 Text("Shortcut")

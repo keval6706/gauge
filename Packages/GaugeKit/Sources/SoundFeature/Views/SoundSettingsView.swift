@@ -45,6 +45,7 @@ struct SoundSettingsView: View {
                 } label: {
                     Text("Show", bundle: .module)
                 }
+                .centeredInFormRow()
             } label: {
                 Text(verbatim: name)
             }
@@ -65,7 +66,7 @@ struct SoundSettingsView: View {
                 Button {
                     NSWorkspace.shared.open(Self.accessibilitySettings)
                 } label: {
-                    Text("Open Accessibility Settings…", bundle: .module)
+                    Text("Open Accessibility Settings", bundle: .module)
                 }
             } label: {
                 Label {
