@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- App Switcher, under Tools in Settings. Hold ⌘Tab to see your apps and windows, release to switch. It is off until you turn it on.
+- Three layouts: window previews, large icons with the selected app's windows above, and a simple list of titles that needs no Screen Recording permission.
+- Only the chosen window comes forward, on its own desktop. Minimized windows are restored, hidden apps are shown, and an app with no window opens one.
+- While it's open: Tab, ⇧Tab, the arrow keys or scrolling move; typing filters by title or app; W closes a window, Q quits its app, Esc or a click outside cancels. A quick ⌘Tab switches straight back without showing the panel.
+- ⌘` lists the front app's windows, and an optional All windows shortcut lists every window.
+- Settings for the appearance delay, columns, preview size, one entry per app, minimized windows, apps with no window, which display it shows on, this desktop or display only, rules by app, and apps in front of which no previews are taken.
+- macOS's own ⌘Tab comes back in password fields, while a game owns the display, when the switcher is off and if Gauge quits.
+
 ## [1.5.1] - 2026-12-17
 
 ### Fixed

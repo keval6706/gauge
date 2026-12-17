@@ -9,7 +9,7 @@ struct GaugeApp: App {
 
     var body: some Scene {
         Settings {
-            SettingsView(model: appDelegate.settingsModel)
+            SettingsView(model: appDelegate.settingsModel, appSwitcher: appDelegate.appSwitcher)
                 .environment(appDelegate.updatesModel)
                 .environment(appDelegate.welcome)
                 .environment(appDelegate.dropdownHotkeys)

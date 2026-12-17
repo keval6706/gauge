@@ -6,6 +6,7 @@ import MemoryFeature
 import NetworkFeature
 import SensorsFeature
 import SoundFeature
+import SwitcherFeature
 
 /// The one list of features the app hosts.
 ///
@@ -19,5 +20,10 @@ public enum FeatureRegistry {
             CPUMonitor(), MemoryMonitor(), SensorsMonitor(), NetworkMonitor(), DiskMonitor(), BatteryMonitor(),
             SoundMonitor(),
         ]
+    }
+
+    /// The App Switcher, off until it's turned on in Settings.
+    @MainActor public static func makeAppSwitcher() -> any SettingsTool {
+        AppSwitcher()
     }
 }

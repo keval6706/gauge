@@ -16,6 +16,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let welcome: WelcomeWindowController
     /// The modules' dropdown hotkeys, registered once launch finishes.
     let dropdownHotkeys: DropdownHotkeys
+    /// The App Switcher; it starts once launch finishes, if it's on.
+    let appSwitcher: any SettingsTool
     private let settings: SettingsStore
     private let sampler: Sampler
     private let statusBarController: StatusBarController
@@ -42,6 +44,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.dropdownHotkeys = DropdownHotkeys(
             featureIDs: features.map(\.featureID), shortcuts: features.flatMap(\.shortcuts))
         self.historyRecorder = historyRecorder
+        self.appSwitcher = FeatureRegistry.makeAppSwitcher()
         let settingsModel = SettingsModel(
             features: features, settings: settings, sampler: sampler, controller: controller,
             historyRecorder: historyRecorder)
@@ -72,6 +75,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             welcome.show()
         }
         sampler.start()
+        if !Self.isRunningTests { appSwitcher.apply() }
         dropdownHotkeys.register { [weak statusBarController] featureID in
             statusBarController?.toggleDropdown(featureID: featureID)
         } toggleCombined: { [weak statusBarController] in

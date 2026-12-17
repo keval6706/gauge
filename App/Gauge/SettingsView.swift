@@ -17,6 +17,7 @@ struct SettingsView: View {
         /// A module's page, by feature id.
         case module(FeatureID)
         case combined
+        case appSwitcher
         case about
     }
 
@@ -28,6 +29,7 @@ struct SettingsView: View {
     private static let windowSize = CGSize(width: 780, height: 514)
 
     let model: SettingsModel
+    let appSwitcher: any SettingsTool
     @State private var selection: Pane = .general
     @FocusState private var isSidebarFocused: Bool
     /// Whether the sidebar had keyboard focus when the app was last deactivated.
@@ -72,6 +74,10 @@ struct SettingsView: View {
                 }
                 switchRow(.combined, isOn: combinedBinding)
                     .tag(Pane.combined)
+            }
+            Section("Tools") {
+                switchRow(.appSwitcher, isOn: appSwitcherBinding)
+                    .tag(Pane.appSwitcher)
             }
             Section("Gauge") {
                 row(.about)
@@ -123,6 +129,10 @@ struct SettingsView: View {
         }
     }
 
+    private var appSwitcherBinding: Binding<Bool> {
+        Binding(get: { appSwitcher.isEnabled }, set: { appSwitcher.isEnabled = $0 })
+    }
+
     private var combinedBinding: Binding<Bool> {
         Binding(get: { model.combined.isEnabled }, set: { model.combined.setEnabled($0) })
     }
@@ -151,6 +161,15 @@ struct SettingsView: View {
         case .combined:
             CombinedSettingsPane(model: model)
                 .navigationTitle("Combined")
+        case .appSwitcher:
+            Form {
+                Section {
+                    SettingsPageHeader(appearance: .appSwitcher)
+                }
+                appSwitcher.settingsView
+            }
+            .formStyle(.grouped)
+            .navigationTitle("App Switcher")
         case .about:
             AboutPane()
                 .navigationTitle("About")

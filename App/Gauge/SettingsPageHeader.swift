@@ -18,6 +18,10 @@ struct SettingsPageAppearance {
         title: Text("Combined"), symbolName: "gauge.combined", tint: .indigo,
         description: Text("One menu bar item that shows several readings side by side. Saves room next to the notch."))
 
+    static let appSwitcher = SettingsPageAppearance(
+        title: Text("App Switcher"), symbolName: "rectangle.on.rectangle", tint: .purple,
+        description: Text("Switch between apps and windows with ⌘Tab, with previews."))
+
     static let about = SettingsPageAppearance(
         title: Text("About"), symbolName: "gauge.about", tint: .gray,
         description: Text("Version, licence, source code and updates."))
