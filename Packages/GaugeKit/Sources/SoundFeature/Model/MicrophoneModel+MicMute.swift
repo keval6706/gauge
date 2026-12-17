@@ -81,15 +81,18 @@ extension MicrophoneModel {
 
     /// Reads every owned input back; retries those not silent, then warns about them.
     func verifyMute(attempt: Int) {
-        let devices = hardware.devices(.input).filter { saved[$0.uid] != nil }
+        let all = hardware.devices(.input)
+        // An unreadable list proves nothing: it is retried, and warned about, like a loud input.
+        let unreadable = hardware.lastListFailed
+        let devices = all.filter { saved[$0.uid] != nil }
         let loud = devices.filter { !isSilent(controls($0)) }
         confirmed.formUnion(devices.filter { !loud.contains($0) }.map(\.uid))
-        guard !loud.isEmpty else {
+        guard !loud.isEmpty || unreadable else {
             warning = nil
             return
         }
         guard attempt < Self.muteRetries.count else {
-            warning = .notMuted(loud.map(\.name))
+            warning = unreadable ? .unreadable : .notMuted(loud.map(\.name))
             return
         }
         let generation = generation

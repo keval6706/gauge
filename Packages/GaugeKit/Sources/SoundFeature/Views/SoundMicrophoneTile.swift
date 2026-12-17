@@ -88,6 +88,8 @@ struct SoundMicrophoneTile: View {
                 Text(
                     "Couldn't confirm \(names.formatted(.list(type: .and))) is back as it was. Check its level here.",
                     bundle: .module)
+            case .unreadable:
+                Text("Couldn't read the microphones to confirm they're muted.", bundle: .module)
             }
         } icon: {
             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow)

@@ -7,8 +7,12 @@ import SystemKit
 /// a fake.
 @MainActor
 protocol SoundHardware: AnyObject {
-    /// Devices that can play (`.output`) or record (`.input`), in the system's order.
+    /// Devices that can play (`.output`) or record (`.input`), in the system's order; empty
+    /// when the list can't be read (see ``lastListFailed``).
     func devices(_ scope: AudioScope) -> [AudioDevice]
+    /// Whether the last ``devices(_:)`` couldn't read the list, so an empty answer means
+    /// "unknown", not "none".
+    var lastListFailed: Bool { get }
     /// The default device's id for `scope`, or nil when there is none.
     func defaultDevice(_ scope: AudioScope) -> AudioObjectID?
     /// Makes `id` the default device for `scope`.
@@ -52,15 +56,18 @@ final class SystemSoundHardware: SoundHardware {
     private static let logger = Log.logger(category: "sound")
     private var tokens: [String: [AudioListenerToken]] = [:]
     private var displays: [String: DisplaySpeakers?] = [:]
+    private(set) var lastListFailed = false
 
     func devices(_ scope: AudioScope) -> [AudioDevice] {
         do {
+            defer { lastListFailed = false }
             return try AudioHardware.devices().filter { device in
                 (scope == .output ? device.hasOutput : device.hasInput)
                     && AudioHardware.isSelectable(device, scope: scope)
             }
         } catch {
             Self.logger.error("Couldn't list audio devices: \(String(describing: error), privacy: .public)")
+            lastListFailed = true
             return []
         }
     }

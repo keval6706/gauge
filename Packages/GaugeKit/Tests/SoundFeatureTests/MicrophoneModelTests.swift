@@ -140,6 +140,20 @@ struct MicrophoneModelTests {
         #expect(hardware.inputVolumes[11] == 0.6)
     }
 
+    @Test func micMuteRestoresWhatStillReadsWhenOneSavedEntryDoesNot() throws {
+        let hardware = hardware()
+        let defaults = try defaults()
+        MicrophoneModel(hardware: hardware, defaults: defaults).toggleMicMute()
+        // A later version saved an extra field and one entry this version can't read.
+        let saved = #"{"mic-10":{"wasMuted":false,"volume":0.7,"extra":1},"mic-11":{"volume":"loud"}}"#
+        defaults.set(Data(saved.utf8), forKey: MicMuteKey.saved)
+        let relaunched = MicrophoneModel(hardware: hardware, defaults: defaults)
+        relaunched.toggleMicMute()
+        #expect(hardware.inputMutes[10] == false)
+        #expect(hardware.inputVolumes[10] == 0.7)
+        #expect(defaults.data(forKey: MicMuteKey.saved + ".unreadable") != nil)
+    }
+
     @Test func aCallAppUnmutingTurnsMicMuteOffWhenAllowed() throws {
         let hardware = hardware()
         let model = MicrophoneModel(hardware: hardware, defaults: try defaults())
