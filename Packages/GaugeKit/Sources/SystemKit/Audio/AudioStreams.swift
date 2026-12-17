@@ -151,14 +151,19 @@ extension AudioHardware {
     public static func dataSourceName(_ id: AudioObjectID, scope: AudioScope) -> String? {
         guard var source = dataSource(id, scope: scope) else { return nil }
         var name: Unmanaged<CFString>?
-        var translation = AudioValueTranslation(
-            mInputData: &source, mInputDataSize: UInt32(MemoryLayout<UInt32>.size),
-            mOutputData: &name, mOutputDataSize: UInt32(MemoryLayout<Unmanaged<CFString>?>.size))
         var address = address(kAudioDevicePropertyDataSourceNameForIDCFString, scope.propertyScope)
         var size = UInt32(MemoryLayout<AudioValueTranslation>.size)
-        guard AudioObjectGetPropertyData(id, &address, 0, nil, &size, &translation) == noErr, let name else {
-            return nil
+        // The translation holds pointers to `source` and `name`, so it's built and used while
+        // both pointers are valid.
+        let status = withUnsafeMutablePointer(to: &source) { sourcePointer in
+            withUnsafeMutablePointer(to: &name) { namePointer in
+                var translation = AudioValueTranslation(
+                    mInputData: sourcePointer, mInputDataSize: UInt32(MemoryLayout<UInt32>.size),
+                    mOutputData: namePointer, mOutputDataSize: UInt32(MemoryLayout<Unmanaged<CFString>?>.size))
+                return AudioObjectGetPropertyData(id, &address, 0, nil, &size, &translation)
+            }
         }
+        guard status == noErr, let name else { return nil }
         return name.takeRetainedValue() as String
     }
 

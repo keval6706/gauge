@@ -10,9 +10,9 @@ struct ScrollingTitle: View {
     let width: CGFloat
 
     /// Points moved per second, the gap between the repeats, and the pause at each start.
-    static let speed: CGFloat = 26
-    static let gap: CGFloat = 20
-    static let hold: TimeInterval = 0.4
+    nonisolated static let speed: CGFloat = 26
+    nonisolated static let gap: CGFloat = 20
+    nonisolated static let hold: TimeInterval = 0.4
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hoverStart = Date.now
