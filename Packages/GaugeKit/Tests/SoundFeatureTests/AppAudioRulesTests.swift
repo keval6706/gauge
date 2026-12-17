@@ -14,6 +14,16 @@ struct AppAudioRulesTests {
         #expect(AppAudioRules.kind(id: "com.spotify.client", name: "Spotify") == .normal)
     }
 
+    @Test func savedSettingsWithMissingOrExtraFieldsStillRead() throws {
+        let old = try JSONDecoder().decode(AppAudioSetting.self, from: Data(#"{"volume":0.5}"#.utf8))
+        #expect(old == AppAudioSetting(volume: 0.5))
+        let newer = try JSONDecoder().decode(
+            AppAudioSetting.self, from: Data(#"{"isMuted":true,"outputUID":"x","future":3}"#.utf8))
+        #expect(newer == AppAudioSetting(volume: 1, isMuted: true, outputUID: "x"))
+        let entry = try JSONDecoder().decode(PriorityEntry.self, from: Data(#"{"uid":"u"}"#.utf8))
+        #expect(entry == PriorityEntry(uid: "u", name: "u", isVirtual: false))
+    }
+
     @Test func rulesDecideRoutingGainAndBoost() {
         #expect(!AppAudioRules.needsRoute(.standard))
         #expect(AppAudioRules.needsRoute(AppAudioSetting(volume: 1.2)))

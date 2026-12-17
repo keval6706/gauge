@@ -12,6 +12,21 @@ struct AppAudioSetting: Codable, Equatable, Sendable {
 
     /// The setting of an app never changed.
     static let standard = AppAudioSetting()
+
+    init(volume: Double = 1, isMuted: Bool = false, outputUID: String? = nil) {
+        self.volume = volume
+        self.isMuted = isMuted
+        self.outputUID = outputUID
+    }
+
+    /// Reads a saved setting; a missing field takes its default, so a save from another
+    /// version still reads.
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        volume = try container.decodeIfPresent(Double.self, forKey: .volume) ?? 1
+        isMuted = try container.decodeIfPresent(Bool.self, forKey: .isMuted) ?? false
+        outputUID = try container.decodeIfPresent(String.self, forKey: .outputUID)
+    }
 }
 
 /// How the mixer treats an app.

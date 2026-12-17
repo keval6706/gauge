@@ -77,6 +77,19 @@ struct MicrophoneModelTests {
         #expect(model.warning == nil)
     }
 
+    @Test func anUnreadableInputListIsNotTakenAsMuted() throws {
+        let hardware = hardware()
+        let model = MicrophoneModel(hardware: hardware, defaults: try defaults())
+        model.start()
+        model.toggleMicMute()
+        hardware.listFails = true
+        model.verifyMute(attempt: MicrophoneModel.muteRetries.count)
+        #expect(model.warning == .unreadable)
+        hardware.listFails = false
+        model.verifyMute(attempt: MicrophoneModel.muteRetries.count)
+        #expect(model.warning == nil)
+    }
+
     @Test func aLevelRaisedElsewhereIsPutBackToZero() throws {
         let hardware = hardware()
         let model = MicrophoneModel(hardware: hardware, defaults: try defaults())

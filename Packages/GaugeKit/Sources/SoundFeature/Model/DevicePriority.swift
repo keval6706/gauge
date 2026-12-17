@@ -11,6 +11,21 @@ struct PriorityEntry: Codable, Equatable, Sendable, Identifiable {
     var isVirtual: Bool
 
     var id: String { uid }
+
+    init(uid: String, name: String, isVirtual: Bool) {
+        self.uid = uid
+        self.name = name
+        self.isVirtual = isVirtual
+    }
+
+    /// Reads a saved entry; a missing name or kind takes a default, so a save from another
+    /// version still reads.
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        uid = try container.decode(String.self, forKey: .uid)
+        name = try container.decodeIfPresent(String.self, forKey: .name) ?? uid
+        isVirtual = try container.decodeIfPresent(Bool.self, forKey: .isVirtual) ?? false
+    }
 }
 
 /// Device priority's decisions, with no devices and no system calls.

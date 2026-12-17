@@ -12,6 +12,13 @@ public struct KnownDevice: Codable, Sendable, Equatable {
         self.name = name
         self.kind = kind
     }
+
+    /// Reads a saved device; a missing kind reads as empty, so an older or newer save still reads.
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        name = try container.decode(String.self, forKey: .name)
+        kind = try container.decodeIfPresent(String.self, forKey: .kind) ?? ""
+    }
 }
 
 /// Typed, `UserDefaults`-backed user settings.
@@ -239,7 +246,8 @@ public final class SettingsStore {
             guard let data = defaults.data(forKey: Self.knownDevicesKey) else { return [:] }
             // Compared by content, so a write through another store or `defaults` still shows.
             if let decoded = decodedKnownDevices, decoded.data == data { return decoded.devices }
-            let devices = (try? JSONDecoder().decode([String: KnownDevice].self, from: data)) ?? [:]
+            let devices = StoredJSON.dictionary(
+                KnownDevice.self, from: data, key: Self.knownDevicesKey, defaults: defaults)
             decodedKnownDevices = (data, devices)
             return devices
         }

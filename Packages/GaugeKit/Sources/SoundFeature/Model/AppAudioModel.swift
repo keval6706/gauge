@@ -91,8 +91,7 @@ final class AppAudioModel {
         self.system = system
         self.defaults = defaults
         self.outputs = outputs
-        let data = defaults.data(forKey: Self.settingsKey)
-        settings = data.flatMap { try? JSONDecoder().decode([String: AppAudioSetting].self, from: $0) } ?? [:]
+        settings = StoredJSON.dictionary(AppAudioSetting.self, forKey: Self.settingsKey, in: defaults)
         pinned = defaults.stringArray(forKey: Self.pinnedKey) ?? []
         callAppsAllowed = Set(defaults.stringArray(forKey: Self.callAppsKey) ?? [])
         hiddenApps = defaults.dictionary(forKey: Self.hiddenKey) as? [String: String] ?? [:]

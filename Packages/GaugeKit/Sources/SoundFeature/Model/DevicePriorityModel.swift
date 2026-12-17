@@ -49,8 +49,8 @@ final class DevicePriorityModel {
         self.scope = scope
         self.defaults = defaults
         self.select = select
-        let data = defaults.data(forKey: "sound.priority.\(scope == .output ? "output" : "input").list")
-        entries = data.flatMap { try? JSONDecoder().decode([PriorityEntry].self, from: $0) } ?? []
+        entries = StoredJSON.array(
+            PriorityEntry.self, forKey: "sound.priority.\(scope == .output ? "output" : "input").list", in: defaults)
         isEnabled = defaults.flag(
             forKey: "sound.priority.\(scope == .output ? "output" : "input").enabled", default: false)
     }
