@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- Saved settings survive a field added or removed by another version, and one unreadable entry no longer wipes the rest. Anything that can't be read is kept under the same key with `.unreadable` added, instead of being overwritten. This covers Mic Mute's saved levels, so a muted microphone is always given back, as well as per-app sound, device priority lists, remembered Bluetooth devices and disk names.
+- The App Switcher forgets which macOS shortcuts it turned off only once macOS confirms they are back on, so a refused restore is tried again at the next launch. A damaged saved value can no longer crash Gauge at launch.
+- CPU, Memory, Battery, Network and Sensors take one reading at a time: opening a dropdown during a reading runs one more right after it, instead of alongside it, where it could finish out of order.
+- Temperatures, fans and the battery temperature come back on their own when the sensor connection fails, tried again after 10 seconds and then less often, up to every 10 minutes, instead of staying blank until Gauge is relaunched.
+- A disk whose free space can't be read no longer shows as 100% used, and a battery whose maximum charge can't be read no longer shows 0%: the last reading stays, marked as out of date.
+- Mic Mute no longer reports the microphones muted when it couldn't read them; it tries again, then says so.
+- Gauge no longer links the private temperature sensor calls directly: if a macOS release removes them, temperatures go missing instead of Gauge failing to launch.
+
+### Changed
+
+- The README and SECURITY privacy notes now describe the public address lookup accurately: all three services you can choose from, refreshes every 10 minutes while it is on (dropdown open or not), and no User-Agent sent.
+- `.gitignore` now covers signing keys and certificates.
+
 ## [1.6.0] - 2026-12-17
 
 ### Added
