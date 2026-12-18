@@ -36,6 +36,9 @@
 @layer components {
   .skip { @apply absolute -left-[999px] top-4 z-50 rounded-lg bg-ink px-3 py-2 text-ground focus:left-4; }
 
+  /* Apple's blue pill button: flat #0071e3, white 17 px text, 11 × 21 px padding, fully round. */
+  .pill { @apply inline-flex items-center justify-center rounded-full bg-accent px-[21px] py-[11px] text-[17px] leading-[1.18] font-normal text-white no-underline transition-colors hover:bg-[#0077ed] active:bg-[#006edb]; }
+
   /* A text link that leads on, as Apple writes "Learn more ›". */
   .more { @apply text-link no-underline hover:underline; }
   .more::after { content: " ›"; }

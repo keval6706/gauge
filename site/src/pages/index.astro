@@ -1,7 +1,6 @@
 ---
 import { Image } from 'astro:assets';
 import Base from '../layouts/Base.astro';
-import GlassLink from '../components/glass/GlassLink.tsx';
 import GlassFaq from '../components/glass/GlassFaq.tsx';
 import { FAQ, REPO_URL, latestRelease } from '../lib/docs.mjs';
 import { formatDate } from '../lib/content.mjs';
@@ -76,7 +75,7 @@ const schema = [
       <h1 class="mx-auto mt-2 mb-0 max-w-[14em] text-[48px] leading-[1.05] font-semibold tracking-[-0.015em] sm:text-[80px]">Your Mac, at a glance.</h1>
       <p class="mx-auto mt-5 mb-0 max-w-[30em] text-[21px] leading-[1.38] text-muted">A free menu bar system monitor for Apple Silicon Macs. CPU, memory, temperatures, network, disks, battery and sound, one click away.</p>
       <div class="mt-8 flex flex-wrap items-center justify-center gap-x-7 gap-y-4">
-        <GlassLink client:visible href={href('download/')} label="Download for Mac" icon="download" />
+        <a href={href('download/')} class="pill">Download for Mac</a>
         <a href={REPO_URL} class="more text-[17px]">View the source</a>
       </div>
       {release && (
@@ -138,7 +137,7 @@ const schema = [
       <img src={href('assets/gauge-icon-macos-256.png')} width="96" height="96" alt="" loading="lazy" class="mx-auto">
       <h2 class="mt-5 mb-3 text-[40px] leading-[1.1] font-semibold tracking-[-0.015em] sm:text-[48px]">Get Gauge.</h2>
       <p class="mt-0 mb-8 text-[21px] text-muted">Download, drag to Applications, open. Free for any Apple Silicon Mac.</p>
-      <div class="flex justify-center"><GlassLink client:visible href={`${REPO_URL}/releases/latest`} label={`Download Gauge ${version}`} icon="download" /></div>
+      <a href={`${REPO_URL}/releases/latest`} class="pill">Download Gauge {version}</a>
       <p class="mt-6 mb-0"><a href={href('download/')} class="more">Requirements and install steps</a></p>
     </section>
 
