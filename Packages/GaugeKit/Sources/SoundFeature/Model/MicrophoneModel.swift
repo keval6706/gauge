@@ -73,6 +73,8 @@ final class MicrophoneModel {
     @ObservationIgnored var userSilenced: Set<String> = []
     /// Inputs Mic Mute has confirmed silent, so a reopened one is a change, not a slow driver.
     @ObservationIgnored var confirmed: Set<String> = []
+    /// How many mutes in a row each input read live straight after, by uid.
+    @ObservationIgnored var refusals: [String: Int] = [:]
     /// The inputs watched while Mic Mute is on, by observer key.
     @ObservationIgnored var mutedObservers: Set<String> = []
     /// Bumped on each Mic Mute change, so retries of an earlier one stop.

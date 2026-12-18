@@ -77,6 +77,65 @@ struct MicrophoneModelTests {
         #expect(model.warning == nil)
     }
 
+    @Test func anIdleInputWithNoControlsIsNotWarnedAbout() throws {
+        let hardware = hardware()
+        hardware.inputs.append(webcam)
+        let model = MicrophoneModel(hardware: hardware, defaults: try defaults())
+        model.start()
+        model.toggleMicMute()
+        model.verifyMute(attempt: MicrophoneModel.muteRetries.count)
+        #expect(model.warning == nil)
+    }
+
+    @Test func anInputWithNoControlsIsWarnedAboutWhileItRecords() throws {
+        let hardware = hardware()
+        hardware.inputs.append(webcam)
+        hardware.recording = [12]
+        let model = MicrophoneModel(hardware: hardware, defaults: try defaults())
+        model.start()
+        model.toggleMicMute()
+        model.verifyMute(attempt: MicrophoneModel.muteRetries.count)
+        #expect(model.warning == .notMuted(["Webcam"]))
+    }
+
+    @Test func theDefaultInputWithNoControlsIsWarnedAbout() throws {
+        let hardware = hardware()
+        hardware.inputs.append(webcam)
+        hardware.defaultInputID = 12
+        let model = MicrophoneModel(hardware: hardware, defaults: try defaults())
+        model.start()
+        model.toggleMicMute()
+        model.verifyMute(attempt: MicrophoneModel.muteRetries.count)
+        #expect(model.warning == .notMuted(["Webcam"]))
+    }
+
+    @Test func anInputThatIgnoresMutingIsNotMutedOnEveryChange() throws {
+        let hardware = hardware()
+        hardware.refusingInputs = [11]
+        let model = MicrophoneModel(hardware: hardware, defaults: try defaults())
+        model.start()
+        model.toggleMicMute()
+        for _ in 0..<MicrophoneModel.refusalLimit { hardware.report() }
+        let writes = hardware.inputWrites
+        for _ in 0..<20 { hardware.report() }
+        #expect(hardware.inputWrites == writes)
+        #expect(hardware.inputVolumes[10] == 0)
+        model.verifyMute(attempt: MicrophoneModel.muteRetries.count)
+        #expect(model.warning == .notMuted(["USB Mic"]))
+    }
+
+    @Test func anInputThatTakesTheMuteIsStillMutedAgainOnEveryChange() throws {
+        let hardware = hardware()
+        let model = MicrophoneModel(hardware: hardware, defaults: try defaults())
+        model.start()
+        model.toggleMicMute()
+        for _ in 0..<(MicrophoneModel.refusalLimit + 2) {
+            hardware.inputVolumes[11] = 0.4
+            hardware.report()
+            #expect(hardware.inputVolumes[11] == 0)
+        }
+    }
+
     @Test func anUnreadableInputListIsNotTakenAsMuted() throws {
         let hardware = hardware()
         let model = MicrophoneModel(hardware: hardware, defaults: try defaults())

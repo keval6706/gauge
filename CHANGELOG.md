@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.6.2] - 2026-12-18
+
+### Fixed
+
+- An app whose only change is its volume is routed through Gauge only while it plays. After 15 seconds of quiet its audio goes back to macOS, and it is routed again when it plays. Before, a route stayed for as long as the app was open, which kept the output running, the recording indicator on and the Mac awake, and could stop AirPods from moving to another device. Muted apps and apps sent to another output keep their route, so they never play a moment where they shouldn't.
+- Mic Mute no longer keeps re-muting a microphone that ignores it, such as some call apps' virtual microphones. Each attempt made the driver report another change, so Gauge and the system audio service could stay busy indefinitely. After three tries that don't hold, that microphone is named in the warning and left alone. Mic Mute also saves its state only when it changes.
+- Mic Mute no longer warns about an idle microphone it has no controls for, such as an iPhone's microphone over Continuity. It still warns when something records from it or it is the default input.
+
 ## [1.6.1] - 2026-12-17
 
 ### Fixed
@@ -277,7 +285,8 @@ The first stable release. It has everything in the 1.0.0 betas below.
 - Temperature unit (Celsius or Fahrenheit) in Settings → General.
 - Added: Sparkle 2.10.1 update checks with consent on second launch; Settings → General → Updates; release workflow producing an unsigned .dmg and an EdDSA-signed appcast.
 
-[Unreleased]: https://github.com/kevalgangani/gauge/compare/v1.6.1...HEAD
+[Unreleased]: https://github.com/kevalgangani/gauge/compare/v1.6.2...HEAD
+[1.6.2]: https://github.com/kevalgangani/gauge/compare/v1.6.1...v1.6.2
 [1.6.1]: https://github.com/kevalgangani/gauge/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/kevalgangani/gauge/compare/v1.5.1...v1.6.0
 [1.5.1]: https://github.com/kevalgangani/gauge/compare/v1.5.0...v1.5.1
