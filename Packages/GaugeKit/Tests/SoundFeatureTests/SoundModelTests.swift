@@ -21,6 +21,10 @@ final class FakeSoundHardware: SoundHardware {
     var inputVolumes: [AudioObjectID: Float] = [:]
     var inputMutes: [AudioObjectID: Bool] = [:]
     var headphones: Set<AudioObjectID> = []
+    /// Inputs whose driver takes writes and ignores them, reading back as before.
+    var refusingInputs: Set<AudioObjectID> = []
+    /// How many input mute and level writes were made.
+    private(set) var inputWrites = 0
     private(set) var observedOutputs: [AudioObjectID?] = []
     private var observers: [String: @MainActor () -> Void] = [:]
 
@@ -44,7 +48,12 @@ final class FakeSoundHardware: SoundHardware {
     }
 
     func setVolume(_ volume: Float, _ id: AudioObjectID, scope: AudioScope) throws {
-        if scope == .output { volumes[id] = volume } else { inputVolumes[id] = volume }
+        if scope == .output {
+            volumes[id] = volume
+        } else {
+            inputWrites += 1
+            if !refusingInputs.contains(id) { inputVolumes[id] = volume }
+        }
     }
 
     func isMuted(_ id: AudioObjectID, scope: AudioScope) -> Bool? {
@@ -52,7 +61,12 @@ final class FakeSoundHardware: SoundHardware {
     }
 
     func setMuted(_ muted: Bool, _ id: AudioObjectID, scope: AudioScope) throws {
-        if scope == .output { mutes[id] = muted } else { inputMutes[id] = muted }
+        if scope == .output {
+            mutes[id] = muted
+        } else {
+            inputWrites += 1
+            if !refusingInputs.contains(id) { inputMutes[id] = muted }
+        }
     }
 
     func canSetVolume(_ id: AudioObjectID, scope: AudioScope) -> Bool { volume(id, scope: scope) != nil }

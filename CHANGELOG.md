@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- An app whose only change is its volume is routed through Gauge only while it plays. After 15 seconds of quiet its audio goes back to macOS, and it is routed again when it plays. Before, a route stayed for as long as the app was open, which kept the output running, the recording indicator on and the Mac awake, and could stop AirPods from moving to another device. Muted apps and apps sent to another output keep their route, so they never play a moment where they shouldn't.
+- Mic Mute no longer keeps re-muting a microphone that ignores it, such as some call apps' virtual microphones. Each attempt made the driver report another change, so Gauge and the system audio service could stay busy indefinitely. After three tries that don't hold, that microphone is named in the warning and left alone. Mic Mute also saves its state only when it changes.
+- Mic Mute no longer warns about an idle microphone it has no controls for, such as an iPhone's microphone over Continuity. It still warns when something records from it or it is the default input.
+
 ## [1.6.1] - 2026-12-17
 
 ### Fixed

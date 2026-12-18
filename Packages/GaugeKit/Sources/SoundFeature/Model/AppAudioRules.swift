@@ -50,6 +50,13 @@ enum AppAudioRules {
         setting.isMuted || !AudioVolumeCurve.isUnity(setting.volume) || setting.outputUID != nil
     }
 
+    /// Whether `setting` changes only the volume, so its route can be released while the app is
+    /// quiet: a muted app, or one sent to another output, would sound wrong for a moment before
+    /// its route is built again.
+    static func restsWhileQuiet(_ setting: AppAudioSetting) -> Bool {
+        !setting.isMuted && setting.outputUID == nil
+    }
+
     /// The gain to apply: 0 when muted, else the volume on the mixer's curve (the slider position
     /// squared, so 50% is −12 dB and 200% is +12 dB).
     static func gain(_ setting: AppAudioSetting) -> Float {

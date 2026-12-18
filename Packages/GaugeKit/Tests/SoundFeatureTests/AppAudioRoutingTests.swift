@@ -91,4 +91,66 @@ extension AppAudioModelTests {
         model.setVolume(0.5, app: "com.example.Player")
         #expect(system.live.first?.appDevices == [100])
     }
+
+    @Test func aQuietAppWithOnlyAVolumeChangeIsNotRoutedUntilItPlays() throws {
+        let system = system()
+        let model = model(system, try defaults())
+        model.setVolume(0.5, app: "com.apple.Notes")
+        #expect(system.live.isEmpty)
+        #expect(model.resting == ["com.apple.Notes"])
+        system.add(3, app: "com.apple.Notes", name: "Notes", playing: true)
+        model.refresh()
+        #expect(system.live.count == 1)
+        #expect(model.resting.isEmpty)
+    }
+
+    @Test func aVolumeOnlyRouteIsReleasedAfterItsAppIsQuietAWhile() throws {
+        let system = system()
+        let model = model(system, try defaults())
+        var clock = Date(timeIntervalSinceReferenceDate: 0)
+        model.now = { clock }
+        model.setVolume(0.5, app: "com.spotify.client")
+        system.add(1, app: "com.spotify.client", name: "Spotify", playing: false)
+        clock += AppAudioModel.quietRelease - 1
+        model.checkRoutes()
+        model.refresh()
+        #expect(system.live.count == 1)
+        clock += 1
+        model.checkRoutes()
+        #expect(system.live.isEmpty)
+        #expect(model.resting == ["com.spotify.client"])
+        system.add(1, app: "com.spotify.client", name: "Spotify", playing: true)
+        model.refresh()
+        #expect(system.live.count == 1)
+        #expect(system.live.first?.gain == AudioVolumeCurve.gain(position: 0.5))
+    }
+
+    @Test func playingAgainRestartsTheQuietWait() throws {
+        let system = system()
+        let model = model(system, try defaults())
+        var clock = Date(timeIntervalSinceReferenceDate: 0)
+        model.now = { clock }
+        model.setVolume(0.5, app: "com.spotify.client")
+        clock += AppAudioModel.quietRelease - 1
+        model.refresh()
+        system.add(1, app: "com.spotify.client", name: "Spotify", playing: false)
+        clock += AppAudioModel.quietRelease - 1
+        model.refresh()
+        #expect(system.live.count == 1)
+    }
+
+    @Test func mutedAndRedirectedAppsKeepTheirRouteWhileQuiet() throws {
+        let system = system()
+        let model = model(system, try defaults())
+        var clock = Date(timeIntervalSinceReferenceDate: 0)
+        model.now = { clock }
+        model.toggleMute(app: "com.apple.Notes")
+        model.setOutput("airpods", app: "com.apple.Safari")
+        system.add(2, app: "com.apple.Safari", name: "Safari", playing: false)
+        clock += AppAudioModel.quietRelease * 4
+        model.checkRoutes()
+        model.refresh()
+        #expect(system.live.count == 2)
+        #expect(model.resting.isEmpty)
+    }
 }

@@ -11,6 +11,10 @@ import SystemKit
 /// - **Checking.** Every input is read back. One that isn't silent (a slow or stubborn driver)
 ///   is tried again after 0.25, 1, 3 and 8 seconds, then named in a warning. A level raised by
 ///   another app while Mic Mute is on is put back to 0, and new inputs are muted as they come.
+///   An input that reads live straight after being muted, ``refusalLimit`` times in a row (a
+///   virtual driver that ignores the controls), isn't muted again on each change it reports:
+///   every write makes it report another change, so it would never settle. An input with no
+///   controls at all is only warned about while something records from it or it is the default.
 /// - **Restoring.** Each input gets its saved mute and level back, read back and retried after
 ///   0.25 and 1 second. An input unplugged meanwhile gets its levels back when it returns.
 /// - **Relaunch.** Mic Mute stays on across a relaunch, with what it saved.
@@ -23,6 +27,8 @@ extension MicrophoneModel {
     static let restoreRetries: [TimeInterval] = [0.25, 1]
     /// A level at or below this counts as reopened only above it: drivers echo tiny values.
     static let reopenedLevel: Float = 0.01
+    /// How many mutes in a row an input can read live straight after before it is left alone.
+    static let refusalLimit = 3
 
     /// Turns Mic Mute on or off.
     func toggleMicMute() {
@@ -35,6 +41,7 @@ extension MicrophoneModel {
         saved = [:]
         userSilenced = []
         confirmed = []
+        refusals = [:]
         warning = nil
         isMicMuted = true
         enforceMute(hardware.devices(.input))
@@ -50,6 +57,7 @@ extension MicrophoneModel {
         saved = [:]
         userSilenced = []
         confirmed = []
+        refusals = [:]
         warning = nil
         isMicMuted = false
         save()
@@ -58,7 +66,8 @@ extension MicrophoneModel {
     }
 
     /// Silences every input in `devices` it owns or newly takes, saving each one's state first.
-    func enforceMute(_ devices: [AudioDevice]) {
+    /// An input that keeps refusing is skipped unless `retrying` (a timed retry, which is bounded).
+    func enforceMute(_ devices: [AudioDevice], retrying: Bool = false) {
         let recording = allowsCallAppsToUnmute ? hardware.recordingDevices() : []
         for device in devices where !userSilenced.contains(device.uid) {
             let controls = controls(device)
@@ -74,6 +83,7 @@ extension MicrophoneModel {
                 toggleMicMute()
                 return
             }
+            if !retrying, refusals[device.uid, default: 0] >= Self.refusalLimit { continue }
             silence(device, controls)
         }
         save()
@@ -85,8 +95,8 @@ extension MicrophoneModel {
         // An unreadable list proves nothing: it is retried, and warned about, like a loud input.
         let unreadable = hardware.lastListFailed
         let devices = all.filter { saved[$0.uid] != nil }
-        let loud = devices.filter { !isSilent(controls($0)) }
-        confirmed.formUnion(devices.filter { !loud.contains($0) }.map(\.uid))
+        let loud = loudInputs(devices)
+        confirmed.formUnion(devices.filter { isSilent(controls($0)) }.map(\.uid))
         guard !loud.isEmpty || unreadable else {
             warning = nil
             return
@@ -99,9 +109,25 @@ extension MicrophoneModel {
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.muteRetries[attempt]) { [weak self] in
             MainActor.assumeIsolated {
                 guard let self, self.isMicMuted, self.generation == generation else { return }
-                self.enforceMute(self.hardware.devices(.input))
+                self.enforceMute(self.hardware.devices(.input), retrying: true)
                 self.verifyMute(attempt: attempt + 1)
             }
+        }
+    }
+
+    /// The inputs in `devices` that aren't silent. One with no controls can't be silenced, but
+    /// counts only while something records from it or it is the default input: an idle one,
+    /// such as an iPhone's microphone over Continuity, hears nothing.
+    private func loudInputs(_ devices: [AudioDevice]) -> [AudioDevice] {
+        var inUse: Set<AudioObjectID>?
+        return devices.filter { device in
+            let controls = controls(device)
+            if isSilent(controls) { return false }
+            guard controls.muted == nil, controls.volume == nil else { return true }
+            if inUse == nil {
+                inUse = hardware.recordingDevices().union(hardware.defaultDevice(.input).map { [$0] } ?? [])
+            }
+            return inUse?.contains(device.id) == true
         }
     }
 
@@ -187,11 +213,25 @@ extension MicrophoneModel {
     }
 
     private func silence(_ device: AudioDevice, _ controls: Controls) {
+        let writesMute = controls.muted == false
+        let writesVolume = controls.volume.map { $0 != 0 } ?? false
+        guard writesMute || writesVolume else {
+            if isSilent(controls) { refusals[device.uid] = nil }
+            return
+        }
         do {
-            if controls.muted == false { try hardware.setMuted(true, device.id, scope: .input) }
-            if let volume = controls.volume, volume != 0 { try hardware.setVolume(0, device.id, scope: .input) }
+            if writesMute { try hardware.setMuted(true, device.id, scope: .input) }
+            if writesVolume { try hardware.setVolume(0, device.id, scope: .input) }
         } catch {
             Self.logger.error("Couldn't mute an input: \(String(describing: error), privacy: .public)")
+        }
+        guard !isSilent(self.controls(device)) else {
+            refusals[device.uid] = nil
+            return
+        }
+        refusals[device.uid, default: 0] += 1
+        if refusals[device.uid] == Self.refusalLimit {
+            Self.logger.notice("An input keeps reading live after muting; it is no longer muted on each change")
         }
     }
 
@@ -210,9 +250,20 @@ extension MicrophoneModel {
         return volumeMatches && muteMatches
     }
 
+    /// Saves Mic Mute's state, writing only what changed: it runs on every change an input
+    /// reports, and each write wakes everything that follows the settings.
     func save() {
-        defaults.set(isMicMuted, forKey: MicMuteKey.isOn)
-        if let data = try? JSONEncoder().encode(saved) { defaults.set(data, forKey: MicMuteKey.saved) }
-        if let data = try? JSONEncoder().encode(owed) { defaults.set(data, forKey: MicMuteKey.owed) }
+        if defaults.object(forKey: MicMuteKey.isOn) as? Bool != isMicMuted {
+            defaults.set(isMicMuted, forKey: MicMuteKey.isOn)
+        }
+        store(saved, forKey: MicMuteKey.saved)
+        store(owed, forKey: MicMuteKey.owed)
+    }
+
+    private func store(_ states: [String: SavedInputState], forKey key: String) {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        guard let data = try? encoder.encode(states), defaults.data(forKey: key) != data else { return }
+        defaults.set(data, forKey: key)
     }
 }
