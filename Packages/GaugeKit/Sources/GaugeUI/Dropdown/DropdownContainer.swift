@@ -62,8 +62,10 @@ public struct DropdownContainer<Header: View, Content: View>: View {
     /// The dropdown; in a summary (`\.isDropdownSummary`) only its tiles, without the header.
     @ViewBuilder public var body: some View {
         if isSummary {
-            // Inside another dropdown, which insets it already.
+            // Inside another dropdown, which insets it already. The header isn't drawn, but stays
+            // behind the tiles so its ``DropdownHeadlineKey`` reading reaches the Combined dropdown.
             VStack(spacing: 8) { content }
+                .background { header.hidden().accessibilityHidden(true) }
         } else {
             dropdown
         }

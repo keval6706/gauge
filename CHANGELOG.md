@@ -10,6 +10,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - The website is rebuilt with Astro and Tailwind CSS in a clean, light style. The home page shows Gauge's real dropdowns. The Features page has screenshots and covers Sound and the App Switcher. Pages still read the README, CHANGELOG and policy docs, so they stay current.
 
+## [1.6.3] - 2026-12-18
+
+### Fixed
+
+- The Combined dropdown shows each module's reading beside its name, the same one its own dropdown and the menu bar show. Before, it showed only the module's first tile, so Memory read 56% in the menu bar but its Pressure tile said 16%, which looked like a contradiction.
+
 ## [1.6.2] - 2026-12-18
 
 ### Fixed
@@ -289,7 +295,8 @@ The first stable release. It has everything in the 1.0.0 betas below.
 - Temperature unit (Celsius or Fahrenheit) in Settings → General.
 - Added: Sparkle 2.10.1 update checks with consent on second launch; Settings → General → Updates; release workflow producing an unsigned .dmg and an EdDSA-signed appcast.
 
-[Unreleased]: https://github.com/kevalgangani/gauge/compare/v1.6.2...HEAD
+[Unreleased]: https://github.com/kevalgangani/gauge/compare/v1.6.3...HEAD
+[1.6.3]: https://github.com/kevalgangani/gauge/compare/v1.6.2...v1.6.3
 [1.6.2]: https://github.com/kevalgangani/gauge/compare/v1.6.1...v1.6.2
 [1.6.1]: https://github.com/kevalgangani/gauge/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/kevalgangani/gauge/compare/v1.5.1...v1.6.0
