@@ -1,0 +1,108 @@
+---
+// Every page: the head with its SEO tags and structured data, the header and the footer.
+import '../styles/global.css';
+import { FOOTER_EXTRA, NAV, REPO_URL, SITE_NAME } from '../lib/docs.mjs';
+
+interface Props {
+  /** The full <title>, written for search results. */
+  title: string;
+  /** The meta description, 70 to 160 characters. */
+  description: string;
+  /** The page's path under the site, '' for home, 'features/' and so on. */
+  path: string;
+  /** Extra schema.org nodes for this page's @graph. */
+  schema?: Record<string, unknown>[];
+  /** Breadcrumb label; leave out on the home page. */
+  crumb?: string;
+  noindex?: boolean;
+}
+
+const { title, description, path, schema = [], crumb, noindex = false } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const siteUrl = new URL(base, Astro.site).href;
+const url = new URL(path, siteUrl).href;
+const ogImage = new URL('assets/og-image.jpg', siteUrl).href;
+const href = (p: string) => `${base}${p}`;
+
+const graph = [...schema];
+if (crumb) {
+  graph.push({
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: SITE_NAME, item: siteUrl },
+      { '@type': 'ListItem', position: 2, name: crumb, item: url },
+    ],
+  });
+}
+const jsonLd = graph.length ? JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }).replace(/</g, '\\u003c') : null;
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{title}</title>
+  <meta name="description" content={description}>
+  {noindex ? <meta name="robots" content="noindex"> : <link rel="canonical" href={url}>}
+  {!noindex && <meta name="robots" content="index, follow, max-image-preview:large">}
+  <meta name="author" content="Keval G">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="color-scheme" content="dark">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content={SITE_NAME}>
+  <meta property="og:url" content={url}>
+  <meta property="og:title" content={title}>
+  <meta property="og:description" content={description}>
+  <meta property="og:image" content={ogImage}>
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta property="og:image:alt" content="The Gauge logo with the tagline: Your Mac, at a glance.">
+  <meta property="og:locale" content="en_US">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content={title}>
+  <meta name="twitter:description" content={description}>
+  <meta name="twitter:image" content={ogImage}>
+  <link rel="icon" href={href('favicon.svg')} type="image/svg+xml">
+  <link rel="icon" href={href('favicon.ico')} sizes="32x32">
+  <link rel="apple-touch-icon" href={href('apple-touch-icon.png')}>
+  <link rel="sitemap" href={href('sitemap-index.xml')}>
+  {jsonLd && <script type="application/ld+json" set:html={jsonLd} />}
+</head>
+<body class="min-h-screen">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="sticky top-0 z-40 border-b border-black/[.06] bg-white/80 backdrop-blur-xl backdrop-saturate-150">
+    <div class="mx-auto flex h-12 max-w-[1024px] items-center justify-between gap-6 px-5">
+      <a href={base} class="flex items-center gap-2 text-[15px] font-semibold text-ink no-underline">
+        <img src={href('assets/gauge-icon-macos-256.png')} width="22" height="22" alt="">{SITE_NAME}
+      </a>
+      <nav aria-label="Main">
+        <ul class="flex flex-wrap items-center justify-end gap-x-6 gap-y-1 text-[12px]">
+          {NAV.map((item) => (
+            <li class={item.path === 'changelog/' ? 'hidden sm:block' : ''}>
+              <a href={href(item.path)} aria-current={item.path === path ? 'page' : undefined} class="text-ink/80 no-underline hover:text-ink aria-[current=page]:text-ink">{item.label}</a>
+            </li>
+          ))}
+          <li class="hidden md:block"><a href={REPO_URL} class="text-ink/80 no-underline hover:text-ink">GitHub</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <slot />
+
+  <footer class="bg-raised">
+    <div class="mx-auto flex max-w-[1024px] flex-col gap-4 px-5 py-8 text-[12px] text-muted">
+      <nav aria-label="Pages" class="flex flex-wrap gap-x-5 gap-y-2">
+        <a href={base} class="text-muted no-underline hover:text-ink hover:underline">Home</a>
+        {[...NAV, ...FOOTER_EXTRA].map((item) => <a href={href(item.path)} class="text-muted no-underline hover:text-ink hover:underline">{item.label}</a>)}
+      </nav>
+      <nav aria-label="Project" class="flex flex-wrap gap-x-5 gap-y-2">
+        <a href={REPO_URL} class="text-muted no-underline hover:text-ink hover:underline">Source on GitHub</a>
+        <a href={`${REPO_URL}/issues`} class="text-muted no-underline hover:text-ink hover:underline">Report a problem</a>
+        <a href={`${REPO_URL}/releases`} class="text-muted no-underline hover:text-ink hover:underline">Releases</a>
+      </nav>
+      <p class="m-0">Gauge is free software under the <a href={`${REPO_URL}/blob/main/LICENSE`} class="text-muted underline hover:text-ink">MIT licence</a>.</p>
+    </div>
+  </footer>
+</body>
+</html>

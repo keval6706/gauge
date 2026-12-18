@@ -1,5 +1,5 @@
-# Builds the website from site/ and the repository docs (README, CHANGELOG, SECURITY,
-# ACCESSIBILITY, CONTRIBUTING) with scripts/site/build.mjs, and publishes it to GitHub Pages
+# Builds the website (an Astro project in site/ that reads the repository docs: README,
+# CHANGELOG, SECURITY, ACCESSIBILITY, CONTRIBUTING) and publishes it to GitHub Pages
 # (https://kevalgangani.github.io/gauge/) when any of them changes on main. Pull requests that
 # touch them get the build and its tests (including the broken-link check), without deploying.
 #
@@ -11,7 +11,6 @@ on:
     branches: [main]
     paths: &paths
       - 'site/**'
-      - 'scripts/site/**'
       - 'README.md'
       - 'CHANGELOG.md'
       - 'SECURITY.md'
@@ -38,24 +37,27 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Full history, so each sitemap entry gets the real last-change date of its sources.
-          fetch-depth: 0
           persist-credentials: false
+      # The pnpm version comes from site/package.json's packageManager field.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: site/package.json
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: scripts/site/package-lock.json
-      - run: npm ci --prefix scripts/site
-      - run: npm test --prefix scripts/site
+          cache: pnpm
+          cache-dependency-path: site/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile --dir site
       - name: Build site
-        run: node scripts/site/build.mjs
+        run: pnpm --dir site build
+      - name: Test site
+        run: pnpm --dir site test
       - if: github.event_name != 'pull_request'
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
-          path: _site
+          path: site/dist
 
   deploy:
     if: github.event_name != 'pull_request'

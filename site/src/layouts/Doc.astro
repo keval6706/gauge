@@ -1,0 +1,40 @@
+---
+// A text page: a masthead, an optional "On this page" list, and Markdown rendered from a repo doc.
+import Base from './Base.astro';
+
+interface Props {
+  title: string;
+  description: string;
+  path: string;
+  heading: string;
+  lede: string;
+  /** Rendered HTML from src/lib/docs.mjs; leave out to use the slot. */
+  html?: string;
+  /** h2 headings for the contents list; none hides it. */
+  headings?: { id: string; html: string }[];
+  schema?: Record<string, unknown>[];
+  noindex?: boolean;
+}
+
+const { title, description, path, heading, lede, html, headings = [], schema, noindex = false } = Astro.props;
+const toc = headings.map((h) => ({ id: h.id, html: h.html.replace(/<\/?a\b[^>]*>/g, '') }));
+---
+<Base title={title} description={description} path={path} crumb={noindex ? undefined : heading} schema={schema} noindex={noindex}>
+  <div class="mx-auto max-w-[1024px] px-5 pt-16 pb-6">
+    <h1 class="m-0 text-[40px] leading-[1.1] font-semibold tracking-[-0.015em] sm:text-[56px]">{heading}</h1>
+    <p class="mt-4 max-w-2xl text-[21px] leading-[1.38] text-muted">{lede}</p>
+  </div>
+  <main id="main" class:list={['mx-auto max-w-[1024px] px-5 pt-6 pb-24', toc.length > 0 && 'lg:grid lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-14']}>
+    {toc.length > 0 && (
+      <nav aria-labelledby="toc-title" class="mb-8 text-[14.5px] lg:sticky lg:top-20 lg:self-start">
+        <h2 id="toc-title" class="mb-2 text-[13px] font-semibold text-faint">On this page</h2>
+        <ol class="border-l border-line">
+          {toc.map((h) => <li><a href={`#${h.id}`} class="block py-1 pl-3.5 text-muted no-underline hover:text-ink" set:html={h.html} /></li>)}
+        </ol>
+      </nav>
+    )}
+    <div class="doc max-w-[46rem]">
+      {html ? <Fragment set:html={html} /> : <slot />}
+    </div>
+  </main>
+</Base>
