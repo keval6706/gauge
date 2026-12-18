@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
-- The website is rebuilt with Astro and Tailwind CSS, with glass buttons, cards and questions. The home page shows Gauge's real dropdowns. The Features page has screenshots and covers Sound and the App Switcher. Pages still read the README, CHANGELOG and policy docs, so they stay current.
+- The website is rebuilt with Astro and Tailwind CSS in a clean, light style. The home page shows Gauge's real dropdowns. The Features page has screenshots and covers Sound and the App Switcher. Pages still read the README, CHANGELOG and policy docs, so they stay current.
 
 ## [1.6.2] - 2026-12-18
 

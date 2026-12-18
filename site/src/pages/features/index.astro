@@ -70,10 +70,10 @@ const headings = groups.map((g) => ({ id: g.id, html: g.title }));
     <section>
       <h2 id={g.id}>{g.title} <a class="anchor" href={`#${g.id}`} aria-label="Link to this section">#</a></h2>
       <div class:list={['not-prose', g.shot && !g.wide && 'sm:grid sm:grid-cols-[minmax(0,1fr)_260px] sm:items-start sm:gap-8']}>
-        <ul class="list-disc space-y-2 pl-5 text-[17px] leading-relaxed text-[#d4d8e0] marker:text-faint">
+        <ul class="list-disc space-y-2 pl-5 text-[17px] leading-relaxed text-ink marker:text-faint">
           {g.points.map((p) => <li>{p}</li>)}
         </ul>
-        {g.shot && <Image src={g.shot} alt={g.alt} widths={g.wide ? [780, 1560] : [260, 520]} sizes={g.wide ? '(min-width: 900px) 736px, 100vw' : '260px'} loading="lazy" class:list={['mt-6 h-auto sm:mt-0', g.wide ? 'w-full rounded-xl border border-[#2c323d] sm:mt-6' : 'mx-auto w-[260px]']} />}
+        {g.shot && <Image src={g.shot} alt={g.alt} widths={g.wide ? [780, 1560] : [260, 520]} sizes={g.wide ? '(min-width: 900px) 736px, 100vw' : '260px'} loading="lazy" class:list={['mt-6 h-auto sm:mt-0', g.wide ? 'w-full rounded-2xl sm:mt-6' : 'mx-auto w-[260px]']} />}
       </div>
     </section>
   ))}

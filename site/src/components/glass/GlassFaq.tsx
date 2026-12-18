@@ -5,7 +5,7 @@ type Props = { items: { q: string; a: string }[] };
 
 export default function GlassFaq({ items }: Props) {
   return (
-    <GlassAccordion variant="tiles" tint={0.45} className="w-full text-white">
+    <GlassAccordion variant="tiles" className="w-full text-ink">
       {items.map((item, i) => (
         <GlassAccordionItem key={item.q} value={`q${i}`}>
           <GlassAccordionTrigger>{item.q}</GlassAccordionTrigger>

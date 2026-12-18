@@ -20,13 +20,13 @@ const { title, description, path, heading, lede, html, headings = [], schema, no
 const toc = headings.map((h) => ({ id: h.id, html: h.html.replace(/<\/?a\b[^>]*>/g, '') }));
 ---
 <Base title={title} description={description} path={path} crumb={noindex ? undefined : heading} schema={schema} noindex={noindex}>
-  <div class="mx-auto max-w-[1200px] px-6 pt-14 pb-6 sm:px-8">
-    <h1 class="m-0 text-5xl font-extrabold tracking-[-0.035em] sm:text-6xl">{heading}</h1>
-    <p class="mt-4 max-w-2xl text-xl text-muted">{lede}</p>
+  <div class="mx-auto max-w-[1024px] px-5 pt-16 pb-6">
+    <h1 class="m-0 text-[40px] leading-[1.1] font-semibold tracking-[-0.015em] sm:text-[56px]">{heading}</h1>
+    <p class="mt-4 max-w-2xl text-[21px] leading-[1.38] text-muted">{lede}</p>
   </div>
-  <main id="main" class:list={['mx-auto max-w-[1200px] px-6 pt-6 pb-24 sm:px-8', toc.length > 0 && 'lg:grid lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-14']}>
+  <main id="main" class:list={['mx-auto max-w-[1024px] px-5 pt-6 pb-24', toc.length > 0 && 'lg:grid lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-14']}>
     {toc.length > 0 && (
-      <nav aria-labelledby="toc-title" class="mb-8 text-[14.5px] lg:sticky lg:top-6 lg:self-start">
+      <nav aria-labelledby="toc-title" class="mb-8 text-[14.5px] lg:sticky lg:top-20 lg:self-start">
         <h2 id="toc-title" class="mb-2 text-[13px] font-semibold text-faint">On this page</h2>
         <ol class="border-l border-line">
           {toc.map((h) => <li><a href={`#${h.id}`} class="block py-1 pl-3.5 text-muted no-underline hover:text-ink" set:html={h.html} /></li>)}
