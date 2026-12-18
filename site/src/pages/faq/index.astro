@@ -1,0 +1,21 @@
+---
+import Doc from '../../layouts/Doc.astro';
+import { FAQ, REPO_URL } from '../../lib/docs.mjs';
+const schema = [{ '@type': 'FAQPage', mainEntity: FAQ.map(({ q, a }) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) }];
+---
+<Doc
+  title="Gauge FAQ: Free Mac Menu Bar System Monitor"
+  description="Answers about Gauge: is it free, which Macs it supports, CPU temperature and fan speed on Apple Silicon, app volume, privacy, history, updates and VoiceOver."
+  path="faq/"
+  heading="Frequently asked questions"
+  lede="Quick answers about Gauge, the free menu bar system monitor for Mac."
+  schema={schema}
+>
+  {FAQ.map((f) => (
+    <details>
+      <summary>{f.q}</summary>
+      <p>{f.a}</p>
+    </details>
+  ))}
+  <p>Something else? <a href={`${REPO_URL}/issues`}>Open an issue on GitHub</a>.</p>
+</Doc>

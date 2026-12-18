@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- The website is rebuilt with Astro and Tailwind CSS. The home page has a live, clickable demo of Gauge: a menu bar with moving readings, every dropdown, and a Settings window that turns modules on or off and changes their style. The Features page has screenshots and covers Sound and the App Switcher. Pages still read the README, CHANGELOG and policy docs, so they stay current.
+
 ## [1.6.2] - 2026-12-18
 
 ### Fixed

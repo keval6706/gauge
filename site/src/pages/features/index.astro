@@ -1,0 +1,84 @@
+---
+import { Image } from 'astro:assets';
+import Doc from '../../layouts/Doc.astro';
+import cpuShot from '../../assets/dropdown-cpu.png';
+import memoryShot from '../../assets/dropdown-memory.png';
+import tempShot from '../../assets/dropdown-temperature.png';
+import generalShot from '../../assets/settings-general.png';
+import switcherShot from '../../assets/settings-app-switcher.png';
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const groups = [
+  {
+    id: 'menu-bar', title: 'Menu bar items and dropdowns',
+    points: [
+      'One menu bar item per reading. Turn each module on or off, and give a module several items.',
+      'Six styles for each item: symbol and value, label and value, graph, histogram, ring or bar.',
+      'A warning threshold turns an item red. Drag items into the order you want, and add spacers.',
+      'Click an item for its dropdown: live graphs, detail tiles and, under the pointer, up to 30 days of history.',
+      'A hotkey can open any dropdown, and Pause Monitoring stops every reading at once.',
+    ],
+  },
+  {
+    id: 'cpu', title: 'CPU usage monitor', shot: cpuShot, alt: 'The CPU dropdown: load history, GPU, load average and per-core bars',
+    points: ['Total load with a user and system history.', 'Per-core bars, grouped as Performance and Efficiency.', 'GPU use, the 1, 5 and 15 minute load averages and uptime.', 'The processes using the most CPU.'],
+  },
+  {
+    id: 'memory', title: 'Memory and memory pressure', shot: memoryShot, alt: 'The Memory dropdown: pressure graph, breakdown, swap and top processes',
+    points: ['Memory used and a pressure graph.', 'The App, Wired and Compressed breakdown, and swap used.', 'Page-ins and page-outs per second.', 'The processes using the most memory.'],
+  },
+  {
+    id: 'temperature', title: 'Temperature sensors and fan speed', shot: tempShot, alt: 'The Temperature dropdown: hottest sensor and grouped temperatures',
+    points: ['The hottest CPU, GPU or SoC temperature and the fastest fan.', 'Temperatures grouped by part, with every sensor a click away.', 'Celsius or Fahrenheit.'],
+  },
+  {
+    id: 'network', title: 'Network speed monitor',
+    points: ['Download and upload rates with history.', 'Each Wi-Fi and Ethernet adapter, local addresses, routers and DNS, and VPN status.', 'The apps moving the most data.', 'An optional public IP lookup with location, provider and a country flag. Only the optional Wi-Fi network name needs Location permission.'],
+  },
+  {
+    id: 'disk', title: 'Disk usage and activity',
+    points: ['How full each disk is, with read and write rates.', 'Network, removable and unmounted volumes in their own sections.', 'Any volume can have its own menu bar item. Off by default.'],
+  },
+  {
+    id: 'battery', title: 'Battery health',
+    points: ['Charge, time remaining, health, cycle count and power details.', 'AirPods, Magic Mouse, Magic Keyboard and Magic Trackpad batteries, each with its own item if you want one.'],
+  },
+  {
+    id: 'sound', title: 'Sound: outputs, app volume and Mic Mute',
+    points: ["Switch outputs and inputs, and set each app's volume from 0% to 200% or send it to another output.", 'Priority lists for speakers and microphones.', 'Finer volume key steps and a volume slider for monitor speakers.', 'Mic Mute silences every microphone, with an on-screen indicator.'],
+  },
+  {
+    id: 'app-switcher', title: 'App Switcher', shot: switcherShot, wide: true, alt: 'Gauge Settings, App Switcher page: layouts and options',
+    points: ['An optional replacement for ⌘Tab: window previews, large icons or a simple list.', 'Type to filter. Press W to close a window, Q to quit its app.', "macOS's own switcher comes back whenever Gauge's is off."],
+  },
+  {
+    id: 'settings', title: 'Settings like System Settings', shot: generalShot, wide: true, alt: 'Gauge Settings, General page: launch at login, menu bar order and update frequency',
+    points: ['A page per module with a switch in the sidebar.', 'Launch at login, update frequency, units and history in General.', 'Light and Dark mode, accent colour, Reduce Transparency, Increase Contrast and VoiceOver come from macOS.'],
+  },
+];
+const headings = groups.map((g) => ({ id: g.id, html: g.title }));
+---
+<Doc
+  title="Gauge Features: CPU, Temperature and Network in Your Menu Bar"
+  description="Gauge features: CPU, memory pressure, CPU and GPU temperature, fan speed, network speed, disk, battery, per-app volume and an App Switcher for the Mac menu bar."
+  path="features/"
+  heading="Features"
+  lede="Everything Gauge shows in your menu bar, from CPU load to app volume."
+  headings={headings}
+>
+  {groups.map((g) => (
+    <section>
+      <h2 id={g.id}>{g.title} <a class="anchor" href={`#${g.id}`} aria-label="Link to this section">#</a></h2>
+      <div class:list={['not-prose', g.shot && !g.wide && 'sm:grid sm:grid-cols-[minmax(0,1fr)_260px] sm:items-start sm:gap-8']}>
+        <ul class="list-disc space-y-2 pl-5 text-[17px] leading-relaxed text-[#d4d8e0] marker:text-faint">
+          {g.points.map((p) => <li>{p}</li>)}
+        </ul>
+        {g.shot && <Image src={g.shot} alt={g.alt} widths={g.wide ? [780, 1560] : [260, 520]} sizes={g.wide ? '(min-width: 900px) 736px, 100vw' : '260px'} loading="lazy" class:list={['mt-6 h-auto sm:mt-0', g.wide ? 'w-full rounded-xl border border-[#2c323d] sm:mt-6' : 'mx-auto w-[260px]']} />}
+      </div>
+    </section>
+  ))}
+  <section>
+    <h2 id="get-gauge">Get Gauge <a class="anchor" href="#get-gauge" aria-label="Link to this section">#</a></h2>
+    <p>Gauge is free. <a href={`${base}download/`}>Download it</a> for any Apple Silicon Mac with macOS 14 Sonoma or later, or read <a href={`${base}privacy/`}>how it handles your data</a>.</p>
+  </section>
+</Doc>

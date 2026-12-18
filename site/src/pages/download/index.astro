@@ -1,0 +1,17 @@
+---
+import Doc from '../../layouts/Doc.astro';
+import { REPO_URL, downloadPage, latestRelease } from '../../lib/docs.mjs';
+const page = downloadPage();
+const version = latestRelease()?.version ?? '';
+---
+<Doc
+  title="Download Gauge: Free Menu Bar System Monitor for Mac"
+  description="Download Gauge, the free menu bar system monitor for Mac. Signed and notarized, for Apple Silicon and macOS 14 Sonoma or later. Or build it from source."
+  path="download/"
+  heading="Download Gauge for Mac"
+  lede="Free for Apple Silicon Macs running macOS 14 Sonoma or later."
+  headings={page.headings}
+>
+  <p><a class="btn btn-light not-prose" href={`${REPO_URL}/releases/latest`}>Download Gauge {version}</a></p>
+  <Fragment set:html={page.html} />
+</Doc>

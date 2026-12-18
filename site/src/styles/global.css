@@ -1,0 +1,54 @@
+@import "tailwindcss";
+@plugin "@tailwindcss/typography";
+
+/* Gauge's palette: a graphite ground, and the colours Gauge's own charts use for each module. */
+@theme {
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --color-ground: #0f1217;
+  --color-raised: #161a21;
+  --color-sunk: #12151b;
+  --color-line: #242a34;
+  --color-ink: #eef1f5;
+  --color-muted: #9aa3b2;
+  --color-faint: #7d8696;
+  --color-link: #8fbaff;
+  --color-cpu: #ff6b6e;
+  --color-memory: #f5c542;
+  --color-sensors: #ff9a3c;
+  --color-network: #b07cff;
+  --color-disk: #2fd6c2;
+  --color-battery: #4cd98a;
+  --color-sound: #4d9bff;
+  --color-combined: #a3acba;
+}
+
+@layer base {
+  html { color-scheme: dark; -webkit-text-size-adjust: 100%; }
+  body { @apply bg-ground text-ink font-sans antialiased; }
+  :focus-visible { outline: 3px solid #6ea8ff; outline-offset: 2px; }
+  @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+}
+
+@layer components {
+  .btn { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-6 text-base font-semibold no-underline transition-colors; }
+  .btn-light { @apply bg-ink text-ground hover:bg-white; }
+  .btn-outline { @apply border border-[#39404c] text-ink hover:border-muted; }
+  .skip { @apply absolute -left-[999px] top-4 z-50 rounded-lg bg-ink px-3 py-2 text-ground focus:left-4; }
+
+  /* Doc pages: README, CHANGELOG and policy text rendered from Markdown. */
+  .doc { @apply prose prose-invert max-w-none prose-headings:tracking-tight prose-h2:mt-12 prose-h2:text-3xl prose-a:text-link prose-code:before:content-none prose-code:after:content-none prose-pre:border prose-pre:border-line prose-pre:bg-raised; }
+  .doc h2, .doc h3 { scroll-margin-top: 1.5rem; }
+  .doc .anchor { @apply ml-1 font-normal text-faint no-underline opacity-0; }
+  .doc h2:hover .anchor, .doc h3:hover .anchor, .doc .anchor:focus { @apply opacity-100; }
+  .doc :not(pre) > code { @apply rounded-md border border-line bg-raised px-1.5 py-0.5 text-[0.86em] font-normal; }
+  .doc details { @apply my-3 rounded-xl border border-line bg-raised px-5 py-4; }
+  .doc summary { @apply cursor-pointer font-semibold; }
+  .doc .table-wrap { @apply overflow-x-auto; }
+  .doc .release-meta { @apply -mt-2 text-sm text-faint; }
+}
+
+/* The live demo's dropdown and Settings window open with a short drop; none under Reduce Motion. */
+@keyframes demo-pop { from { opacity: 0; transform: translateY(-6px); } }
+.demo-pop { animation: demo-pop .22s cubic-bezier(.2, .8, .2, 1) both; }
+@media (prefers-reduced-motion: reduce) { .demo-pop { animation: none; } }

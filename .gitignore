@@ -5,8 +5,6 @@ DerivedData/
 xcuserdata/
 .swiftpm/
 .DS_Store
-_site/
-scripts/site/node_modules/
 
 # Signing material: never commit these (see docs/RELEASING.md).
 *.p12

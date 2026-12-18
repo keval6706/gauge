@@ -27,7 +27,7 @@ export function createRenderer(options) {
     const marked = new Marked({ gfm: true });
     marked.use({
       renderer: {
-        html: ({ text }) => escapeHtml(text),
+        html: ({ text }) => safeHtml(text),
         heading({ tokens, depth, text }) {
           const level = Math.min(6, Math.max(2, depth + headingShift));
           const anchorId = uniqueId(slugify(text));
@@ -65,6 +65,18 @@ export function createRenderer(options) {
     /** Every heading rendered so far, as { level, id, html }. */
     headings: () => [...collected],
   };
+}
+
+/**
+ * Raw HTML in the docs is escaped, except a few attribute-free tags GitHub renders and the
+ * README uses for collapsible sections (`<details>`, `<summary>`, `<b>`, `<br>`).
+ */
+const ALLOWED_TAG = /^<\/?(details|summary|b|strong|br)\s*\/?>$/i;
+export function safeHtml(text) {
+  return String(text)
+    .split(/(<[^>]*>)/)
+    .map((part) => (part.startsWith('<') && ALLOWED_TAG.test(part) ? part.toLowerCase() : escapeHtml(part)))
+    .join('');
 }
 
 export function headingHtml(level, id, innerHtml) {
