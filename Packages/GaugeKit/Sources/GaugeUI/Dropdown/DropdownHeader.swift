@@ -84,6 +84,15 @@ public struct DropdownHeader: View {
             Spacer(minLength: 8)
             valueView
         }
+        .preference(key: DropdownHeadlineKey.self, value: headline)
+    }
+
+    /// The headline reading the Combined dropdown shows beside the module's name.
+    var headline: DropdownHeadline? {
+        switch values {
+        case .single(let value, let unit, _): DropdownHeadline.single(value: value, unit: unit)
+        case .stacked(let rows): DropdownHeadline.stacked(rows)
+        }
     }
 
     @ViewBuilder private var valueView: some View {
