@@ -5,53 +5,164 @@
 </picture>
 </p>
 
-Gauge is a free, open-source menu bar system monitor for macOS, written in Swift 6. It is built for Apple Silicon Macs running macOS 14 (Sonoma) or later.
+<p align="center">
+  <a href="https://github.com/kevalgangani/gauge/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/kevalgangani/gauge?label=release&color=4c6ef5"></a>
+  <a href="https://github.com/kevalgangani/gauge/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/kevalgangani/gauge/total?color=4c6ef5"></a>
+  <a href="https://github.com/kevalgangani/gauge/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/kevalgangani/gauge/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/kevalgangani/gauge/actions/workflows/codeql.yml"><img alt="CodeQL" src="https://github.com/kevalgangani/gauge/actions/workflows/codeql.yml/badge.svg"></a>
+  <br>
+  <img alt="macOS 14 or later" src="https://img.shields.io/badge/macOS-14%2B-111?logo=apple&logoColor=white">
+  <img alt="Apple Silicon" src="https://img.shields.io/badge/Apple%20Silicon-only-111">
+  <img alt="Swift 6" src="https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white">
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/github/license/kevalgangani/gauge?color=2f9e44"></a>
+</p>
 
-**Website:** [kevalgangani.github.io/gauge](https://kevalgangani.github.io/gauge/)
+<p align="center">
+  A free, open-source menu bar monitor for Apple Silicon Macs.<br>
+  CPU, memory, temperatures, network, disks, battery and sound, in native macOS controls, with no telemetry.
+</p>
 
-<!-- Screenshot: add docs/images/screenshot.png and reference it here. -->
-*Screenshot coming soon.*
+<p align="center">
+  <a href="https://github.com/kevalgangani/gauge/releases/latest"><b>Download the latest release</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://kevalgangani.github.io/gauge/">Website</a>
+  &nbsp;·&nbsp;
+  <a href="CHANGELOG.md">What's new</a>
+</p>
 
-## Features
+<br>
 
-- One menu bar item per statistic, each individually switchable in Settings, with a choice of five display styles (symbol and value, label and value, graph, ring or bar) and an optional red warning threshold.
-- A popover per item built from shared native parts: a header, a live history graph and detail tiles, fitted to its content.
-- **CPU:** total load, user/system history, per-core load and the top processes by CPU.
-- **Memory:** memory used, a pressure graph, the App/Wired/Compressed breakdown, swap used and the top processes by memory.
-- **Temperature and Fans:** the hottest CPU, GPU or SoC temperature and the fastest fan's speed, with grouped temperatures and every fan in the Sensors dropdown. Sensor names come from a table contributors extend per Mac model ([docs/SENSOR_LABELS.md](docs/SENSOR_LABELS.md)).
-- **Network:** download and upload rates, a history graph, each Wi-Fi and Ethernet adapter and this session's totals. The Wi-Fi network name is optional and is the only thing that asks for Location permission. Optionally, your public IPv4 and IPv6 addresses with their location and provider.
-- **Disk:** how full the startup disk is, read/write activity and every mounted volume. Off by default.
-- **Battery:** charge, time remaining, health, cycle count and power details, on Macs with a battery.
-- A System Settings–style window with a page per item: show or hide items, choose each item's style and warning, set the update interval (1, 2 or 5 seconds), the temperature unit (°C or °F) and launch at login, and choose whether to check for updates.
-- **Native Apple look:** Gauge uses standard SwiftUI and AppKit controls, SF Symbols, system fonts, semantic system colors and materials. macOS itself draws the Settings window, its sidebar and toolbar, like System Settings. Light and Dark mode, accent color and accessibility settings (including Reduce Transparency and Increase Contrast) come from the system.
+<table>
+  <tr>
+    <td align="center" valign="top" width="33%"><img src="docs/images/dropdown-cpu.png" alt="The CPU dropdown: load history, GPU, load average and per-core bars" width="260"><br><sub><b>CPU</b> · load, GPU, cores, uptime</sub></td>
+    <td align="center" valign="top" width="33%"><img src="docs/images/dropdown-memory.png" alt="The Memory dropdown: pressure graph, App, Wired and Compressed breakdown, swap and top processes" width="260"><br><sub><b>Memory</b> · pressure, breakdown, swap</sub></td>
+    <td align="center" valign="top" width="33%"><img src="docs/images/dropdown-temperature.png" alt="The Temperature dropdown: hottest sensor history and grouped temperatures" width="260"><br><sub><b>Temperature</b> · hottest sensor, groups, fans</sub></td>
+  </tr>
+</table>
 
-## Requirements
+## Highlights
 
-- Apple Silicon Mac (Intel is not supported)
-- macOS 14 Sonoma or later
-- To build from source: Xcode 26 or later (Xcode 27 is what CI and the maintainers use)
+<table>
+  <tr>
+    <td valign="top" width="50%"><b>One item per reading</b><br>Turn each module on or off, give it several menu bar items, and pick a style for each: symbol and value, label and value, graph, histogram, ring or bar. Items can turn red past a threshold you set.</td>
+    <td valign="top" width="50%"><b>Dropdowns that explain</b><br>Each item opens a dropdown with live graphs and detail tiles. Rest the pointer on a graph for up to 30 days of history.</td>
+  </tr>
+  <tr>
+    <td valign="top" width="50%"><b>Sound control</b><br>Switch outputs, set each app's volume from 0% to 200% or send it to another output, set device priority lists, and mute every microphone at once with Mic Mute.</td>
+    <td valign="top" width="50%"><b>App Switcher</b><br>An optional ⌘Tab replacement with window previews, large icons or a simple list. Type to filter, then press W to close a window or Q to quit its app.</td>
+  </tr>
+  <tr>
+    <td valign="top" width="50%"><b>Feels like macOS</b><br>Standard SwiftUI and AppKit controls, SF Symbols and system colors. Light and Dark mode, accent color, Reduce Transparency, Increase Contrast and VoiceOver all come from the system.</td>
+    <td valign="top" width="50%"><b>Private by default</b><br>No analytics and no crash reporting. History stays on your Mac. The only network requests are update checks and an optional public IP lookup, and both ask first.</td>
+  </tr>
+</table>
+
+## Modules
+
+<details open>
+<summary><b>CPU</b>: load, GPU, load average and top processes</summary>
+
+Total load with a user and system history, per-core bars grouped as Performance and Efficiency, GPU use, the 1, 5 and 15 minute load averages, uptime, and the busiest processes.
+</details>
+
+<details>
+<summary><b>Memory</b>: pressure, breakdown, swap and pages</summary>
+
+Memory used, a pressure graph, the App, Wired and Compressed breakdown, swap used, page-ins and page-outs per second, and the processes using the most memory.
+</details>
+
+<details>
+<summary><b>Sensors</b>: temperatures and fans</summary>
+
+The hottest CPU, GPU or SoC temperature and the fastest fan, with temperatures grouped by part. Sensor names come from a table that contributors extend for each Mac model ([docs/SENSOR_LABELS.md](docs/SENSOR_LABELS.md)).
+</details>
+
+<details>
+<summary><b>Network</b>: rates, addresses, VPN and the busiest apps</summary>
+
+Download and upload rates with history, each Wi-Fi and Ethernet adapter, local addresses, routers and DNS, VPN status, and the apps moving the most data. An optional public IPv4 and IPv6 lookup adds a location, a provider and a country flag. Only the optional Wi-Fi network name needs Location permission.
+</details>
+
+<details>
+<summary><b>Disk</b>: space and activity for every volume</summary>
+
+How full each disk is, with read and write rates, and network, removable and unmounted volumes in their own sections. Any volume can have its own menu bar item. Off by default.
+</details>
+
+<details>
+<summary><b>Battery</b>: your Mac and your Bluetooth devices</summary>
+
+Charge, time remaining, health, cycle count and power details. AirPods, Magic Mouse, Magic Keyboard and Magic Trackpad batteries can each have their own menu bar item.
+</details>
+
+<details>
+<summary><b>Sound</b>: outputs, app volume and Mic Mute</summary>
+
+Output and input switching, per-app volume and output, priority lists for speakers and microphones, finer volume key steps, monitor speaker volume, lowering the volume when headphones disconnect, and Mic Mute with an on-screen indicator. Off until you turn it on.
+</details>
+
+<details>
+<summary><b>Combined</b>: several readings in one item</summary>
+
+Several readings side by side in a single menu bar item, to save room next to the notch.
+</details>
+
+## Settings
+
+Settings looks and works like System Settings, with one page per module.
+
+<table>
+  <tr>
+    <td align="center" valign="top" width="33%"><img src="docs/images/settings-general.png" alt="General settings: launch at login, menu bar order and update frequency"><br><sub><b>General</b> · order, refresh rate, units</sub></td>
+    <td align="center" valign="top" width="33%"><img src="docs/images/settings-cpu.png" alt="CPU settings: shown menu bar items and every available style"><br><sub><b>Menu bar items</b> · drag in a style</sub></td>
+    <td align="center" valign="top" width="33%"><img src="docs/images/settings-app-switcher.png" alt="App Switcher settings: layout, appearance delay, columns and preview size"><br><sub><b>App Switcher</b> · layouts and options</sub></td>
+  </tr>
+</table>
 
 ## Install
 
-1. Download the latest `Gauge-X.Y.Z.dmg` from [GitHub Releases](../../releases).
-2. Open the `.dmg` and drag **Gauge** into **Applications**.
-3. Open Gauge from Applications. Its icon appears in the menu bar.
+1. Download the latest `Gauge-X.Y.Z.dmg` from [Releases](https://github.com/kevalgangani/gauge/releases/latest).
+2. Open it and drag **Gauge** into **Applications**.
+3. Open Gauge. Choose your menu bar items in the Welcome window, and they appear in the menu bar.
 
-## Build in 3 steps
+Gauge keeps itself up to date with [Sparkle](https://sparkle-project.org). It asks on its second launch whether to check automatically.
 
-1. `git clone` this repository, then run `scripts/bootstrap.sh` (installs the optional lint tool through Homebrew; skip it if you only want to run the app).
-2. `open App/Gauge.xcodeproj`
-3. Choose the **Gauge** scheme and press **Run** (Cmd-R).
+| | Minimum |
+|---|---|
+| Mac | Apple Silicon (Intel isn't supported) |
+| macOS | 14 Sonoma or later |
+| To build | Xcode 26 or later (CI uses Xcode 27) |
 
-No tool other than Xcode is required to build and run. Tests run from the terminal with `swift test --package-path Packages/GaugeKit`.
+## Build from source
+
+```bash
+git clone https://github.com/kevalgangani/gauge.git
+cd gauge
+scripts/bootstrap.sh   # optional: installs the lint tools through Homebrew
+open App/Gauge.xcodeproj
+```
+
+Choose the **Gauge** scheme and press **Run** (⌘R). Xcode is the only tool you need to build and run.
+
+```bash
+swift test --package-path Packages/GaugeKit   # unit tests
+scripts/lint.sh                               # swift-format and SwiftLint
+```
+
+Every pull request runs the tests, an app build and lint on GitHub Actions. CodeQL scans the code too.
 
 ## Privacy
 
-Gauge has no telemetry: no analytics and no crash reporting. Your readings stay on your Mac. Logs go to the macOS unified log on your machine and are never uploaded.
+Gauge has **no telemetry**: no analytics and no crash reporting. Readings stay on your Mac, and logs go only to the macOS unified log on this Mac.
 
-Gauge keeps up to 30 days of readings for the items shown in the menu bar. They are stored in `~/Library/Application Support/<bundle id>/History.sqlite` on this Mac only, and are never uploaded or sent anywhere. History adds no network access. Settings → General → "Keep history" turns it off, which deletes the file (and its `-wal` and `-shm` files). "Clear History" replaces the file with an empty one at any time. If history is off, Gauge creates no file.
+<details>
+<summary><b>History stored on this Mac</b></summary>
 
-Gauge makes only two kinds of network request, and both need your consent:
+Gauge keeps up to 30 days of readings for the items shown in the menu bar, in `~/Library/Application Support/<bundle id>/History.sqlite`. It is never uploaded or sent anywhere, and history makes no network requests. Settings → General → "Keep history" turns it off, which deletes the file (and its `-wal` and `-shm` files). "Clear History" replaces the file with an empty one at any time. With history off, Gauge creates no file.
+</details>
+
+<details>
+<summary><b>The only network requests, both with your consent</b></summary>
 
 - **Update checks** by Sparkle: Gauge asks on its second launch whether to check automatically, and you can change it in Settings → General → Updates. A check downloads `appcast.xml` from GitHub and sends no system profile.
 - **Public address lookup**, off by default: with Settings → Network → "Show public IP address" on, Gauge asks the service chosen in Network Options for your public address, once over IPv4 and once over IPv6:
@@ -59,17 +170,20 @@ Gauge makes only two kinds of network request, and both need your consent:
   - [ipinfo.io](https://ipinfo.io) (`ipinfo.io` and `v6.ipinfo.io`, without a token);
   - or [ipify.org](https://www.ipify.org) (`api64.ipify.org`), which returns the address without a location.
 
-  It asks when the lookup is turned on, every 10 minutes after that, and shortly after your network changes, whether or not the dropdown is open, so the country flag stays current. It asks less often after failures, and not at all while Gauge is paused. It contacts nothing else. Each service sees your public address, as any website does; the requests send no User-Agent, cookie or other identifier.
+  It asks when the lookup is turned on, every 10 minutes after that, and shortly after your network changes, whether or not the dropdown is open, so the country flag stays current. After failures it asks less often, and it doesn't ask at all while Gauge is paused. It contacts nothing else. Each service sees your public address, as any website does. The requests send no User-Agent, cookie or other identifier.
+</details>
 
 ## Contributing
 
-Contributions are welcome, from sensor labels for your Mac model to whole new features. Start with [CONTRIBUTING.md](CONTRIBUTING.md), then see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/ADDING_A_FEATURE.md](docs/ADDING_A_FEATURE.md). Please follow the [Code of Conduct](CODE_OF_CONDUCT.md). Security issues go through [SECURITY.md](SECURITY.md).
+Contributions are welcome, from sensor labels for your Mac model to whole new features.
+
+- Start with [CONTRIBUTING.md](CONTRIBUTING.md), then read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/ADDING_A_FEATURE.md](docs/ADDING_A_FEATURE.md).
+- Please follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+- Report security issues as [SECURITY.md](SECURITY.md) describes. [ACCESSIBILITY.md](ACCESSIBILITY.md) covers VoiceOver, keyboard and display support.
 
 ## License
 
-[MIT](LICENSE)
-
-Gauge uses these open-source packages:
+Gauge is released under the [MIT License](LICENSE). It uses these open-source packages:
 
 - [Sparkle](https://github.com/sparkle-project/Sparkle) for update checks ([MIT-style licence](https://github.com/sparkle-project/Sparkle/blob/2.x/LICENSE)).
 - [KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts) by Sindre Sorhus for the dropdown hotkeys and their shortcut recorder ([MIT](https://github.com/sindresorhus/KeyboardShortcuts/blob/main/license)).
