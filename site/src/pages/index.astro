@@ -87,7 +87,7 @@ const schema = [
 
     <section aria-labelledby="demo-title" class="mx-auto mt-14 max-w-[1328px] px-4 sm:px-6">
       <h2 id="demo-title" class="sr-only">Try Gauge live</h2>
-      <LiveDemo client:load fallbackSrc={cpuShot.src} fallbackAlt="The Gauge CPU dropdown: load history, GPU, load average and per-core bars" />
+      <LiveDemo client:load version={version} fallbackSrc={cpuShot.src} fallbackAlt="The Gauge CPU dropdown: load history, GPU, load average and per-core bars" />
     </section>
 
     <section class="mt-20 border-y border-line bg-sunk">

@@ -1,56 +1,43 @@
 // "Try Gauge live": a Mac desktop with Gauge's menu bar, drawn in the browser.
-// Readings move every second (still under Reduce Motion), each item opens its dropdown,
-// and the Settings window turns modules on or off and changes their menu bar style.
-// The data is made up for the demo; the layout follows the app's real dropdowns.
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+// It follows the app: the same modules, items and six styles, each dropdown's tiles,
+// History beside the graphs, every Settings page, Combined, Mic Mute and the App Switcher.
+// The readings, processes, devices and windows are made up for the demo.
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { initialSim, last, step } from './demo/sim.js';
+import { ITEMS, MODULE_ORDER, initialInstances, newInstance, read } from './demo/items.js';
+import { ItemFace, Spacer } from './demo/menubar.jsx';
+import { APPS, CombinedBody, Dropdown, HistoryPopover, SECTIONS, SOUND_APPS, buildDropdown } from './demo/dropdowns.jsx';
+import { SettingsWindow } from './demo/settings.jsx';
+import { SwitcherPanel, buildEntries } from './demo/switcher.jsx';
+import { Glyph } from './demo/ui.jsx';
 
 const W = 1280;
 const H = 820;
+const WARN = '#ff453a';
 
-const ICON = {
-  cpu: 'M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3M6 6h12v12H6z',
-  mem: 'M3 7h18v10H3zM7 7v10M11 7v10M15 7v10',
-  temp: 'M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z',
-  net: 'M7 4v14M3 14l4 4 4-4M17 20V6M13 10l4-4 4 4',
-  bat: 'M2 8h16v8H2zM21 11v2',
-  snd: 'M11 5 6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7',
-};
-const META = {
-  cpu: { name: 'CPU', short: 'CPU', color: '#ff3b30', blurb: 'Processor load, cores and the busiest processes.', styles: ['value', 'label', 'graph', 'ring', 'bar'] },
-  mem: { name: 'Memory', short: 'MEM', color: '#34c759', blurb: 'Memory used, pressure and swap.', styles: ['value', 'label', 'graph', 'ring', 'bar'] },
-  temp: { name: 'Sensors', short: 'TEMP', color: '#ff9500', blurb: 'Temperatures and fans.', styles: ['value', 'label', 'graph'] },
-  net: { name: 'Network', short: 'NET', color: '#af52de', blurb: 'Upload and download speeds.', styles: ['value', 'label', 'graph'] },
-  bat: { name: 'Battery', short: 'BAT', color: '#30b0c7', blurb: 'Charge, health and power.', styles: ['value', 'ring', 'bar'] },
-  snd: { name: 'Sound', short: 'VOL', color: '#007aff', blurb: 'Outputs, app volume and Mic Mute.', styles: ['value', 'label', 'bar'] },
-};
-const ORDER = ['cpu', 'mem', 'temp', 'net', 'bat', 'snd'];
-const STYLE_LABEL = { value: 'Symbol and value', label: 'Label and value', graph: 'Graph', ring: 'Ring', bar: 'Bar' };
-const itemWidth = (k, st) => ({ value: k === 'net' ? 92 : 64, label: k === 'net' ? 88 : 60, graph: 92, ring: 34, bar: 30 })[st];
-
-const seed = (n, base, amp) => Array.from({ length: n }, (_, i) => Math.max(1, Math.min(99, base + Math.sin(i / 3) * amp + (i % 5) - 2)));
-const line = (a, w, h, max) => a.map((v, i) => `${i ? 'L' : 'M'}${((i * w) / (a.length - 1)).toFixed(1)} ${(h - 1 - (v / max) * (h - 4)).toFixed(1)}`).join(' ');
-const area = (a, w, h, max) => `${line(a, w, h, max)} L${w} ${h} L0 ${h} Z`;
-const walk = (v, lo, hi, step) => Math.max(lo, Math.min(hi, v + (Math.random() - 0.5) * step));
-const push = (a, v) => [...a.slice(1), v];
-const last = (a) => Math.round(a[a.length - 1]);
-
-function initialData() {
+function initialApp(version) {
   return {
-    cpu: seed(40, 14, 6), mem: seed(40, 78, 1), temp: seed(40, 46, 2), down: seed(40, 30, 18), up: seed(40, 8, 4),
-    cores: [6, 4, 5, 3, 4, 7, 5, 4, 3, 2, 38, 30, 22, 18],
+    version, unit: 'C', freq: 2, paused: false, launchAtLogin: true, autoUpdate: true,
+    history: { keep: true, cleared: false },
+    modulesOn: { ...Object.fromEntries(MODULE_ORDER.map((m) => [m, true])), combined: false, switcher: false },
+    instances: initialInstances(),
+    combined: { entries: ['cpu', 'memory', 'temperature'], modules: ['cpu', 'memory', 'temperature'] },
+    opts: {
+      cpuWarnOn: false, cpuWarn: 90, loadWarnOn: false, showCores: true, groupCores: true, topProcesses: 5,
+      memWarnOn: true, inactiveFree: false, memTopProcesses: 5,
+      tempWarnOn: true, tempWarn: 95, sensorGroups: {},
+      showOffAdapters: true, showSSID: false, bsdNames: false, netGraph: 'centred',
+      diskWarnOn: false, diskWarn: 90, purgeable: true, showRemovable: true,
+      batWarnOn: true, batWarn: 20, airpodsOne: true,
+      lowerOnUnplug: false, finerSteps: false, callsUnmute: true, hideSilent: false,
+    },
+    sound: { volume: 38, muted: false, output: 'mbp', micLevel: 72, micMute: false, input: 'mbp', apps: SOUND_APPS, page: null },
+    sections: Object.fromEntries(Object.entries(SECTIONS).map(([k, list]) => [k, list.map(([id, n]) => [id, n, true])])),
+    switcher: { layout: 'previews', delay: 100, size: 1, perApp: false, instant: false, minimized: true, windowless: true, replace: true },
+    session: { down: 1.31e6, up: 2.2e5 },
+    frontApp: 'Finder',
+    quit: false,
   };
-}
-
-function useReducedMotion() {
-  const [reduced, setReduced] = useState(false);
-  useEffect(() => {
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const sync = () => setReduced(mq.matches);
-    sync();
-    mq.addEventListener('change', sync);
-    return () => mq.removeEventListener('change', sync);
-  }, []);
-  return reduced;
 }
 
 function useScale(ref) {
@@ -63,240 +50,246 @@ function useScale(ref) {
   return scale;
 }
 
-const Icon = ({ d, size = 14, color = 'currentColor', width = 2.2 }) => (
-  <svg aria-hidden="true" viewBox="0 0 24 24" width={size} height={size} fill="none" stroke={color} stroke-width={width} stroke-linecap="round" stroke-linejoin="round"><path d={d} /></svg>
-);
-const Dot = ({ color }) => <span class="size-2 flex-none rounded-full" style={{ background: color }} />;
-
-function dropdowns(d, text, pct) {
-  const chart = (title, right, a, max, color) => ({ title, right, chart: { area: area(a, 280, 60, max), line: line(a, 280, 60, max), color } });
-  const rows = (...r) => r.map(([label, value, color, meter]) => ({ label, value, color, meter }));
-  return {
-    cpu: { title: 'CPU', sub: 'Apple M4 Max, 14 cores', big: text.cpu, tiles: [
-      { ...chart('LOAD', 'Last 40 s', d.cpu, 100, '#ff3b30'), rows: rows(['System', `${Math.round(pct.cpu * 0.4)}%`, '#ff3b30'], ['User', `${Math.round(pct.cpu * 0.6)}%`, '#007aff']) },
-      { title: 'CORES', right: '10 Performance, 4 Efficiency', bars: d.cores },
-      { title: 'TOP PROCESSES', right: '% CPU', rows: rows(['Safari', `${Math.round(pct.cpu * 0.35)}%`, '#007aff'], ['Xcode', `${Math.round(pct.cpu * 0.25)}%`, '#5ac8fa'], ['Music', '3%', '#ff2d55']) },
-    ] },
-    mem: { title: 'Memory', sub: '28.4 GB of 36 GB used', big: text.mem, tiles: [
-      chart('PRESSURE', 'Normal', d.mem.map((v) => v * 0.55), 100, '#34c759'),
-      { title: 'BREAKDOWN', rows: rows(['App', '9.6 GB', '#007aff', 34], ['Wired', '4.6 GB', '#ff9500', 16], ['Compressed', '14.2 GB', '#af52de', 50], ['Swap used', '769 MB', '#8e8e93']) },
-    ] },
-    temp: { title: 'Temperature', sub: 'Hottest: SoC sensor 5', big: text.temp, tiles: [
-      chart('HOTTEST', `${pct.temp}°C`, d.temp, 100, '#ff9500'),
-      { title: 'TEMPERATURES', rows: rows(['CPU, average of 10', `${pct.temp - 2}°C`, '#ff3b30'], ['GPU, average of 8', `${pct.temp - 6}°C`, '#af52de'], ['Storage', '33°C', '#8e8e93'], ['Battery', '31°C', '#30b0c7']) },
-    ] },
-    net: { title: 'Network', sub: 'Wi-Fi (en0)', big: text.net, tiles: [
-      chart('DOWNLOAD', text.net, d.down, 100, '#af52de'),
-      chart('UPLOAD', `${Math.round(last(d.up) * 10)} KB/s`, d.up, 100, '#ff9500'),
-      { title: 'BUSIEST APPS', right: 'Down', rows: rows(['Safari', `${(pct.net / 14).toFixed(1)} MB/s`, '#007aff'], ['Music', '640 KB/s', '#ff2d55']) },
-    ] },
-    bat: { title: 'Battery', sub: 'On power adapter, charging', big: text.bat, tiles: [
-      { title: 'CHARGE', right: '1 hr 05 min to full', rows: rows(['Charge', text.bat, '#34c759', pct.bat]) },
-      { title: 'HEALTH', rows: rows(['Maximum capacity', '96%', '#30b0c7'], ['Cycle count', '142', '#8e8e93'], ['AirPods Pro', '72%', '#007aff']) },
-    ] },
-    snd: { title: 'Sound', sub: 'MacBook Pro Speakers', big: text.snd, tiles: [
-      { title: 'OUTPUT', rows: rows(['Volume', text.snd, '#007aff', pct.snd], ['AirPods Pro', 'Bluetooth', '#8e8e93'], ['Studio Display', 'USB-C', '#8e8e93']) },
-      { title: 'APP VOLUME', right: '3 playing', rows: rows(['Music', '140%', '#ff2d55', 70], ['Safari', '65%', '#007aff', 32], ['Slack', 'Muted', '#8e8e93', 0]) },
-      { title: 'MICROPHONE', right: 'Mic Mute off', rows: rows(['MacBook Pro Microphone', '72%', '#34c759']) },
-    ] },
-  };
-}
-
-function MenuItem({ k, style, text, pct, spark, open, onToggle }) {
-  const showIcon = style === 'value' || style === 'graph';
-  return (
-    <button type="button" aria-label={`${META[k].name} ${text}`} aria-expanded={open ? 'true' : 'false'} onClick={onToggle}
-      class="inline-flex h-6 cursor-pointer items-center justify-center gap-[5px] rounded-[5px] px-[7px] text-[12.5px] font-semibold whitespace-nowrap text-white tabular-nums hover:bg-white/15"
-      style={{ width: `${itemWidth(k, style)}px`, background: open ? 'rgba(255,255,255,.22)' : undefined }}>
-      {showIcon && <Icon d={ICON[k]} />}
-      {style === 'label' && <span class="flex flex-col items-start gap-px leading-none"><span class="text-[8.5px] opacity-80">{META[k].short}</span><span>{text}</span></span>}
-      {style === 'graph' && <svg aria-hidden="true" viewBox="0 0 40 16" width="40" height="16"><path d={spark} fill="none" stroke="#fff" stroke-width="1.5" stroke-linejoin="round" /></svg>}
-      {style === 'ring' && (
-        <svg aria-hidden="true" viewBox="0 0 16 16" width="15" height="15">
-          <circle cx="8" cy="8" r="6" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="2.4" />
-          <circle cx="8" cy="8" r="6" fill="none" stroke="#fff" stroke-width="2.4" stroke-dasharray={`${((pct / 100) * 37.7).toFixed(1)} 40`} transform="rotate(-90 8 8)" />
-        </svg>
-      )}
-      {style === 'bar' && <span class="flex h-3.5 w-1.5 items-end overflow-hidden rounded-sm bg-white/30"><span class="w-full bg-white" style={{ height: `${Math.min(100, pct)}%` }} /></span>}
-      {showIcon && <span>{text}</span>}
-    </button>
-  );
-}
-
-function Dropdown({ dd, right, paused, onPause, onSettings }) {
-  return (
-    <div role="dialog" aria-label={`${dd.title} dropdown`} class="demo-pop absolute top-8 z-20 max-h-[770px] w-80 overflow-auto rounded-[13px] border border-black/10 bg-[#f6f7f9]/95 p-3 text-[#1d1d1f] shadow-[0_18px_50px_rgba(0,0,0,.35)] backdrop-blur-2xl" style={{ right: `${right}px` }}>
-      <div class="flex items-start justify-between px-1 pt-0.5 pb-2.5">
-        <div><div class="text-sm font-bold">{dd.title}</div><div class="text-[11.5px] text-[#5e6470]">{dd.sub}</div></div>
-        <div class="text-[27px] font-light tracking-tight tabular-nums">{dd.big}</div>
-      </div>
-      {dd.tiles.map((t) => (
-        <div key={t.title} class="mb-2 rounded-[10px] border border-black/5 bg-white/75 px-[11px] py-2.5">
-          <div class="mb-1.5 flex justify-between text-[10px] font-bold text-[#3a3f48]"><span>{t.title}</span><span class="font-medium text-[#6b717c]">{t.right}</span></div>
-          {t.chart && (
-            <svg aria-hidden="true" viewBox="0 0 280 60" width="100%" height="60" preserveAspectRatio="none" class="block">
-              <path d={t.chart.area} fill={`${t.chart.color}33`} />
-              <path d={t.chart.line} fill="none" stroke={t.chart.color} stroke-width="1.6" stroke-linejoin="round" />
-            </svg>
-          )}
-          {t.bars && (
-            <div class="flex h-[34px] items-end gap-[3px]">
-              {t.bars.map((v, i) => <div key={i} class="flex-1 rounded-sm" style={{ height: `${Math.max(6, v)}%`, background: i > 9 ? '#5ac8fa' : '#007aff' }} />)}
-            </div>
-          )}
-          {(t.rows ?? []).map((r) => (
-            <div key={r.label}>
-              <div class="flex items-center gap-[7px] py-[3px] text-[12.5px]"><Dot color={r.color} /><span class="min-w-0 flex-1 truncate">{r.label}</span><span class="text-[#3a3f48] tabular-nums">{r.value}</span></div>
-              {r.meter !== undefined && <div class="mt-px mb-1.5 h-[5px] rounded-full bg-black/10"><div class="h-[5px] rounded-full" style={{ width: `${Math.round(r.meter)}%`, background: r.color }} /></div>}
-            </div>
-          ))}
-        </div>
-      ))}
-      <div class="mt-1.5 border-t border-black/10 px-1 pt-1.5">
-        <button type="button" class="block w-full cursor-pointer py-1 text-left text-[13.5px] hover:text-[#0a6cff]" onClick={onPause}>{paused ? 'Resume Monitoring' : 'Pause Monitoring'}</button>
-        <button type="button" class="flex w-full cursor-pointer justify-between py-1 text-left text-[13.5px] hover:text-[#0a6cff]" onClick={onSettings}><span>Gauge Settings…</span><span class="text-[#6b717c]">⌘,</span></button>
-      </div>
-    </div>
-  );
-}
-
-function Settings({ mods, page, onPage, onToggle, onStyle, onClose }) {
-  const m = mods[page];
-  const chip = (c, n) => ({ width: `${n}px`, height: `${n}px`, borderRadius: `${n / 4}px`, background: c });
-  return (
-    <div role="dialog" aria-label="Gauge Settings" class="demo-pop absolute top-[120px] left-[200px] z-30 flex h-[470px] w-[700px] overflow-hidden rounded-xl border border-black/20 text-[#1d1d1f] shadow-[0_30px_80px_rgba(0,0,0,.45)]">
-      <div class="flex w-[210px] flex-col gap-0.5 bg-[#e8eaee]/95 px-2.5 py-3">
-        <div class="flex gap-2 px-1 pb-3.5 pt-0.5">
-          <button type="button" aria-label="Close Settings" onClick={onClose} class="size-3 cursor-pointer rounded-full bg-[#ff5f57]" />
-          <span class="size-3 rounded-full bg-[#d0d2d6]" /><span class="size-3 rounded-full bg-[#d0d2d6]" />
-        </div>
-        <div class="px-2 pb-1 text-[11px] font-semibold text-[#6b717c]">Modules</div>
-        {ORDER.map((k) => (
-          <button type="button" key={k} onClick={() => onPage(k)} aria-current={k === page ? 'page' : undefined}
-            class={`flex w-full cursor-pointer items-center gap-2 rounded-[7px] px-2 py-1.5 text-left text-[13.5px] font-medium ${k === page ? 'bg-[#0a6cff] text-white' : ''}`}>
-            <span class="flex flex-none items-center justify-center" style={chip(META[k].color, 20)}><Icon d={ICON[k]} size={12} color="#fff" width={2.6} /></span>
-            <span class="flex-1">{META[k].name}</span>
-            {!mods[k].on && <span class="text-[11px] opacity-70">Off</span>}
-          </button>
-        ))}
-      </div>
-      <div class="flex-1 overflow-auto bg-[#fbfbfc] px-6 py-[22px]">
-        <div class="mb-5 flex items-center gap-3">
-          <span class="flex flex-none items-center justify-center" style={chip(META[page].color, 40)}><Icon d={ICON[page]} size={22} color="#fff" /></span>
-          <div><div class="text-xl font-bold">{META[page].name}</div><div class="text-[12.5px] text-[#5e6470]">{META[page].blurb}</div></div>
-        </div>
-        <div class="mb-[18px] flex items-center justify-between rounded-[10px] border border-[#e3e5e9] bg-white px-3.5 py-3">
-          <span class="text-[13.5px]">Show in the menu bar</span>
-          <button type="button" role="switch" aria-checked={m.on ? 'true' : 'false'} aria-label={`Show ${META[page].name} in the menu bar`} onClick={onToggle}
-            class="relative h-[22px] w-[38px] flex-none cursor-pointer rounded-full transition-colors" style={{ background: m.on ? '#34c759' : '#d1d3d8' }}>
-            <span class="absolute top-0.5 size-[18px] rounded-full bg-white shadow transition-[left]" style={{ left: m.on ? '18px' : '2px' }} />
-          </button>
-        </div>
-        <div class="mb-2.5 text-[13px] font-bold">Menu bar style</div>
-        <div class="flex flex-wrap gap-2">
-          {META[page].styles.map((st) => (
-            <button type="button" key={st} aria-pressed={m.style === st ? 'true' : 'false'} onClick={() => onStyle(st)}
-              class={`min-h-9 cursor-pointer rounded-lg border px-3 py-2 text-[13px] font-medium ${m.style === st ? 'border-[#0a6cff] bg-[#0a6cff] text-white' : 'border-[#d8dbe1] bg-white'}`}>
-              {STYLE_LABEL[st]}
-            </button>
-          ))}
-        </div>
-        <p class="mt-[18px] text-[12.5px] leading-relaxed text-[#5e6470]">Changes apply to the menu bar at once. Open a reading to see its dropdown.</p>
-      </div>
-    </div>
-  );
-}
-
-export default function LiveDemo({ fallbackSrc, fallbackAlt }) {
+export default function LiveDemo({ fallbackSrc, fallbackAlt, version = '1.6.2' }) {
   const frame = useRef(null);
   const scale = useScale(frame);
-  const reduced = useReducedMotion();
-  const [data, setData] = useState(initialData);
-  const [open, setOpen] = useState('cpu');
-  const [settings, setSettings] = useState(false);
-  const [page, setPage] = useState('cpu');
-  const [paused, setPaused] = useState(false);
+  const [sim, setSim] = useState(initialSim);
+  const [app, setAppState] = useState(() => initialApp(version));
+  const [open, setOpen] = useState({ dd: 'cpu', x: null, uid: null });
+  const [settings, setSettings] = useState(null);
   const [touched, setTouched] = useState(false);
-  const [mods, setMods] = useState({
-    cpu: { on: true, style: 'graph' }, mem: { on: true, style: 'value' }, temp: { on: true, style: 'value' },
-    net: { on: true, style: 'label' }, bat: { on: true, style: 'ring' }, snd: { on: true, style: 'value' },
+  const [hist, setHist] = useState(null);
+  const [toast, setToast] = useState(null);
+  const [hud, setHud] = useState(null);
+  const [sw, setSw] = useState(null);
+  const timers = useRef({});
+  const itemRefs = useRef({});
+
+  const setApp = (patch) => setAppState((a) => ({ ...a, ...(typeof patch === 'function' ? patch(a) : patch) }));
+  const later = (name, fn, ms) => { clearTimeout(timers.current[name]); timers.current[name] = setTimeout(fn, ms); };
+  const say = (msg) => { setToast(msg); later('toast', () => setToast(null), 2600); };
+
+  // Readings move at the chosen update frequency, and stop while paused or after Quit.
+  useEffect(() => {
+    if (app.paused || app.quit) return undefined;
+    const timer = setInterval(() => {
+      setSim((s) => {
+        const next = step(s);
+        setAppState((a) => ({ ...a, session: { down: a.session.down + last(next.down) * a.freq, up: a.session.up + last(next.up) * a.freq } }));
+        return next;
+      });
+    }, app.freq * 1000);
+    return () => clearInterval(timer);
+  }, [app.paused, app.freq, app.quit]);
+
+  useEffect(() => () => Object.values(timers.current).forEach(clearTimeout), []);
+
+  // The CPU dropdown starts open; point its arrow at the CPU item once the menu bar is laid out.
+  useEffect(() => {
+    const first = app.instances.find((i) => i.item === 'cpu');
+    const el = first && itemRefs.current[first.uid];
+    if (el && open.x === null) setOpen((o) => ({ ...o, uid: first.uid, x: el.offsetLeft + el.offsetWidth / 2 }));
+  }, [scale]);
+
+  const togglePause = () => setApp((a) => ({ paused: !a.paused }));
+  const toggleMicMute = () => {
+    setApp((a) => ({ sound: { ...a.sound, micMute: !a.sound.micMute } }));
+    setHud(!app.sound.micMute ? 'on' : 'off');
+    later('hud', () => setHud(null), 1550);
+  };
+  const act = {
+    toast: say,
+    togglePause,
+    toggleMicMute,
+    openSettings: (page) => { setSettings(page ?? 'general'); setOpen(null); setTouched(true); },
+    setSound: (patch) => setApp((a) => ({ sound: { ...a.sound, ...patch } })),
+    setSoundApp: (key, patch) => setApp((a) => ({ sound: { ...a.sound, apps: a.sound.apps.map((x) => (x.key === key ? { ...x, ...patch } : x)) } })),
+  };
+  const set = {
+    app: setApp,
+    opts: (patch) => setApp((a) => ({ opts: { ...a.opts, ...patch } })),
+    instances: (fn) => setApp((a) => ({ instances: fn(a.instances) })),
+    newInstance,
+    sections: (key, list) => setApp((a) => ({ sections: { ...a.sections, [key]: list } })),
+    togglePause,
+    module: (k, on) => setApp((a) => {
+      let instances = a.instances;
+      if (k === 'combined' && on && !instances.some((i) => i.item === 'combined')) instances = [...instances, newInstance('combined', 'value')];
+      return { modulesOn: { ...a.modulesOn, [k]: on }, instances };
+    }),
+  };
+
+  // ---- App Switcher: hold ⌥ and press Tab; release ⌥ to switch. -----------------------------
+  const entriesFor = (query) => buildEntries(app.switcher, app.frontApp, query);
+  const commit = (state) => {
+    const { list } = entriesFor(state.query);
+    const pick = list[state.sel];
+    if (pick) setApp({ frontApp: APPS[pick.app].name });
+    setSw(null);
+  };
+  const openSwitcher = (viaKey) => {
+    if (!app.modulesOn.switcher) { say('Turn on App Switcher in Settings to try it.'); return; }
+    setSettings(null); setOpen(null); setTouched(true);
+    const state = { shown: !viaKey || app.switcher.delay === 0, sel: 1, query: '', viaKey };
+    setSw(state);
+    if (viaKey && app.switcher.delay > 0) later('sw', () => setSw((s) => (s ? { ...s, shown: true } : s)), app.switcher.delay);
+    frame.current?.focus();
+  };
+
+  useEffect(() => {
+    const node = frame.current;
+    if (!node) return undefined;
+    const onKey = (e) => {
+      if (sw) {
+        const { list } = entriesFor(sw.query);
+        const n = Math.max(1, list.length);
+        const move = (d) => setSw({ ...sw, sel: (sw.sel + d + n) % n });
+        if (e.key === 'Tab') { e.preventDefault(); move(e.shiftKey ? -1 : 1); return; }
+        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); move(1); return; }
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); move(-1); return; }
+        if (e.key === 'Enter') { e.preventDefault(); commit(sw); return; }
+        if (e.key === 'Escape') { e.preventDefault(); setSw(null); return; }
+        if (e.key === 'Backspace') { e.preventDefault(); setSw({ ...sw, query: sw.query.slice(0, -1), sel: 0 }); return; }
+        if (e.key.length === 1 && !e.metaKey && !e.ctrlKey) { e.preventDefault(); setSw({ ...sw, query: sw.query + e.key, sel: 0, shown: true }); return; }
+        return;
+      }
+      if (e.altKey && e.key === 'Tab') { e.preventDefault(); openSwitcher(true); return; }
+      if (e.key === 'Escape') { setOpen(null); setSettings(null); setHist(null); }
+    };
+    const onKeyUp = (e) => {
+      if (sw?.viaKey && e.key === 'Alt') {
+        clearTimeout(timers.current.sw);
+        commit(sw);
+      }
+    };
+    node.addEventListener('keydown', onKey);
+    node.addEventListener('keyup', onKeyUp);
+    return () => { node.removeEventListener('keydown', onKey); node.removeEventListener('keyup', onKeyUp); };
+  }, [sw, app]);
+
+  // ---- Menu bar ------------------------------------------------------------------------------
+  const visible = app.quit ? [] : app.instances.filter((i) => {
+    if (i.item === 'spacer') return true;
+    if (i.item === 'combined') return app.modulesOn.combined;
+    return app.modulesOn[ITEMS[i.item].module];
   });
 
-  useEffect(() => {
-    if (reduced || paused) return undefined;
-    const timer = setInterval(() => {
-      setData((d) => {
-        const c = walk(d.cpu[39], 3, 70, 14);
-        return {
-          cpu: push(d.cpu, c), mem: push(d.mem, walk(d.mem[39], 72, 86, 2)), temp: push(d.temp, walk(d.temp[39], 40, 64, 3)),
-          down: push(d.down, walk(d.down[39], 1, 95, 30)), up: push(d.up, walk(d.up[39], 1, 40, 8)),
-          cores: d.cores.map((v, i) => walk(v, 1, i > 9 ? 80 : 40, 18)),
-        };
-      });
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [reduced, paused]);
+  const clickItem = (inst, e) => {
+    setTouched(true);
+    setHist(null);
+    const dd = inst.item === 'combined' ? 'combined' : ITEMS[inst.item].dropdown;
+    const x = e.currentTarget.offsetLeft + e.currentTarget.offsetWidth / 2;
+    setOpen(open?.uid === inst.uid ? null : { dd, x, uid: inst.uid });
+    act.setSound({ page: null });
+  };
 
-  useEffect(() => {
-    if (!open && !settings) return undefined;
-    const onKey = (event) => { if (event.key === 'Escape') { setOpen(null); setSettings(false); } };
-    frame.current.addEventListener('keydown', onKey);
-    const node = frame.current;
-    return () => node.removeEventListener('keydown', onKey);
-  }, [open, settings]);
-
-  const pct = { cpu: last(data.cpu), mem: last(data.mem), temp: last(data.temp), net: last(data.down), bat: 87, snd: 38 };
-  const text = { cpu: `${pct.cpu}%`, mem: `${pct.mem}%`, temp: `${pct.temp}°C`, net: `${(pct.net / 10).toFixed(1)} MB/s`, bat: '87%', snd: '38%' };
-  const hist = { cpu: data.cpu, mem: data.mem, temp: data.temp, net: data.down, bat: data.cpu, snd: data.cpu };
-  const shown = ORDER.filter((k) => mods[k].on);
-  const dds = useMemo(() => dropdowns(data, text, pct), [data]);
-
-  let dropRight = 160;
-  if (open && mods[open].on) {
-    let right = 10 + 128;
-    for (let i = shown.length - 1; i > shown.indexOf(open); i--) right += itemWidth(shown[i], mods[shown[i]].style) + 2;
-    dropRight = Math.max(8, right + itemWidth(open, mods[open].style) / 2 - 160);
+  const sectionOrder = (key) => (app.sections[key] ?? []).filter(([, , on]) => on);
+  let dropdown = null;
+  let ddLeft = 0;
+  if (open && !app.quit && (open.x !== null)) {
+    ddLeft = Math.max(8, Math.min(W - 328, open.x - 160));
+    const onHistory = (kind, top) => {
+      if (kind) later('hist', () => setHist({ kind, top: 31 + top }), 300);
+      else later('hist', () => setHist(null), 250);
+    };
+    if (open.dd === 'combined') {
+      dropdown = (
+        <Dropdown dd={{ title: 'Combined', commands: [] }} order={[]} anchorX={open.x} paused={app.paused} act={act} onHistory={onHistory}>
+          <CombinedBody modules={app.combined.modules} s={sim} app={app} act={act} sectionsOrder={sectionOrder} onOpen={(key) => setOpen({ ...open, dd: key })} />
+        </Dropdown>
+      );
+    } else {
+      const dd = buildDropdown(open.dd, sim, app, act);
+      dropdown = <Dropdown dd={dd} order={sectionOrder(open.dd)} anchorX={open.x} paused={app.paused} act={act} onHistory={onHistory} />;
+    }
   }
-  const setMod = (k, patch) => setMods((all) => ({ ...all, [k]: { ...all[k], ...patch } }));
-  const openSettings = () => { setSettings(true); setOpen(null); setTouched(true); };
+  const histLeft = ddLeft - 468 >= 8 ? ddLeft - 468 : ddLeft + 328;
+  const swEntries = sw ? entriesFor(sw.query) : null;
 
   return (
-    <div ref={frame} class="relative w-full" style={{ height: scale < 0.55 ? 'auto' : `${H * scale}px` }}>
+    <div ref={frame} tabIndex={-1} class="relative w-full outline-none" style={{ height: scale < 0.55 ? 'auto' : `${H * scale}px` }}>
       {scale < 0.55 ? (
         <figure class="m-0 text-center">
           <img src={fallbackSrc} alt={fallbackAlt} width="394" height="813" class="mx-auto h-auto w-[min(100%,320px)]" />
           <figcaption class="mt-3 text-sm text-muted">Open this page on a wider screen to try Gauge live.</figcaption>
         </figure>
       ) : (
-        <div class="absolute top-0 left-0 origin-top-left overflow-hidden rounded-[18px] border border-[#2c323d] font-sans shadow-[0_40px_90px_-40px_rgba(0,0,0,.9)]"
+        <div class="absolute top-0 left-0 origin-top-left overflow-hidden rounded-[18px] border border-[#2c323d] font-sans shadow-[0_40px_90px_-40px_rgba(0,0,0,.9)] select-none"
           style={{ width: `${W}px`, height: `${H}px`, transform: `scale(${scale})`, background: 'radial-gradient(130% 100% at 75% 0%,#5a76a8 0%,#33456b 40%,#1b2337 100%)' }}>
+          {/* Menu bar */}
           <div class="absolute inset-x-0 top-0 z-30 flex h-7 items-center justify-between bg-[#121620]/45 pr-2.5 pl-4 text-white backdrop-blur-2xl">
-            <div class="flex gap-[18px] text-[13px] font-semibold"><span>Finder</span><span class="font-normal opacity-85">File</span><span class="font-normal opacity-85">Edit</span><span class="font-normal opacity-85">View</span></div>
-            <div role="toolbar" aria-label="Gauge menu bar items" class="flex items-center gap-0.5">
-              {shown.map((k) => (
-                <MenuItem key={k} k={k} style={mods[k].style} text={text[k]} pct={pct[k]} open={open === k}
-                  spark={line(hist[k].slice(-20), 40, 16, k === 'mem' ? 100 : 70)}
-                  onToggle={() => { setOpen(open === k ? null : k); setTouched(true); }} />
-              ))}
+            <div class="flex gap-[18px] text-[13px]"><span class="font-semibold">{app.frontApp}</span>{['File', 'Edit', 'View', 'Window', 'Help'].map((m) => <span key={m} class="opacity-85">{m}</span>)}</div>
+            <div role="toolbar" aria-label="Gauge menu bar items" class="flex items-center">
+              {visible.map((inst) => {
+                if (inst.item === 'spacer') return <Spacer key={inst.uid} inst={inst} />;
+                const isOpen = open?.uid === inst.uid;
+                let face;
+                let label;
+                if (inst.item === 'combined') {
+                  face = <span class="inline-flex items-center gap-1.5">{app.combined.entries.map((id) => { const r = read(id, sim, app); return <span key={id} style={{ color: r.warn ? WARN : undefined }}><ItemFace inst={{ item: id, style: 'value', size: 'regular' }} r={r} /></span>; })}</span>;
+                  label = 'Combined';
+                } else {
+                  const r = read(inst.item, sim, app);
+                  face = <span style={{ color: r.warn ? WARN : undefined }}><ItemFace inst={inst} r={r} /></span>;
+                  label = `${ITEMS[inst.item].title} ${r.lines ? r.lines.join(' ') : r.text}${r.warn ? ', above its warning' : ''}`;
+                }
+                return (
+                  <button type="button" key={inst.uid} ref={(el) => { itemRefs.current[inst.uid] = el; }} aria-label={label} aria-expanded={isOpen ? 'true' : 'false'} onClick={(e) => clickItem(inst, e)}
+                    class="inline-flex h-[22px] cursor-pointer items-center rounded-[5px] px-[6px] text-[13px] whitespace-nowrap hover:bg-white/15"
+                    style={{ background: isOpen ? 'rgba(255,255,255,.22)' : undefined, opacity: app.paused ? 0.4 : 1 }}>
+                    {face}
+                  </button>
+                );
+              })}
               <span class="pr-1 pl-2.5 text-[13px]">Thu 18 Dec  14:05</span>
             </div>
           </div>
-          {open && mods[open].on && (
+
+          {dropdown && (
             <>
-              <button type="button" aria-label="Close the dropdown" onClick={() => setOpen(null)} class="absolute inset-x-0 top-7 bottom-0 z-10 cursor-default" />
-              <Dropdown dd={dds[open]} right={dropRight} paused={paused} onPause={() => setPaused(!paused)} onSettings={openSettings} />
+              <button type="button" aria-label="Close the dropdown" onClick={() => { setOpen(null); setHist(null); }} class="absolute inset-x-0 top-7 bottom-0 z-10 cursor-default" />
+              {dropdown}
             </>
           )}
-          {settings && (
-            <Settings mods={mods} page={page} onPage={setPage} onClose={() => setSettings(false)}
-              onToggle={() => setMod(page, { on: !mods[page].on })} onStyle={(st) => setMod(page, { style: st, on: true })} />
+          {dropdown && hist && (
+            <HistoryPopover kind={hist.kind} top={hist.top} left={histLeft} history={app.history}
+              onEnter={() => clearTimeout(timers.current.hist)} onLeave={() => later('hist', () => setHist(null), 250)}
+              onOpenSettings={() => { setHist(null); act.openSettings('general'); }} />
           )}
-          {!touched && !settings && (
-            <div class="absolute bottom-11 left-1/2 z-20 flex -translate-x-1/2 items-center gap-4 rounded-2xl border border-white/15 bg-[#0a0e16]/60 px-5 py-3.5 text-[15px] text-white backdrop-blur-xl">
-              <span>Click any reading in the menu bar, or change how it looks.</span>
-              <button type="button" onClick={openSettings} class="min-h-9 cursor-pointer rounded-lg bg-white px-3 py-2 text-[13px] font-semibold text-[#1d1d1f]">Open Settings</button>
+
+          {settings && (
+            <SettingsWindow app={app} set={set} s={sim} page={settings} onPage={setSettings} onClose={() => setSettings(null)}
+              onTrySwitcher={() => openSwitcher(false)}
+              onQuit={() => { setSettings(null); setOpen(null); setApp({ quit: true }); }} />
+          )}
+
+          {sw && sw.shown && (
+            <div class="absolute inset-0 z-40 flex items-center justify-center" onClick={(e) => { if (e.target === e.currentTarget) setSw(null); }}>
+              <SwitcherPanel sw={app.switcher} entries={swEntries.list} total={swEntries.total} sel={Math.min(sw.sel, Math.max(0, swEntries.list.length - 1))} query={sw.query}
+                onHover={(i) => setSw({ ...sw, sel: i })} onPick={(i) => commit({ ...sw, sel: i })} />
             </div>
           )}
+
+          {hud && (
+            <div role="status" class="demo-pop absolute bottom-[14%] left-1/2 z-50 flex min-h-[130px] min-w-[160px] -translate-x-1/2 flex-col items-center justify-center gap-2 rounded-[18px] bg-[#e9e9ee]/85 px-6 text-[#1d1d1f] shadow-xl backdrop-blur-xl">
+              <Glyph name={hud === 'on' ? 'micOff' : 'mic'} size={44} width={1.8} />
+              <span class="text-[14px] font-medium">{hud === 'on' ? 'Mic Mute On' : 'Mic Mute Off'}</span>
+            </div>
+          )}
+
+          {app.quit && (
+            <div class="absolute bottom-11 left-1/2 z-20 flex -translate-x-1/2 items-center gap-4 rounded-2xl border border-white/15 bg-[#0a0e16]/60 px-5 py-3.5 text-[15px] text-white backdrop-blur-xl">
+              <span>Gauge quit, so its items left the menu bar.</span>
+              <button type="button" onClick={() => setApp({ quit: false })} class="min-h-9 cursor-pointer rounded-lg bg-white px-3 py-2 text-[13px] font-semibold text-[#1d1d1f]">Open Gauge</button>
+            </div>
+          )}
+          {!touched && !settings && !app.quit && (
+            <div class="absolute bottom-11 left-1/2 z-20 flex -translate-x-1/2 items-center gap-4 rounded-2xl border border-white/15 bg-[#0a0e16]/60 px-5 py-3.5 text-[15px] text-white backdrop-blur-xl">
+              <span>Click any reading in the menu bar, or change how it looks.</span>
+              <button type="button" onClick={() => act.openSettings('cpu')} class="min-h-9 cursor-pointer rounded-lg bg-white px-3 py-2 text-[13px] font-semibold text-[#1d1d1f]">Open Settings</button>
+            </div>
+          )}
+          {toast && <div role="status" class="demo-pop absolute bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-full bg-[#0a0e16]/75 px-4 py-2 text-[13px] text-white backdrop-blur-xl">{toast}</div>}
         </div>
       )}
     </div>
