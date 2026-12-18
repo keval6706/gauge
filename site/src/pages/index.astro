@@ -1,10 +1,15 @@
 ---
 import { Image } from 'astro:assets';
 import Base from '../layouts/Base.astro';
-import LiveDemo from '../components/LiveDemo.jsx';
+import GlassLink from '../components/glass/GlassLink.tsx';
+import GlassPanel from '../components/glass/GlassPanel.tsx';
+import GlassFaq from '../components/glass/GlassFaq.tsx';
+import GlassTag from '../components/glass/GlassTag.tsx';
 import { FAQ, REPO_URL, latestRelease } from '../lib/docs.mjs';
 import { formatDate } from '../lib/content.mjs';
 import cpuShot from '../assets/dropdown-cpu.png';
+import memoryShot from '../assets/dropdown-memory.png';
+import temperatureShot from '../assets/dropdown-temperature.png';
 import settingsShot from '../assets/settings-cpu.png';
 
 const release = latestRelease();
@@ -68,46 +73,47 @@ const schema = [
   schema={schema}
 >
   <main id="main">
-    <section class="mx-auto max-w-[1200px] px-6 pt-12 text-center sm:px-8 sm:pt-16">
-      <h1 class="m-0 text-[56px] leading-[0.98] font-extrabold tracking-[-0.045em] sm:text-[96px]">Your Mac,<br>at a glance.</h1>
-      <p class="mx-auto mt-6 mb-9 max-w-[28em] text-xl text-muted">A free menu bar system monitor for Apple Silicon Macs. Try it right here: click a reading in the menu bar below.</p>
-      <div class="mb-3.5 flex flex-wrap justify-center gap-3">
-        <a class="btn btn-light" href={href('download/')}>
-          <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"></path></svg>
-          Download for Mac
-        </a>
-        <a class="btn btn-outline" href={REPO_URL}>View the source</a>
+    <div class="wallpaper relative">
+      <section class="mx-auto max-w-[1200px] px-6 pt-12 text-center sm:px-8 sm:pt-16">
+        <div class="mb-7 flex justify-center"><GlassTag client:visible text="Free" /></div>
+        <h1 class="m-0 text-[56px] leading-[0.98] font-extrabold tracking-[-0.045em] sm:text-[96px]">Your Mac,<br>at a glance.</h1>
+        <p class="mx-auto mt-6 mb-9 max-w-[28em] text-xl text-[#c9cfda]">A free menu bar system monitor for Apple Silicon Macs: CPU, memory, temperatures, network, disks, battery and sound.</p>
+        <div class="mb-3.5 flex flex-wrap justify-center gap-3">
+          <GlassLink client:visible href={href('download/')} label="Download for Mac" primary icon="download" />
+          <GlassLink client:visible href={REPO_URL} label="View the source" />
+        </div>
+        {release && (
+          <p class="m-0 text-sm text-[#aab2c0]">
+            Version {version}{release.date && <>, released {formatDate(release.date)}</>}. Free, for macOS 14 and later. <a href={href(`changelog/#${version}`)} class="text-link">What's new</a>
+          </p>
+        )}
+      </section>
+
+      <section aria-label="Gauge's dropdowns" class="mx-auto mt-14 max-w-[1200px] px-4 pb-16 sm:px-6">
+        <div class="flex items-start justify-center gap-2 sm:gap-4">
+          <Image src={memoryShot} alt="The Memory dropdown: pressure, breakdown, pages and the busiest processes" widths={[394, 788]} sizes="(min-width: 1200px) 360px, 33vw" class="hidden h-auto w-[30%] max-w-[360px] md:block" loading="eager" />
+          <Image src={cpuShot} alt="The CPU dropdown: load history, GPU, load average and per-core bars" widths={[394, 788]} sizes="(min-width: 1200px) 360px, 90vw" class="h-auto w-[90%] max-w-[360px] md:w-[30%]" loading="eager" fetchpriority="high" />
+          <Image src={temperatureShot} alt="The Temperature dropdown: the hottest sensor and every sensor group" widths={[394, 788]} sizes="(min-width: 1200px) 360px, 33vw" class="hidden h-auto w-[30%] max-w-[360px] md:block" loading="eager" />
+        </div>
+      </section>
+    </div>
+
+    <section id="features" class="wallpaper">
+      <div class="mx-auto max-w-[1200px] px-6 pt-24 pb-20 sm:px-8">
+        <h2 class="m-0 mb-12 max-w-[12em] text-4xl leading-[1.02] font-bold tracking-[-0.035em] sm:text-[56px]">Eight modules. Turn on the ones you want.</h2>
+        <ul class="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+          {modules.map((m) => (
+            <li>
+              <GlassPanel client:visible className="h-full rounded-2xl px-[22px] pt-[22px] pb-6">
+                <div class="h-1 w-9 rounded-sm" style={`background:${m.color};box-shadow:0 0 18px ${m.color}`}></div>
+                <h3 class="mt-4 mb-1 text-xl font-semibold tracking-tight">{m.name}</h3>
+                <p class="m-0 text-[15px] leading-snug text-[#c9cfda]">{m.text}</p>
+              </GlassPanel>
+            </li>
+          ))}
+        </ul>
+        <div class="mt-8"><GlassLink client:visible href={href('features/')} label="See every feature" size="md" icon="arrow" /></div>
       </div>
-      {release && (
-        <p class="m-0 text-sm text-faint">
-          Version {version}{release.date && <>, released {formatDate(release.date)}</>}. Free, for macOS 14 and later. <a href={href(`changelog/#${version}`)} class="text-link">What's new</a>
-        </p>
-      )}
-    </section>
-
-    <section aria-labelledby="demo-title" class="mx-auto mt-14 max-w-[1328px] px-4 sm:px-6">
-      <h2 id="demo-title" class="sr-only">Try Gauge live</h2>
-      <LiveDemo client:load version={version} fallbackSrc={cpuShot.src} fallbackAlt="The Gauge CPU dropdown: load history, GPU, load average and per-core bars" />
-    </section>
-
-    <section class="mt-20 border-y border-line bg-sunk">
-      <ul class="mx-auto flex max-w-[1200px] flex-wrap justify-center gap-x-12 gap-y-3 px-8 py-7 text-[15px] font-semibold">
-        <li>No telemetry</li><li>Native Swift</li><li>Notarized by Apple</li><li>MIT open source</li>
-      </ul>
-    </section>
-
-    <section id="features" class="mx-auto max-w-[1200px] px-6 pt-28 pb-14 sm:px-8">
-      <h2 class="m-0 mb-12 max-w-[12em] text-4xl leading-[1.02] font-bold tracking-[-0.035em] sm:text-[56px]">Eight modules. Turn on the ones you want.</h2>
-      <ul class="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-        {modules.map((m) => (
-          <li class="rounded-2xl border border-line bg-raised px-[22px] pt-[22px] pb-6">
-            <div class="h-1 w-9 rounded-sm" style={`background:${m.color};box-shadow:0 0 18px ${m.color}`}></div>
-            <h3 class="mt-4 mb-1 text-xl font-semibold tracking-tight">{m.name}</h3>
-            <p class="m-0 text-[15px] leading-snug text-muted">{m.text}</p>
-          </li>
-        ))}
-      </ul>
-      <p class="mt-8"><a href={href('features/')} class="font-semibold text-link">See every feature</a></p>
     </section>
 
     <section class="mx-auto max-w-[1200px] px-6 py-16 sm:px-8">
@@ -116,16 +122,18 @@ const schema = [
       <Image src={settingsShot} alt="Gauge Settings, CPU page: the menu bar items shown and every style available" widths={[780, 1560]} sizes="(min-width: 1200px) 1136px, 100vw" class="block h-auto w-full rounded-2xl border border-[#2c323d] shadow-[0_40px_80px_-40px_rgba(0,0,0,.8)]" loading="lazy" />
     </section>
 
-    <section class="mx-auto grid max-w-[1200px] grid-cols-1 gap-5 px-6 pt-16 pb-28 sm:px-8 md:grid-cols-2">
-      <div class="flex flex-col gap-3 rounded-[20px] border border-line bg-raised p-9">
-        <svg aria-hidden="true" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="var(--color-sound)" stroke-width="2" stroke-linecap="round"><path d="M11 5 6 9H3v6h3l5 4V5zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"></path></svg>
-        <h3 class="m-0 mt-2 text-3xl font-bold tracking-tight">Sound</h3>
-        <p class="m-0 text-muted">Per-app volume up to 200%, output switching, device priority and Mic Mute.</p>
-      </div>
-      <div class="flex flex-col gap-3 rounded-[20px] border border-line bg-raised p-9">
-        <svg aria-hidden="true" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="var(--color-network)" stroke-width="2"><rect x="3" y="5" width="8" height="14" rx="2"></rect><rect x="13" y="5" width="8" height="14" rx="2"></rect></svg>
-        <h3 class="m-0 mt-2 text-3xl font-bold tracking-tight">App Switcher</h3>
-        <p class="m-0 text-muted">An optional ⌘Tab with window previews, type-to-filter and quick close.</p>
+    <section class="wallpaper">
+      <div class="mx-auto grid max-w-[1200px] grid-cols-1 gap-5 px-6 py-24 sm:px-8 md:grid-cols-2">
+        <GlassPanel client:visible className="flex flex-col gap-3 rounded-[20px] p-9">
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="var(--color-sound)" stroke-width="2" stroke-linecap="round"><path d="M11 5 6 9H3v6h3l5 4V5zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"></path></svg>
+          <h3 class="m-0 mt-2 text-3xl font-bold tracking-tight">Sound</h3>
+          <p class="m-0 text-[#c9cfda]">Per-app volume up to 200%, output switching, device priority and Mic Mute.</p>
+        </GlassPanel>
+        <GlassPanel client:visible className="flex flex-col gap-3 rounded-[20px] p-9">
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="var(--color-network)" stroke-width="2"><rect x="3" y="5" width="8" height="14" rx="2"></rect><rect x="13" y="5" width="8" height="14" rx="2"></rect></svg>
+          <h3 class="m-0 mt-2 text-3xl font-bold tracking-tight">App Switcher</h3>
+          <p class="m-0 text-[#c9cfda]">An optional ⌘Tab with window previews, type-to-filter and quick close.</p>
+        </GlassPanel>
       </div>
     </section>
 
@@ -141,20 +149,15 @@ const schema = [
       <img src={href('assets/gauge-icon-macos-256.png')} width="112" height="112" alt="" loading="lazy" class="mx-auto">
       <h2 class="mt-5 mb-3.5 text-4xl leading-[1.02] font-bold tracking-[-0.035em] sm:text-[56px]">Get Gauge.</h2>
       <p class="mt-0 mb-8 text-lg text-muted">Download, drag to Applications, open. Free for any Apple Silicon Mac.</p>
-      <a class="btn btn-light" href={`${REPO_URL}/releases/latest`}>Download Gauge {version}</a>
+      <div class="flex justify-center"><GlassLink client:visible href={`${REPO_URL}/releases/latest`} label={`Download Gauge ${version}`} primary icon="download" /></div>
       <p class="mt-5 text-sm text-faint"><a href={href('download/')} class="text-link">Requirements and install steps</a></p>
     </section>
 
-    <section id="faq" class="border-t border-line">
+    <section id="faq" class="wallpaper">
       <div class="mx-auto max-w-[780px] px-8 py-24">
-        <h2 class="m-0 mb-4 text-4xl font-bold tracking-[-0.03em]">Questions</h2>
-        {FAQ.slice(0, 5).map((f) => (
-          <details class="border-b border-line">
-            <summary class="cursor-pointer py-5 text-[17px] font-semibold">{f.q}</summary>
-            <p class="mt-0 mb-5 text-muted">{f.a}</p>
-          </details>
-        ))}
-        <p class="mt-6"><a href={href('faq/')} class="font-semibold text-link">All questions</a></p>
+        <h2 class="m-0 mb-8 text-4xl font-bold tracking-[-0.03em]">Questions</h2>
+        <GlassFaq client:visible items={FAQ.slice(0, 5)} />
+        <div class="mt-8"><GlassLink client:visible href={href('faq/')} label="All questions" size="md" icon="arrow" /></div>
       </div>
     </section>
   </main>

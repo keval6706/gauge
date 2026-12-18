@@ -31,9 +31,6 @@
 }
 
 @layer components {
-  .btn { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-6 text-base font-semibold no-underline transition-colors; }
-  .btn-light { @apply bg-ink text-ground hover:bg-white; }
-  .btn-outline { @apply border border-[#39404c] text-ink hover:border-muted; }
   .skip { @apply absolute -left-[999px] top-4 z-50 rounded-lg bg-ink px-3 py-2 text-ground focus:left-4; }
 
   /* Doc pages: README, CHANGELOG and policy text rendered from Markdown. */
@@ -48,7 +45,13 @@
   .doc .release-meta { @apply -mt-2 text-sm text-faint; }
 }
 
-/* The live demo's dropdown and Settings window open with a short drop; none under Reduce Motion. */
-@keyframes demo-pop { from { opacity: 0; transform: translateY(-6px); } }
-.demo-pop { animation: demo-pop .22s cubic-bezier(.2, .8, .2, 1) both; }
-@media (prefers-reduced-motion: reduce) { .demo-pop { animation: none; } }
+/* The coloured backdrop behind the glass: soft light in Gauge's module colours on the graphite
+   ground, so the glass panels and buttons have something to bend and frost. */
+.wallpaper {
+  background:
+    radial-gradient(42% 55% at 18% 22%, rgb(77 155 255 / .55), transparent 70%),
+    radial-gradient(38% 50% at 82% 18%, rgb(176 124 255 / .5), transparent 70%),
+    radial-gradient(45% 55% at 70% 85%, rgb(47 214 194 / .32), transparent 70%),
+    radial-gradient(35% 45% at 25% 88%, rgb(255 154 60 / .28), transparent 70%),
+    var(--color-ground);
+}

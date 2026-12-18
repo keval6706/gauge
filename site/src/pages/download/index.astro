@@ -1,5 +1,6 @@
 ---
 import Doc from '../../layouts/Doc.astro';
+import GlassLink from '../../components/glass/GlassLink.tsx';
 import { REPO_URL, downloadPage, latestRelease } from '../../lib/docs.mjs';
 const page = downloadPage();
 const version = latestRelease()?.version ?? '';
@@ -12,6 +13,6 @@ const version = latestRelease()?.version ?? '';
   lede="Free for Apple Silicon Macs running macOS 14 Sonoma or later."
   headings={page.headings}
 >
-  <p><a class="btn btn-light not-prose" href={`${REPO_URL}/releases/latest`}>Download Gauge {version}</a></p>
+  <div class="not-prose my-6"><GlassLink client:visible href={`${REPO_URL}/releases/latest`} label={`Download Gauge ${version}`} primary icon="download" /></div>
   <Fragment set:html={page.html} />
 </Doc>

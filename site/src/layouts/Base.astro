@@ -1,4 +1,5 @@
 ---
+import GlassLink from '../components/glass/GlassLink.tsx';
 // Every page: the head with its SEO tags and structured data, the header and the footer.
 import '../styles/global.css';
 import { FOOTER_EXTRA, NAV, REPO_URL, SITE_NAME } from '../lib/docs.mjs';
@@ -81,7 +82,7 @@ const jsonLd = graph.length ? JSON.stringify({ '@context': 'https://schema.org',
             <a href={href(item.path)} aria-current={item.path === path ? 'page' : undefined} class="text-muted no-underline hover:text-ink aria-[current=page]:font-semibold aria-[current=page]:text-ink">{item.label}</a>
           </li>
         ))}
-        <li class="hidden md:block"><a href={REPO_URL} class="rounded-lg border border-[#2c323d] bg-[#1d222b] px-3.5 py-2 text-sm font-semibold text-ink no-underline hover:border-muted">GitHub</a></li>
+        <li class="hidden md:block"><GlassLink client:idle href={REPO_URL} label="GitHub" size="sm" /></li>
       </ul>
     </nav>
   </header>
