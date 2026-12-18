@@ -54,3 +54,14 @@
   .doc .table-wrap { @apply overflow-x-auto; }
   .doc .release-meta { @apply -mt-2 text-sm text-faint; }
 }
+
+/* A light pastel panel, like a soft macOS wallpaper, for the glass to sit on: glass needs colour
+   behind it to bend and frost, and these keep the page light. */
+.pastel {
+  background:
+    radial-gradient(55% 70% at 12% 18%, #bcd8ff, transparent 70%),
+    radial-gradient(50% 65% at 88% 12%, #f3c9ff, transparent 70%),
+    radial-gradient(55% 70% at 80% 92%, #ffd9b8, transparent 70%),
+    radial-gradient(50% 60% at 18% 90%, #c4f1e3, transparent 70%),
+    #eef1f8;
+}

@@ -1,7 +1,11 @@
 ---
-import { Image } from 'astro:assets';
+import { Image, getImage } from 'astro:assets';
 import Base from '../layouts/Base.astro';
 import GlassFaq from '../components/glass/GlassFaq.tsx';
+import GlassMenuBar from '../components/glass/GlassMenuBar.tsx';
+import GlassNew from '../components/glass/GlassNew.tsx';
+import FeatureTour from '../components/glass/FeatureTour.tsx';
+import switcherShot from '../assets/settings-app-switcher.png';
 import { FAQ, REPO_URL, latestRelease } from '../lib/docs.mjs';
 import { formatDate } from '../lib/content.mjs';
 import cpuShot from '../assets/dropdown-cpu.png';
@@ -10,6 +14,25 @@ import temperatureShot from '../assets/dropdown-temperature.png';
 import settingsShot from '../assets/settings-cpu.png';
 
 const release = latestRelease();
+
+// The tour's screens, prepared at build time as WebP in two sizes for the React island.
+async function shot(src: ImageMetadata, alt: string, wide = false) {
+  const widths = wide ? [780, 1560] : [394, 788];
+  const img = await getImage({ src, widths, format: 'webp' });
+  return { src: img.src, srcset: img.srcSet.attribute, width: src.width, height: src.height, alt };
+}
+const tour = [
+  { id: 'cpu', label: 'CPU', title: 'CPU', text: 'Load split into user and system, the GPU, load average, every core and the busiest processes.',
+    img: await shot(cpuShot, 'The CPU dropdown: load history, GPU, load average and per-core bars') },
+  { id: 'memory', label: 'Memory', title: 'Memory', text: 'Pressure over time, where memory goes, page activity and what uses the most.',
+    img: await shot(memoryShot, 'The Memory dropdown: pressure, breakdown, pages and the busiest processes') },
+  { id: 'temperature', label: 'Temperature', title: 'Temperature', text: 'The hottest sensor at a glance, then CPU, SoC, storage and battery, and every sensor if you want.',
+    img: await shot(temperatureShot, 'The Temperature dropdown: the hottest sensor and every sensor group') },
+  { id: 'settings', label: 'Settings', title: 'Styled your way', text: 'Six styles for every reading, warning colours, drag to reorder, and a hotkey for each dropdown.', wide: true,
+    img: await shot(settingsShot, 'Gauge Settings, CPU page: the menu bar items shown and every style available', true) },
+  { id: 'switcher', label: 'App Switcher', title: 'App Switcher', text: 'An optional ⌘Tab with window previews, large icons or a simple list.', wide: true,
+    img: await shot(switcherShot, 'Gauge Settings, App Switcher page: the three layouts and their options', true) },
+];
 const version = release?.version ?? '';
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 const siteUrl = new URL(base, Astro.site).href;
@@ -79,14 +102,18 @@ const schema = [
         <a href={REPO_URL} class="more text-[17px]">View the source</a>
       </div>
       {release && (
-        <p class="mt-5 mb-0 text-[14px] text-faint">
-          Version {version}{release.date && <>, released {formatDate(release.date)}</>}. Free for macOS 14 and later. <a href={href(`changelog/#${version}`)} class="more">What's new</a>
+        <p class="mt-5 mb-0 flex flex-wrap items-center justify-center gap-2 text-[14px] text-faint">
+          <GlassNew client:visible />
+          <span>Version {version}{release.date && <>, released {formatDate(release.date)}</>}. Free for macOS 14 and later. <a href={href(`changelog/#${version}`)} class="more">What's new</a></span>
         </p>
       )}
-      <div class="mx-auto mt-14 flex max-w-[1080px] items-start justify-center gap-2 sm:gap-5">
-        <Image src={memoryShot} alt="The Memory dropdown: pressure, breakdown, pages and the busiest processes" widths={[394, 788]} sizes="(min-width: 1080px) 340px, 30vw" class="hidden h-auto w-[30%] max-w-[340px] md:block" loading="eager" />
-        <Image src={cpuShot} alt="The CPU dropdown: load history, GPU, load average and per-core bars" widths={[394, 788]} sizes="(min-width: 1080px) 340px, 90vw" class="h-auto w-[90%] max-w-[340px] md:w-[30%]" loading="eager" fetchpriority="high" />
-        <Image src={temperatureShot} alt="The Temperature dropdown: the hottest sensor and every sensor group" widths={[394, 788]} sizes="(min-width: 1080px) 340px, 30vw" class="hidden h-auto w-[30%] max-w-[340px] md:block" loading="eager" />
+      <div class="pastel mx-auto mt-14 max-w-[1080px] overflow-hidden rounded-[28px] pb-6 text-left">
+        <GlassMenuBar client:visible />
+        <div class="flex items-start justify-center gap-2 px-4 pt-2 sm:gap-5">
+          <Image src={memoryShot} alt="The Memory dropdown: pressure, breakdown, pages and the busiest processes" widths={[394, 788]} sizes="(min-width: 1080px) 340px, 30vw" class="hidden h-auto w-[30%] max-w-[340px] md:block" loading="eager" />
+          <Image src={cpuShot} alt="The CPU dropdown: load history, GPU, load average and per-core bars" widths={[394, 788]} sizes="(min-width: 1080px) 340px, 90vw" class="h-auto w-[90%] max-w-[340px] md:w-[30%]" loading="eager" fetchpriority="high" />
+          <Image src={temperatureShot} alt="The Temperature dropdown: the hottest sensor and every sensor group" widths={[394, 788]} sizes="(min-width: 1080px) 340px, 30vw" class="hidden h-auto w-[30%] max-w-[340px] md:block" loading="eager" />
+        </div>
       </div>
     </section>
 
@@ -106,11 +133,11 @@ const schema = [
       </div>
     </section>
 
-    <section class="px-5 py-24 text-center">
+    <section id="tour" class="px-5 py-24">
       <div class="mx-auto max-w-[1024px]">
-        <h2 class="m-0 text-[40px] leading-[1.1] font-semibold tracking-[-0.015em] sm:text-[48px]">Styled your way.</h2>
-        <p class="mx-auto mt-4 mb-12 max-w-[30em] text-[21px] leading-[1.38] text-muted">Six styles for every reading, warning colours, drag to reorder, and a hotkey for each dropdown.</p>
-        <Image src={settingsShot} alt="Gauge Settings, CPU page: the menu bar items shown and every style available" widths={[780, 1560]} sizes="(min-width: 1024px) 780px, 100vw" class="mx-auto block h-auto w-full max-w-[780px]" loading="lazy" />
+        <h2 class="m-0 text-center text-[40px] leading-[1.1] font-semibold tracking-[-0.015em] sm:text-[48px]">Take a closer look.</h2>
+        <p class="mx-auto mt-4 mb-12 max-w-[30em] text-center text-[21px] leading-[1.38] text-muted">Every reading opens a dropdown with the detail behind it. These are Gauge's own screens.</p>
+        <FeatureTour client:visible stops={tour} />
       </div>
     </section>
 
@@ -144,7 +171,7 @@ const schema = [
     <section id="faq" class="px-5 py-24">
       <div class="mx-auto max-w-[780px]">
         <h2 class="m-0 mb-10 text-center text-[40px] leading-[1.1] font-semibold tracking-[-0.015em]">Questions</h2>
-        <GlassFaq client:visible items={FAQ.slice(0, 5)} />
+        <div class="pastel rounded-[28px] p-5 sm:p-8"><GlassFaq client:visible items={FAQ.slice(0, 5)} /></div>
         <p class="mt-8 mb-0 text-center"><a href={href('faq/')} class="more">All questions</a></p>
       </div>
     </section>

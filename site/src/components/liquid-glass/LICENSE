@@ -1,4 +1,4 @@
-Copied unchanged from https://github.com/bilalgursen/liquid-glass at commit eb79ea7 (src/components/liquid-glass): only the files GlassButton and GlassAccordion need.
+Copied unchanged from https://github.com/bilalgursen/liquid-glass at commit eb79ea7 (src/components/liquid-glass): only the files GlassCard, GlassTabs, GlassAccordion and GlassBadge need.
 
 MIT License
 
